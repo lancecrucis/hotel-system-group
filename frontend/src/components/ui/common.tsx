@@ -32,7 +32,7 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
   return (
     <div className="rounded-xl border border-dashed border-border bg-surface px-6 py-[50px] text-center text-muted">
       <Inbox size={30} className="mx-auto mb-2 text-gold" />
-      <h3 className="mb-2 font-display text-[22px] font-medium leading-[1.3] text-navy">{title}</h3>
+      <h3 className="mb-2 font-sans text-[22px] font-medium leading-[1.3] text-navy">{title}</h3>
       {children}
     </div>
   );
@@ -54,7 +54,7 @@ export function PageHeader({
   return (
     <header className="mb-[27px] flex items-center justify-between gap-5 max-[800px]:items-start max-[500px]:flex-wrap max-[500px]:gap-3">
       <div>
-        <h1 className="mb-3 font-display text-[32px] font-semibold leading-[1.15] tracking-[-0.03em] text-navy max-[800px]:text-[25px]">{title}</h1>
+        <h1 className="mb-3 font-sans text-[32px] font-semibold leading-[1.15] tracking-[-0.03em] text-navy max-[800px]:text-[25px]">{title}</h1>
       </div>
       {action}
     </header>
@@ -81,7 +81,7 @@ export function Modal({
   return (
     <dialog ref={ref} className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[600px] overflow-y-auto rounded-xl border border-border bg-white p-6 text-navy shadow-[0_22px_70px_rgba(30,45,74,.18)] backdrop:bg-[rgba(18,26,44,.55)] ${className ?? ''}`} onCancel={onClose} aria-labelledby={id}>
       <div className="mb-[22px] flex items-center justify-between gap-[15px]">
-        <h2 className="m-0 font-display text-xl font-semibold text-navy" id={id}>{title}</h2>
+        <h2 className="m-0 font-sans text-xl font-semibold text-navy" id={id}>{title}</h2>
         <button className="min-h-9 rounded-lg border-0 bg-transparent p-2 text-muted hover:bg-cream hover:text-navy" onClick={onClose} aria-label="Close dialog">
           <X size={20} />
         </button>

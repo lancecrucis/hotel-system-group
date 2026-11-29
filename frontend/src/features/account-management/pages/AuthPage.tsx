@@ -23,11 +23,11 @@ function PasswordStrength({ password }: { password: string }) {
         {[1, 2, 3, 4, 5].map((n) => (
           <span
             key={n}
-              className={`h-1 flex-1 rounded-sm ${passed === tests.length ? 'bg-green-600' : n <= passed ? 'bg-red-600' : 'bg-[#d4c4b0]'}`}
+              className={`h-1 flex-1 rounded-sm ${passed === tests.length ? 'bg-success' : n <= passed ? 'bg-danger' : 'bg-border'}`}
           />
         ))}
       </div>
-      <small className={passed === tests.length ? 'text-green-700' : 'text-red-700'}>{tests.filter((t) => !t.pass).map((t) => t.label).join(' · ') || 'Strong password'}</small>
+      <small className={passed === tests.length ? 'text-success' : 'text-danger'}>{tests.filter((t) => !t.pass).map((t) => t.label).join(' · ') || 'Strong password'}</small>
     </div>
   );
 }
@@ -107,10 +107,10 @@ export function AuthPage({ register = false }: { register?: boolean }) {
           src="/images/login%20elements/logo%20title%20page.png" 
           alt="La Illustrada Hotel" />
 
-          {register ? <h1 className="mt-1 font-display text-[19px] font-normal uppercase tracking-[.04em] text-[#1e2d4a]">Create your account</h1> : <>
-            <div className="mt-1 flex items-center justify-center gap-2 font-display text-lg text-[#1e2d4a]"><i className="h-px w-12 bg-[#d4c4b0]" />HOTEL<i className="h-px w-12 bg-[#d4c4b0]" /></div>
-            <h1 className="mt-1 font-display text-[30px] font-normal leading-tight text-[#1e2d4a]">Welcome Back</h1>
-            <p className="mt-2 font-sans text-xs text-[#7d746b]">Sign in to continue your stay and dining experience</p>
+          {register ? <h1 className="mt-1 font-sans text-[19px] font-normal uppercase tracking-[.04em] text-[#1e2d4a]">Create your account</h1> : <>
+            <div className="mt-1 flex items-center justify-center gap-2 font-sans text-lg text-[#1e2d4a]"><i className="h-px w-12 bg-border" />HOTEL<i className="h-px w-12 bg-border" /></div>
+            <h1 className="mt-1 font-sans text-[30px] font-normal leading-tight text-[#1e2d4a]">Welcome back</h1>
+            <p className="mt-2 font-sans text-xs text-[#5a6578]">Sign in to manage stays, dining, and bookings.</p>
           </>}
         </div>
       </>
@@ -121,17 +121,17 @@ export function AuthPage({ register = false }: { register?: boolean }) {
           <form onSubmit={submit} className={`flex flex-col ${register ? 'gap-1.5' : 'gap-4'}`}>
             {register && (
               <div className={`grid ${register ? 'grid-cols-2 gap-x-2 gap-y-1.5' : 'grid-cols-2 gap-[18px] max-[500px]:grid-cols-1'}`}>
-                <label className="flex flex-col gap-[7px] font-display text-sm font-normal text-[#1e2d4a]">
+                <label className="flex flex-col gap-[7px] font-sans text-sm font-normal text-[#1e2d4a]">
                   First name
                   <input className={`${register ? '!min-h-[36px] !rounded-lg !border-[#d4c4b0] !bg-transparent' : '!min-h-[52px] !rounded-none !border-[#b08d57] !bg-[#f4f1ec]'} !border !px-3 !py-1 !font-sans !font-normal !text-[#1e2d4a]`} name="first_name" required maxLength={80} autoComplete="given-name" placeholder={register ? 'First Name' : undefined} />
                 </label>
-                <label className="flex flex-col gap-[7px] font-display text-sm font-normal text-[#1e2d4a]">
+                <label className="flex flex-col gap-[7px] font-sans text-sm font-normal text-[#1e2d4a]">
                   Last name
                   <input className={`${register ? '!min-h-[36px] !rounded-lg !border-[#d4c4b0] !bg-transparent' : '!min-h-[52px] !rounded-none !border-[#b08d57] !bg-[#f4f1ec]'} !border !px-3 !py-1 !font-sans !font-normal !text-[#1e2d4a]`} name="last_name" required maxLength={80} autoComplete="family-name" placeholder={register ? 'Last Name' : undefined} />
                 </label>
-                <label className="col-span-full flex flex-col gap-[7px] font-display text-sm font-normal text-[#1e2d4a] max-[500px]:col-span-auto">
+                <label className="col-span-full flex flex-col gap-[7px] font-sans text-sm font-normal text-[#1e2d4a] max-[500px]:col-span-auto">
                   Phone number
-                  <div className={`flex h-11 min-w-0 items-center overflow-hidden border ${register ? 'rounded-lg border-[#d4c4b0] bg-transparent' : 'border-[#b08d57] bg-[#f4f1ec]'} text-[#1e2d4a]`}><span className="ml-[15px] shrink-0 select-none font-sans text-base text-[#7d746b]">+63</span><input
+                  <div className={`flex h-11 min-w-0 items-center overflow-hidden border ${register ? 'rounded-lg border-[#d4c4b0] bg-transparent' : 'border-[#b08d57] bg-[#f4f1ec]'} text-[#1e2d4a]`}><span className="ml-[15px] shrink-0 select-none font-sans text-base text-[#5a6578]">+63</span><input
                     className="min-w-0 flex-1 !w-auto !min-h-0 !border-0 !bg-transparent !p-[10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none [&:-webkit-autofill]:!bg-[#f4f1ec] [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#f4f1ec_inset]"
                     name="phone_number"
                     type="tel"
@@ -147,10 +147,10 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                 </label>
               </div>
             )}
-            {register && <label className="flex flex-col gap-[7px] font-display text-sm text-[#1e2d4a]">Date of birth<input className="!min-h-[44px] !rounded-lg !border !border-[#d4c4b0] !bg-transparent !px-4 !py-2 !font-sans !text-sm" type="date" name="date_of_birth" /></label>}
-            <label className={`flex flex-col ${register ? 'gap-[5px]' : 'gap-2'} font-display ${register ? 'text-sm' : 'text-base'} font-normal text-[#1e2d4a]`}>
+            {register && <label className="flex flex-col gap-[7px] font-sans text-sm text-[#1e2d4a]">Date of birth<input className="!min-h-[44px] !rounded-lg !border !border-[#d4c4b0] !bg-transparent !px-4 !py-2 !font-sans !text-sm" type="date" name="date_of_birth" /></label>}
+            <label className={`flex flex-col ${register ? 'gap-[5px]' : 'gap-2'} font-sans ${register ? 'text-sm' : 'text-base'} font-normal text-[#1e2d4a]`}>
               Email address
-              <div className={`flex ${register ? 'h-11' : 'h-12'} min-w-0 items-center overflow-hidden rounded-lg border border-[#d4c4b0] bg-transparent text-[#a52f0f]`}><Mail className="ml-3 shrink-0" size={18} /><input
+              <div className={`flex ${register ? 'h-11' : 'h-12'} min-w-0 items-center overflow-hidden rounded-lg border border-[#d4c4b0] bg-transparent text-[#b08d57]`}><Mail className="ml-3 shrink-0" size={18} /><input
                 className="min-w-0 flex-1 !w-auto !min-h-0 !border-0 !bg-transparent !p-[10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none [&:-webkit-autofill]:!bg-[#f4f1ec] [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#f4f1ec_inset]"
                 type="email"
                 name="email"
@@ -161,10 +161,10 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                 autoComplete="email"
               /></div>
             </label>
-            <label className={`flex flex-col ${register ? 'gap-[5px]' : 'gap-2'} font-display ${register ? 'text-sm' : 'text-base'} font-normal text-[#1e2d4a]`}>
+            <label className={`flex flex-col ${register ? 'gap-[5px]' : 'gap-2'} font-sans ${register ? 'text-sm' : 'text-base'} font-normal text-[#1e2d4a]`}>
               Password
               <div className={`relative ${register ? 'h-11' : 'h-12'} w-full overflow-hidden rounded-lg border border-[#d4c4b0] bg-transparent`}>
-                {!register && <LockKeyhole className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a52f0f]" size={18} aria-hidden="true" />}
+                {!register && <LockKeyhole className="absolute left-3 top-1/2 -translate-y-1/2 text-[#b08d57]" size={18} aria-hidden="true" />}
                 <input
                   type={showPassword ? 'text' : 'password'}
                   name="password"
@@ -190,10 +190,10 @@ export function AuthPage({ register = false }: { register?: boolean }) {
             {register && (
               <>
                 <PasswordStrength password={password} />
-                <label className="flex flex-col gap-[7px] font-display text-sm font-normal text-[#1e2d4a]">
+                <label className="flex flex-col gap-[7px] font-sans text-sm font-normal text-[#1e2d4a]">
                   Confirm password
                   <div className={`relative h-11 w-full overflow-hidden border ${register ? 'rounded-lg border-[#d4c4b0] bg-transparent' : 'border-[#b08d57] bg-[#f4f1ec]'}`}>
-                    {!register && <LockKeyhole className="absolute left-[15px] top-[13px] text-[#a52f0f]" size={24} />}
+                    {!register && <LockKeyhole className="absolute left-[15px] top-[13px] text-[#b08d57]" size={24} />}
                     <input
                       className="!min-h-0 !w-full !border-0 !bg-transparent !p-[10px_42px_10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none [&:-webkit-autofill]:!bg-[#f4f1ec] [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#f4f1ec_inset]"
                       type={showPassword ? 'text' : 'password'}
@@ -220,12 +220,12 @@ export function AuthPage({ register = false }: { register?: boolean }) {
             {!register && (
               <div className="flex flex-wrap items-center justify-between gap-3 font-sans text-sm font-normal text-[#1e2d4a]">
                 <label className="!m-0 !flex !flex-row !items-center !gap-2 !whitespace-nowrap !font-sans !text-sm !font-normal">
-                  <input className="!m-0 !h-5 !min-h-0 !w-5 shrink-0 accent-[#a52f0f]" type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember me
+                  <input className="!m-0 !h-5 !min-h-0 !w-5 shrink-0 accent-[#b08d57]" type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember me
                 </label>
-                <Link className="text-xs text-[#b7471a] underline underline-offset-2" to="/forgot-password">Forgot password</Link>
+                <Link className="text-xs text-[#1e2d4a] underline underline-offset-2" to="/forgot-password">Forgot password</Link>
               </div>
             )}
-            <button className="min-h-11 w-full rounded-lg border-0 bg-[#1e2d4a] px-4 py-2 font-display text-xl font-bold text-[#fff8ed] hover:bg-[#1e2d4a]" type="submit" disabled={busy}>
+            <button className="min-h-11 w-full rounded-lg border-0 bg-[#1e2d4a] px-4 py-2 font-sans text-xl font-bold text-[#ffffff] hover:bg-[#1e2d4a]" type="submit" disabled={busy}>
               {busy ? (register ? 'Creating account…' : 'Logging in…') : register ? 'Create account' : 'Login'}
             </button>
           </form>
@@ -237,7 +237,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
               <button
                 key={role}
                 type="button"
-                className="min-h-7 rounded-none border border-[#b08d57] bg-transparent px-2.5 py-1 font-sans text-xs font-medium text-[#1e2d4a] hover:bg-[#ead3b5]"
+                className="min-h-7 rounded-none border border-[#b08d57] bg-transparent px-2.5 py-1 font-sans text-xs font-medium text-[#1e2d4a] hover:bg-[#f4f1ec]"
                 onClick={() => {
                   setEmail(`${role}@example.com`);
                   setPassword('Prototype123!');
@@ -249,11 +249,11 @@ export function AuthPage({ register = false }: { register?: boolean }) {
             ))}
           </div>
         )}
-        <p className="mt-3 text-center font-display text-sm text-[#1e2d4a]">
+        <p className="mt-3 text-center font-sans text-sm text-[#1e2d4a]">
           {success ? (
             <Link to="/login">Go to login</Link>
           ) : (
-            <Link to={register ? '/login' : '/register'}>{register ? <>Already have an account? <span className="text-[#d54c00] underline underline-offset-2">Login</span></> : <>Don’t have an account? <span className="text-[#d54c00] underline underline-offset-2">Create an account</span></>}</Link>
+            <Link to={register ? '/login' : '/register'}>{register ? <>Already have an account? <span className="text-[#b08d57] underline underline-offset-2">Login</span></> : <>Don’t have an account? <span className="text-[#b08d57] underline underline-offset-2">Create an account</span></>}</Link>
           )}
         </p>
       </div>

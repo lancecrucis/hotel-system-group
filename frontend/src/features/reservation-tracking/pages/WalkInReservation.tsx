@@ -99,7 +99,7 @@ export function WalkInReservation() {
       <header className="mb-8 flex items-end justify-between gap-6 max-[650px]:items-stretch max-[650px]:flex-col">
         <div>
           <p className="mb-2 text-sm font-medium text-[#5a6578]">Front desk</p>
-          <h1 className="m-0 font-display text-[34px] font-normal leading-tight tracking-[-.03em] text-[#1e2d4a] max-[650px]:text-[29px]">New walk-in reservation</h1>
+          <h1 className="m-0 font-sans text-[34px] font-normal leading-tight tracking-[-.03em] text-[#1e2d4a] max-[650px]:text-[29px]">New walk-in reservation</h1>
           <p className="mb-0 mt-2 max-w-[540px] text-sm leading-relaxed text-[#5a6578]">Enter the guest’s details and confirm their reservation at the front desk.</p>
         </div>
         <div className="flex gap-1 rounded-lg border border-[#d4c4b0] bg-[#f4f1ec] p-1 max-[650px]:w-full" role="group" aria-label="Reservation type">
@@ -187,7 +187,7 @@ export function WalkInReservation() {
                 {!rooms.loading && !rooms.error && (
                   <div className="grid grid-cols-3 gap-3 max-[900px]:grid-cols-2 max-[500px]:grid-cols-1" role="radiogroup" aria-label="Available rooms">
                     {availableRooms.map((room) => (
-                      <label className={`flex min-h-[190px] cursor-pointer flex-col rounded-xl border p-4 transition-colors ${roomId === room.id ? 'border-[#1e2d4a] bg-[#f1dfc8] shadow-[inset_0_0_0_1px_#1e2d4a]' : 'border-[#d4c4b0] bg-[#fffdf8] hover:border-[#d4c4b0]'}`} key={room.id}>
+                      <label className={`flex min-h-[190px] cursor-pointer flex-col rounded-xl border p-4 transition-colors ${roomId === room.id ? 'border-[#1e2d4a] bg-[#f4f1ec] shadow-[inset_0_0_0_1px_#1e2d4a]' : 'border-[#d4c4b0] bg-[#ffffff] hover:border-[#d4c4b0]'}`} key={room.id}>
                         <div className="flex items-start justify-between gap-3">
                           <span className="grid h-10 min-w-11 place-items-center rounded-lg bg-[#e8edf5] px-2 text-xs font-bold text-[#1e2d4a]">{room.room_number}</span>
                           <input className="mt-1 accent-[#1e2d4a]" type="radio" name="selected-room" value={room.id} checked={roomId === room.id} onChange={() => setRoomId(room.id)} />
@@ -218,7 +218,7 @@ export function WalkInReservation() {
                 {!dining.loading && !dining.error && (
                   <div className="grid grid-cols-4 gap-2 max-[650px]:grid-cols-2" role="radiogroup" aria-label="Available dining times">
                     {availableSlots.map((slot) => (
-                      <label className={`flex cursor-pointer flex-col items-center gap-0.5 rounded-lg border px-2 py-3 text-center transition-colors ${time === slot.start_time ? 'border-[#1e2d4a] bg-[#1e2d4a] text-white' : 'border-[#d4c4b0] bg-[#fffdf8] text-[#5a6578] hover:border-[#d4c4b0]'}`} key={slot.start_time}>
+                      <label className={`flex cursor-pointer flex-col items-center gap-0.5 rounded-lg border px-2 py-3 text-center transition-colors ${time === slot.start_time ? 'border-[#1e2d4a] bg-[#1e2d4a] text-white' : 'border-[#d4c4b0] bg-[#ffffff] text-[#5a6578] hover:border-[#d4c4b0]'}`} key={slot.start_time}>
                         <input className="accent-[#1e2d4a]" type="radio" name="selected-time" value={slot.start_time} checked={time === slot.start_time} onChange={() => setTime(slot.start_time)} />
                         <Clock3 size={16} aria-hidden="true" />
                         <strong>{slot.start_time.slice(0, 5)}</strong>
@@ -260,7 +260,7 @@ export function WalkInReservation() {
                 <div className="flex items-start justify-between gap-4 border-b border-[#e8edf5] py-3 text-sm"><dt className="text-[#5a6578]">Dates</dt><dd className="text-right text-[#1e2d4a]">{dateLabel(checkIn)} – {dateLabel(checkOut)}</dd></div>
                 <div className="flex items-start justify-between gap-4 border-b border-[#e8edf5] py-3 text-sm"><dt className="text-[#5a6578]">Room</dt><dd className="max-w-[210px] text-right text-[#1e2d4a]">{selectedRoom ? `${selectedRoom.room_type} · ${selectedRoom.room_number}` : 'Select a room'}</dd></div>
                 <div className="flex items-start justify-between gap-4 border-b border-[#e8edf5] py-3 text-sm"><dt className="text-[#5a6578]">Stay</dt><dd className="text-right text-[#1e2d4a]">{stayNights} {stayNights === 1 ? 'night' : 'nights'}</dd></div>
-                <div className="flex items-start justify-between gap-4 border-b-0 pt-4 text-sm font-semibold"><dt className="text-[#1e2d4a]">Total</dt><dd className="font-display text-xl font-normal text-[#1e2d4a]">{money(total)}</dd></div>
+                <div className="flex items-start justify-between gap-4 border-b-0 pt-4 text-sm font-semibold"><dt className="text-[#1e2d4a]">Total</dt><dd className="font-sans text-xl font-normal text-[#1e2d4a]">{money(total)}</dd></div>
               </>
             ) : (
               <>

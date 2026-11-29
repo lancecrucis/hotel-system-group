@@ -172,7 +172,7 @@ export function Reports() {
             ].map((card) => (
               <div key={card.name} className="min-h-[110px] rounded-xl border border-[#e4dfd7] bg-[#faf9f7] p-5 shadow-[0_8px_24px_rgba(84,34,14,.055)]">
                 <span className="block max-w-[160px] text-xs font-semibold leading-snug text-[#5a6578]">{card.name}</span>
-                <strong className="mt-3 block font-display text-[26px] font-normal tracking-[-.3px] text-[#1e2d4a]">
+                <strong className="mt-3 block font-sans text-[26px] font-normal tracking-[-.3px] text-[#1e2d4a]">
                   {typeof card.value === 'number' ? card.value : card.value}
                 </strong>
               </div>
@@ -190,7 +190,7 @@ export function Reports() {
             ].map((card) => (
               <div key={card.name} className="min-h-[110px] rounded-xl border border-[#e4dfd7] bg-[#faf9f7] p-5 shadow-[0_8px_24px_rgba(84,34,14,.055)]">
                 <span className="block max-w-[160px] text-xs font-semibold leading-snug text-[#5a6578]">{card.name}</span>
-                <strong className="mt-3 block font-display text-[26px] font-normal tracking-[-.3px] text-[#1e2d4a]">{card.value}</strong>
+                <strong className="mt-3 block font-sans text-[26px] font-normal tracking-[-.3px] text-[#1e2d4a]">{card.value}</strong>
               </div>
             ))}
           </section>

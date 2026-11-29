@@ -35,7 +35,7 @@ export function Users() {
       <header className="flex items-end justify-between gap-6 max-[650px]:items-start max-[650px]:flex-col">
         <div>
           <p className="mb-2 text-sm font-medium text-[#5a6578]">Access control</p>
-          <h1 className="m-0 font-display text-[34px] font-normal leading-tight tracking-[-.03em] text-[#1e2d4a] max-[650px]:text-[29px]">Team access</h1>
+          <h1 className="m-0 font-sans text-[34px] font-normal leading-tight tracking-[-.03em] text-[#1e2d4a] max-[650px]:text-[29px]">Team access</h1>
           <p className="mb-0 mt-2 max-w-[560px] text-sm leading-relaxed text-[#5a6578]">Manage who can work in hotel operations and which level of access each account receives.</p>
         </div>
         {query.data && <span className="pb-1 text-sm text-[#5a6578]">{users.length} {users.length === 1 ? 'account' : 'accounts'}</span>}
@@ -50,7 +50,7 @@ export function Users() {
             <article className="rounded-xl border border-[#e4dfd7] bg-[#faf9f7] p-5 shadow-[0_8px_24px_rgba(84,34,14,.055)]" key={card.role}>
               <div className="flex items-start justify-between gap-3">
                 <span className="grid h-10 w-10 place-items-center rounded-full bg-[#f4f1ec] text-[#b08d57]"><Icon size={20} aria-hidden="true" /></span>
-                <strong className="font-display text-3xl font-normal text-[#1e2d4a]">{count}</strong>
+                <strong className="font-sans text-3xl font-normal text-[#1e2d4a]">{count}</strong>
               </div>
               <h2 className="mb-0 mt-4 !font-sans text-sm !font-semibold text-[#1e2d4a]">{card.title}</h2>
               <p className="mb-0 mt-1 text-xs leading-relaxed text-[#5a6578]">{card.description}</p>

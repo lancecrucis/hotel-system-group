@@ -134,7 +134,7 @@ export function Housekeeping() {
             className={`min-h-[110px] rounded-xl border p-5 text-left shadow-[0_8px_24px_rgba(84,34,14,.055)] transition-colors ${filter === card.filter ? 'border-[#1e2d4a] bg-[#f4f1ec]' : 'border-[#e4dfd7] bg-[#faf9f7] hover:border-[#d4c4b0]'}`}
           >
             <span className="block text-xs font-semibold leading-snug text-[#5a6578]">{card.name}</span>
-            <strong className="mt-3 block font-display text-[30px] font-normal tracking-[-.4px] text-[#1e2d4a]">{card.value}</strong>
+            <strong className="mt-3 block font-sans text-[30px] font-normal tracking-[-.4px] text-[#1e2d4a]">{card.value}</strong>
           </button>
         ))}
       </section>

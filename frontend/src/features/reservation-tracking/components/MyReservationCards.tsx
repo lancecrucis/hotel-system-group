@@ -75,7 +75,7 @@ export function MyReservationCards({ reservations }: { reservations: Reservation
 
                 <div className="mt-3 flex items-start justify-between gap-4">
                   <div className="min-w-0">
-                    <h2 className="m-0 font-display text-[25px] font-normal leading-tight text-[#1e2d4a]">
+                    <h2 className="m-0 font-sans text-[25px] font-normal leading-tight text-[#1e2d4a]">
                       {title}
                     </h2>
                     <p className="mb-0 mt-1.5 text-sm text-[#5a6578]">
@@ -84,7 +84,7 @@ export function MyReservationCards({ reservations }: { reservations: Reservation
                         : `For ${reservation.restaurant!.guest_count} ${reservation.restaurant!.guest_count === 1 ? 'guest' : 'guests'}`}
                     </p>
                   </div>
-                  {hotel && <strong className="shrink-0 font-display text-lg font-normal text-[#1e2d4a]">{money(reservation.total_amount)}</strong>}
+                  {hotel && <strong className="shrink-0 font-sans text-lg font-normal text-[#1e2d4a]">{money(reservation.total_amount)}</strong>}
                 </div>
 
                 <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-[#5a6578]">

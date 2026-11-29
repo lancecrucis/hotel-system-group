@@ -62,7 +62,7 @@ export function Overview() {
             const body = (
               <>
                 <span className="block max-w-[150px] text-xs font-semibold leading-snug text-[#5a6578]">{c.name}</span>
-                <strong className="mt-3 block font-display text-[30px] font-normal tracking-[-.4px] text-[#1e2d4a] max-[500px]:mt-2 max-[500px]:text-[25px]">{c.value ?? '—'}</strong>
+                <strong className="mt-3 block font-sans text-[30px] font-normal tracking-[-.4px] text-[#1e2d4a] max-[500px]:mt-2 max-[500px]:text-[25px]">{c.value ?? '—'}</strong>
                 <span className="mt-1 block text-[11px] font-medium text-[#5a6578]">{c.to ? 'View housekeeping →' : ''}</span>
               </>
             );

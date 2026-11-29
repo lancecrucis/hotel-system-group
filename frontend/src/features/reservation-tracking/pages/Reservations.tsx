@@ -21,7 +21,7 @@ export function Reservations() {
       <header className="flex items-end justify-between gap-6 max-[650px]:items-start max-[650px]:flex-col">
         <div>
           <p className="mb-2 text-sm font-medium text-[#5a6578]">{user!.role === 'customer' ? 'Your stays and dining' : 'Reservations desk'}</p>
-          <h1 className="m-0 font-display text-[34px] font-normal leading-tight tracking-[-.03em] text-[#1e2d4a] max-[650px]:text-[29px]">
+          <h1 className="m-0 font-sans text-[34px] font-normal leading-tight tracking-[-.03em] text-[#1e2d4a] max-[650px]:text-[29px]">
             {user!.role === 'customer' ? 'My reservations' : 'Reservations'}
           </h1>
           <p className="mb-0 mt-2 max-w-[540px] text-sm leading-relaxed text-[#5a6578]">

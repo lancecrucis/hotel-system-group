@@ -175,14 +175,14 @@ export function ReservationDetail() {
   }
   return (
     <>
-      <Link className="mb-4 inline-flex items-center gap-1.5 font-display text-sm text-[#8f421d]" to="/reservations">
+      <Link className="mb-4 inline-flex items-center gap-1.5 font-sans text-sm text-[#1e2d4a]" to="/reservations">
         <ArrowLeft size={16} />
         {staff ? 'Back to reservations' : 'Back to my reservations'}
       </Link>
       <PageHeader
         title={r.reservation_reference}
         action={
-          <button className="print:hidden border border-[#b08d57] bg-[#ffffff] px-4 py-2 font-display text-xs font-bold text-[#1e2d4a] hover:bg-[#f1dfc8]" onClick={() => window.print()}>
+          <button className="print:hidden border border-[#b08d57] bg-[#ffffff] px-4 py-2 font-sans text-xs font-bold text-[#1e2d4a] hover:bg-[#f4f1ec]" onClick={() => window.print()}>
             <Printer size={17} />
             Print details
           </button>

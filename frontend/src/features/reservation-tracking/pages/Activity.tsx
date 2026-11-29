@@ -17,7 +17,7 @@ export function Activity() {
       <header className="flex items-end justify-between gap-6 max-[650px]:items-start max-[650px]:flex-col">
         <div>
           <p className="mb-2 text-sm font-medium text-[#5a6578]">Staff audit trail</p>
-          <h1 className="m-0 font-display text-[34px] font-normal leading-tight tracking-[-.03em] text-[#1e2d4a] max-[650px]:text-[29px]">Activity log</h1>
+          <h1 className="m-0 font-sans text-[34px] font-normal leading-tight tracking-[-.03em] text-[#1e2d4a] max-[650px]:text-[29px]">Activity log</h1>
           <p className="mb-0 mt-2 max-w-[560px] text-sm leading-relaxed text-[#5a6578]">See the latest changes made across reservations, rooms, and restaurant service.</p>
         </div>
         {query.data && <span className="pb-1 text-sm text-[#5a6578]">{query.data.logs.length} recent {query.data.logs.length === 1 ? 'event' : 'events'}</span>}
