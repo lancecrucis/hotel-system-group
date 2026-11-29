@@ -16,6 +16,21 @@ import { useQuery } from '../../../hooks/useQuery';
 import type { Room, Settings } from '../../../types/models';
 import { day, money } from '../../../utils/format';
 import { LandingNav } from '../components/LandingNav';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
 
 const HOTEL_NAME = 'La Illustrada';
 
@@ -105,56 +120,124 @@ function buildCards(rooms: Room[] | null): RoomCard[] {
   }));
 }
 
+function toDate(value: string) {
+  return value ? new Date(`${value}T12:00:00`) : undefined;
+}
+
+function toISO(date: Date | undefined) {
+  return date ? format(date, 'yyyy-MM-dd') : '';
+}
+
 function HeroSearch() {
   const navigate = useNavigate();
-  const [checkIn, setCheckIn] = useState(day(7));
-  const [checkOut, setCheckOut] = useState(day(9));
+  const [checkIn, setCheckIn] = useState<Date | undefined>(toDate(day(7)));
+  const [checkOut, setCheckOut] = useState<Date | undefined>(toDate(day(9)));
   const [guests, setGuests] = useState('2');
 
   useEffect(() => {
-    if (checkOut <= checkIn) setCheckOut(day(Math.round((new Date(checkIn).getTime() - Date.now()) / 86400000) + 2));
+    if (!checkIn || !checkOut) return;
+    if (checkOut <= checkIn) {
+      const next = new Date(checkIn);
+      next.setDate(next.getDate() + 2);
+      setCheckOut(next);
+    }
   }, [checkIn, checkOut]);
 
   function search(e: FormEvent) {
     e.preventDefault();
-    const params = new URLSearchParams({ check_in: checkIn, check_out: checkOut, guests });
+    if (!checkIn || !checkOut) return;
+    const params = new URLSearchParams({
+      check_in: toISO(checkIn),
+      check_out: toISO(checkOut),
+      guests,
+    });
     navigate(`/rooms?${params.toString()}`);
   }
 
   return (
-    <form
-      className="mx-auto grid w-full max-w-[980px] grid-cols-[1.1fr_1.1fr_.8fr_auto] gap-2 rounded-2xl bg-white/95 p-2.5 shadow-[0_24px_60px_rgba(12,20,36,0.35)] backdrop-blur-md max-[820px]:grid-cols-2 max-[520px]:grid-cols-1"
-      onSubmit={search}
-      aria-label="Search rooms"
-    >
-      <label className="flex min-h-[64px] flex-col justify-center gap-1 rounded-xl border border-border/80 px-4">
-        <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
-          <CalendarDays size={13} /> Check-in
-        </span>
-        <input className="w-full border-0 bg-transparent p-0 text-sm font-semibold text-navy outline-none" type="date" value={checkIn} min={day()} onChange={(e) => setCheckIn(e.target.value)} required />
-      </label>
-      <label className="flex min-h-[64px] flex-col justify-center gap-1 rounded-xl border border-border/80 px-4">
-        <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
-          <CalendarDays size={13} /> Check-out
-        </span>
-        <input className="w-full border-0 bg-transparent p-0 text-sm font-semibold text-navy outline-none" type="date" value={checkOut} min={checkIn} onChange={(e) => setCheckOut(e.target.value)} required />
-      </label>
-      <label className="flex min-h-[64px] flex-col justify-center gap-1 rounded-xl border border-border/80 px-4">
-        <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
-          <Users size={13} /> Guests
-        </span>
-        <select className="w-full border-0 bg-transparent p-0 text-sm font-semibold text-navy outline-none" value={guests} onChange={(e) => setGuests(e.target.value)}>
-          {[1, 2, 3, 4, 5, 6].map((n) => (
-            <option key={n} value={String(n)}>
-              {n} {n === 1 ? 'guest' : 'guests'}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button type="submit" className="btn-primary min-h-[64px] rounded-xl px-7 text-base">
-        Search rooms
-      </button>
-    </form>
+    <Card className="mx-auto w-full max-w-[980px] border-white/20 bg-white/95 p-2.5 shadow-[0_24px_60px_rgba(12,20,36,0.35)] backdrop-blur-md">
+      <form
+        className="grid grid-cols-[1.1fr_1.1fr_.8fr_auto] gap-2 max-[820px]:grid-cols-2 max-[520px]:grid-cols-1"
+        onSubmit={search}
+        aria-label="Search rooms"
+      >
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className={cn(
+                "flex min-h-[64px] flex-col items-start justify-center gap-1 rounded-xl border border-border/80 px-4 text-left transition hover:border-navy/30",
+                !checkIn && "text-muted",
+              )}
+            >
+              <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
+                <CalendarDays size={13} /> Check-in
+              </span>
+              <span className="text-sm font-semibold text-navy">
+                {checkIn ? format(checkIn, 'EEE, MMM d') : 'Pick a date'}
+              </span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-0" align="start">
+            <Calendar
+              mode="single"
+              selected={checkIn}
+              onSelect={setCheckIn}
+              disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
+            />
+          </PopoverContent>
+        </Popover>
+
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className={cn(
+                "flex min-h-[64px] flex-col items-start justify-center gap-1 rounded-xl border border-border/80 px-4 text-left transition hover:border-navy/30",
+                !checkOut && "text-muted",
+              )}
+            >
+              <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
+                <CalendarDays size={13} /> Check-out
+              </span>
+              <span className="text-sm font-semibold text-navy">
+                {checkOut ? format(checkOut, 'EEE, MMM d') : 'Pick a date'}
+              </span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-0" align="start">
+            <Calendar
+              mode="single"
+              selected={checkOut}
+              onSelect={setCheckOut}
+              disabled={(date) => !checkIn || date <= checkIn}
+            />
+          </PopoverContent>
+        </Popover>
+
+        <div className="flex min-h-[64px] flex-col justify-center gap-1 rounded-xl border border-border/80 px-4">
+          <Label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
+            <Users size={13} /> Guests
+          </Label>
+          <Select value={guests} onValueChange={setGuests}>
+            <SelectTrigger className="h-auto min-h-0 border-0 bg-transparent px-0 py-0 shadow-none focus:ring-0">
+              <SelectValue placeholder="Guests" />
+            </SelectTrigger>
+            <SelectContent>
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <SelectItem key={n} value={String(n)}>
+                  {n} {n === 1 ? 'guest' : 'guests'}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <Button type="submit" size="lg" className="min-h-[64px] rounded-xl px-7 text-base">
+          Search rooms
+        </Button>
+      </form>
+    </Card>
   );
 }
 
@@ -223,40 +306,42 @@ export function Landing() {
                 Real-time availability, clear pricing, and beds that actually fit your group.
               </p>
             </div>
-            <Link className="btn-ghost" to="/rooms">
-              See all rooms <ArrowRight size={16} />
-            </Link>
+            <Button variant="outline" asChild>
+              <Link to="/rooms">
+                See all rooms <ArrowRight size={16} />
+              </Link>
+            </Button>
           </div>
 
           <div className="mt-10 grid grid-cols-3 gap-7 max-[980px]:grid-cols-2 max-[640px]:grid-cols-1">
             {cards.map((card) => (
-              <article key={card.type} className="flex flex-col overflow-hidden rounded-2xl border border-border-soft bg-white transition hover:shadow-[0_18px_40px_rgba(30,45,74,0.1)]">
+              <Card key={card.type} className="overflow-hidden transition hover:shadow-[0_18px_40px_rgba(30,45,74,0.1)]">
                 <div className="relative aspect-[4/3] overflow-hidden bg-surface">
                   <img className="h-full w-full object-cover transition duration-500 hover:scale-[1.03]" src={card.image} alt={`${card.type} at ${HOTEL_NAME}`} loading="lazy" />
                   {card.ratingCount > 0 && (
-                    <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-xs font-semibold text-navy shadow-sm">
+                    <Badge className="absolute right-3 top-3 bg-white text-navy shadow-sm">
                       <Star size={12} className="fill-gold text-gold" /> {card.rating.toFixed(1)}
-                    </span>
+                    </Badge>
                   )}
                 </div>
-                <div className="flex flex-1 flex-col p-5">
-                  <h3 className="text-xl">{card.type}</h3>
+                <CardContent className="flex flex-1 flex-col p-5">
+                  <CardTitle className="text-xl">{card.type}</CardTitle>
                   <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">{card.description}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <span className="chip"><Users size={12} /> {card.capacity} guests</span>
-                    <span className="chip"><BedDouble size={12} /> {card.bedCount} {card.bedType}</span>
+                    <Badge variant="outline"><Users size={12} /> {card.capacity} guests</Badge>
+                    <Badge variant="outline"><BedDouble size={12} /> {card.bedCount} {card.bedType}</Badge>
                   </div>
-                  <div className="mt-5 flex items-end justify-between gap-3 border-t border-border-soft pt-4">
+                  <CardFooter className="mt-5 flex items-end justify-between gap-3 border-t border-border-soft p-0 pt-4">
                     <div>
                       <p className="text-xl font-semibold text-navy">{money(card.price)}</p>
                       <p className="text-xs text-muted">per night</p>
                     </div>
-                    <Link className="btn-navy min-h-10 px-4" to="/rooms">
-                      View room
-                    </Link>
-                  </div>
-                </div>
-              </article>
+                    <Button asChild className="min-h-10 px-4">
+                      <Link to="/rooms">View room</Link>
+                    </Button>
+                  </CardFooter>
+                </CardContent>
+              </Card>
             ))}
           </div>
         </div>
@@ -287,12 +372,14 @@ export function Landing() {
             </dl>
 
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link className="btn-primary" to="/dining">
-                Reserve a table <UtensilsCrossed size={16} />
-              </Link>
-              <Link className="btn-secondary" to="/rooms">
-                Book a stay instead
-              </Link>
+              <Button asChild className="bg-gold text-white hover:bg-gold-hover">
+                <Link to="/dining">
+                  Reserve a table <UtensilsCrossed size={16} />
+                </Link>
+              </Button>
+              <Button variant="outline" asChild className="border-white/30 bg-white/5 text-cream hover:bg-white/15">
+                <Link to="/rooms">Book a stay instead</Link>
+              </Button>
             </div>
           </div>
 
@@ -300,7 +387,7 @@ export function Landing() {
             <img className="aspect-[4/5] h-full w-full object-cover max-[980px]:aspect-[16/10]" src="/images/landing/dining-1280.webp" alt="Restaurant set with white linen beside garden windows" loading="lazy" />
             <div className="absolute bottom-4 left-4 right-4 rounded-2xl bg-navy-deep/80 p-4 backdrop-blur-sm">
               <p className="text-sm font-semibold text-white">Tonight’s seating still open</p>
-              <p className="mt-2 text-xs text-muted">Open daily · Walk-ins welcome · Smart casual</p>
+              <p className="mt-1 text-xs text-cream/80">Open daily · Walk-ins welcome · Smart casual</p>
             </div>
           </div>
         </div>
@@ -335,28 +422,34 @@ export function Landing() {
             </ul>
           </div>
 
-          <div className="rounded-3xl border border-border-soft bg-white p-8 shadow-[0_16px_40px_rgba(30,45,74,0.06)]">
-            <h3 className="text-2xl">Start here</h3>
-            <p className="mt-2 text-sm leading-relaxed text-muted">
-              Choose what you need. You can always add the other later from your account.
-            </p>
-            <div className="mt-6 grid gap-3">
-              <Link className="btn-primary w-full" to="/rooms">
-                Search rooms & rates <ArrowRight size={16} />
-              </Link>
-              <Link className="btn-ghost w-full" to="/dining">
-                Reserve a dining table
-              </Link>
-            </div>
-            <div className="mt-6 space-y-2 rounded-xl bg-surface p-4 text-sm text-muted">
-              <p className="font-medium text-navy">Guest support</p>
-              <p><a className="text-navy underline-offset-2 hover:underline" href="tel:+639175550142">+63 917 555 0142</a></p>
-              <p><a className="text-navy underline-offset-2 hover:underline" href="mailto:stay@lailustrada.example">stay@lailustrada.example</a></p>
-            </div>
-            <p className="mt-5 text-xs text-muted">
-              New here? <Link className="font-medium text-navy underline-offset-2 hover:underline" to="/register">Create an account</Link> · already a guest? <Link className="font-medium text-navy underline-offset-2 hover:underline" to="/login">Sign in</Link>
-            </p>
-          </div>
+          <Card className="rounded-3xl p-8 shadow-[0_16px_40px_rgba(30,45,74,0.06)]">
+            <CardHeader className="p-0">
+              <CardTitle className="text-2xl">Start here</CardTitle>
+            </CardHeader>
+            <CardContent className="p-0 pt-2">
+              <p className="text-sm leading-relaxed text-muted">
+                Choose what you need. You can always add the other later from your account.
+              </p>
+              <div className="mt-6 grid gap-3">
+                <Button asChild className="w-full bg-gold text-white hover:bg-gold-hover">
+                  <Link to="/rooms">
+                    Search rooms & rates <ArrowRight size={16} />
+                  </Link>
+                </Button>
+                <Button variant="outline" asChild className="w-full">
+                  <Link to="/dining">Reserve a dining table</Link>
+                </Button>
+              </div>
+              <div className="mt-6 space-y-2 rounded-xl bg-surface p-4 text-sm text-muted">
+                <p className="font-medium text-navy">Guest support</p>
+                <p><a className="text-navy underline-offset-2 hover:underline" href="tel:+639175550142">+63 917 555 0142</a></p>
+                <p><a className="text-navy underline-offset-2 hover:underline" href="mailto:stay@lailustrada.example">stay@lailustrada.example</a></p>
+              </div>
+              <p className="mt-5 text-xs text-muted">
+                New here? <Link className="font-medium text-navy underline-offset-2 hover:underline" to="/register">Create an account</Link> · already a guest? <Link className="font-medium text-navy underline-offset-2 hover:underline" to="/login">Sign in</Link>
+              </p>
+            </CardContent>
+          </Card>
         </div>
       </section>
 
