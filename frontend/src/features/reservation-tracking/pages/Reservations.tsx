@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Search } from 'lucide-react';
+import { Filter, Plus, Search } from 'lucide-react';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useQuery } from '../../../hooks/useQuery';
 import type { Reservation } from '../../../types/models';
@@ -33,9 +33,9 @@ export function Reservations() {
   return (
     <>
       <div className="space-y-6">
-        <header className="flex items-end justify-between gap-6 max-[650px]:items-start max-[650px]:flex-col">
+        <header className="flex flex-wrap items-end justify-between gap-5">
           <div>
-            <p className="mb-2 text-sm font-medium text-muted">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-gold">
               {isCustomer ? 'Your stays and dining' : 'Reservations desk'}
             </p>
             <h1 className="m-0 text-[34px] font-semibold leading-tight tracking-tight text-navy max-[650px]:text-[29px]">
@@ -43,12 +43,12 @@ export function Reservations() {
             </h1>
             <p className="mb-0 mt-2 max-w-[540px] text-sm leading-relaxed text-muted">
               {isCustomer
-                ? 'Tap a stage to filter your booking history.'
+                ? 'Filter by stage, then open any booking for details.'
                 : 'Search and manage hotel stays and dining reservations.'}
             </p>
           </div>
           <Link
-            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white no-underline transition-colors hover:bg-navy-deep max-[650px]:w-full"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-gold px-5 py-2.5 text-sm font-semibold text-white no-underline transition-colors hover:bg-gold-hover max-[650px]:w-full"
             to={isCustomer ? '/rooms' : '/walk-in'}
           >
             <Plus size={17} aria-hidden="true" />
@@ -64,21 +64,31 @@ export function Reservations() {
           />
         )}
 
-        {!isCustomer && (
-          <form
-            className="grid grid-cols-[minmax(220px,1.4fr)_minmax(150px,.75fr)_minmax(160px,.8fr)_auto] items-end gap-3 rounded-xl border border-border-soft bg-surface p-4 max-[900px]:grid-cols-2 max-[500px]:grid-cols-1"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setSearch({ ...filters });
-              query.reload();
-            }}
+        <form
+          className="rounded-2xl border border-border-soft bg-white p-4 shadow-sm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setSearch({ ...filters });
+            query.reload();
+          }}
+        >
+          <div className="mb-3 flex items-center gap-2 px-1">
+            <Filter size={14} className="text-gold" aria-hidden="true" />
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">Filters</span>
+          </div>
+          <div
+            className={
+              isCustomer
+                ? 'flex flex-wrap items-end gap-3'
+                : 'grid grid-cols-[minmax(200px,1.4fr)_minmax(140px,.75fr)_minmax(150px,.8fr)_auto] items-end gap-3 max-[900px]:grid-cols-2 max-[500px]:grid-cols-1'
+            }
           >
-            <label className="gap-1.5 text-xs font-semibold text-muted">
-              Search reservations
+            <label className={isCustomer ? 'min-w-[200px] flex-1 gap-1.5 text-xs font-semibold text-muted' : 'gap-1.5 text-xs font-semibold text-muted'}>
+              Search
               <span className="relative mt-1 block">
                 <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
                 <input
-                  className="rounded-lg border border-border bg-white pl-10 pr-3 text-sm focus:border-navy focus:ring-2 focus:ring-navy/15"
+                  className="min-h-11 w-full rounded-lg border border-border bg-white pl-10 pr-3 text-sm text-navy placeholder:text-muted focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
                   aria-label="Search by reference or guest name"
                   placeholder="Reference or guest name"
                   value={filters.search}
@@ -86,81 +96,53 @@ export function Reservations() {
                 />
               </span>
             </label>
-            <label className="gap-1.5 text-xs font-semibold text-muted">
-              Type
-              <select
-                className="mt-1 rounded-lg border border-border bg-white text-sm focus:border-navy focus:ring-2 focus:ring-navy/15"
-                value={filters.type}
-                onChange={(e) => setFilters({ ...filters, type: e.target.value })}
-              >
-                <option value="all">All reservations</option>
-                <option value="hotel">Hotel</option>
-                <option value="restaurant">Restaurant</option>
-              </select>
-            </label>
-            <label className="gap-1.5 text-xs font-semibold text-muted">
-              Status
-              <select
-                className="mt-1 rounded-lg border border-border bg-white text-sm focus:border-navy focus:ring-2 focus:ring-navy/15"
-                value={filters.status}
-                onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-              >
-                <option value="all">All statuses</option>
-                {['pending', 'confirmed', 'checked_in', 'checked_out', 'arrived', 'seated', 'completed', 'cancelled', 'expired', 'no_show'].map((s) => (
-                  <option key={s} value={s}>
-                    {label(s)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-navy bg-navy px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-navy-deep max-[900px]:col-span-2 max-[500px]:col-span-1">
-              <Search size={16} aria-hidden="true" />
-              Apply filters
-            </button>
-          </form>
-        )}
 
-        {isCustomer && (
-          <form
-            className="flex flex-wrap items-end gap-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setSearch({ ...filters });
-              query.reload();
-            }}
-          >
-            <label className="min-w-[220px] flex-1 gap-1.5 text-xs font-semibold text-muted">
-              Search
-              <span className="relative mt-1 block">
-                <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
-                <input
-                  className="rounded-lg border border-border bg-white pl-10 pr-3 text-sm focus:border-navy focus:ring-2 focus:ring-navy/15"
-                  placeholder="Reference or guest name"
-                  value={filters.search}
-                  onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-                />
-              </span>
-            </label>
-            <label className="text-xs font-semibold text-muted">
+            <label className="gap-1.5 text-xs font-semibold text-muted">
               Type
               <select
-                className="mt-1 block min-h-11 rounded-lg border border-border bg-white px-3 text-sm focus:border-navy focus:ring-2 focus:ring-navy/15"
+                className="mt-1 min-h-11 w-full rounded-lg border border-border bg-white px-3 text-sm text-navy focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
                 value={filters.type}
                 onChange={(e) => setFilters({ ...filters, type: e.target.value })}
               >
-                <option value="all">All</option>
+                <option value="all">{isCustomer ? 'All types' : 'All reservations'}</option>
                 <option value="hotel">Hotel</option>
                 <option value="restaurant">Restaurant</option>
               </select>
             </label>
-            <button className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-navy px-4 text-sm font-semibold text-white hover:bg-navy-deep">
-              <Search size={15} /> Apply
+
+            {!isCustomer && (
+              <label className="gap-1.5 text-xs font-semibold text-muted">
+                Status
+                <select
+                  className="mt-1 min-h-11 w-full rounded-lg border border-border bg-white px-3 text-sm text-navy focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
+                  value={filters.status}
+                  onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+                >
+                  <option value="all">All statuses</option>
+                  {['pending', 'confirmed', 'checked_in', 'checked_out', 'arrived', 'seated', 'completed', 'cancelled', 'expired', 'no_show'].map((s) => (
+                    <option key={s} value={s}>
+                      {label(s)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            <button
+              className={[
+                'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-navy px-5 text-sm font-semibold text-white transition-colors hover:bg-navy-deep',
+                isCustomer ? '' : 'max-[900px]:col-span-2 max-[500px]:col-span-1',
+              ].join(' ')}
+            >
+              <Search size={16} aria-hidden="true" />
+              Apply
             </button>
-          </form>
-        )}
+          </div>
+        </form>
 
         <ErrorBox message={query.error} />
-        <div className={isCustomer ? '' : 'overflow-hidden rounded-xl border border-border-soft bg-surface shadow-sm'}>
+
+        <div className={isCustomer ? '' : 'overflow-hidden rounded-2xl border border-border-soft bg-white shadow-sm'}>
           {query.loading && !query.data ? (
             <Loading />
           ) : isCustomer ? (
