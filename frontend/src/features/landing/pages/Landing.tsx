@@ -4,7 +4,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   BedDouble,
-  CalendarDays,
   Check,
   Clock,
   MapPin,
@@ -25,11 +24,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
+import { StayRangePicker } from '@/components/ui/stay-range-picker';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 
 const HOTEL_NAME = 'La Illustrada';
@@ -134,15 +131,6 @@ function HeroSearch() {
   const [checkOut, setCheckOut] = useState<Date | undefined>(toDate(day(9)));
   const [guests, setGuests] = useState('2');
 
-  useEffect(() => {
-    if (!checkIn || !checkOut) return;
-    if (checkOut <= checkIn) {
-      const next = new Date(checkIn);
-      next.setDate(next.getDate() + 2);
-      setCheckOut(next);
-    }
-  }, [checkIn, checkOut]);
-
   function search(e: FormEvent) {
     e.preventDefault();
     if (!checkIn || !checkOut) return;
@@ -157,63 +145,19 @@ function HeroSearch() {
   return (
     <Card className="mx-auto w-full max-w-[980px] border-white/20 bg-white/95 p-2.5 shadow-[0_24px_60px_rgba(12,20,36,0.35)] backdrop-blur-md">
       <form
-        className="grid grid-cols-[1.1fr_1.1fr_.8fr_auto] gap-2 max-[820px]:grid-cols-2 max-[520px]:grid-cols-1"
+        className="grid grid-cols-[1.4fr_.8fr_auto] gap-2 max-[820px]:grid-cols-2 max-[520px]:grid-cols-1"
         onSubmit={search}
         aria-label="Search rooms"
       >
-        <Popover>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              className={cn(
-                "flex min-h-[64px] flex-col items-start justify-center gap-1 rounded-xl border border-border/80 px-4 text-left transition hover:border-navy/30",
-                !checkIn && "text-muted",
-              )}
-            >
-              <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
-                <CalendarDays size={13} /> Check-in
-              </span>
-              <span className="text-sm font-semibold text-navy">
-                {checkIn ? format(checkIn, 'EEE, MMM d') : 'Pick a date'}
-              </span>
-            </button>
-          </PopoverTrigger>
-          <PopoverContent className="w-auto p-0" align="start">
-            <Calendar
-              mode="single"
-              selected={checkIn}
-              onSelect={setCheckIn}
-              disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
-            />
-          </PopoverContent>
-        </Popover>
-
-        <Popover>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              className={cn(
-                "flex min-h-[64px] flex-col items-start justify-center gap-1 rounded-xl border border-border/80 px-4 text-left transition hover:border-navy/30",
-                !checkOut && "text-muted",
-              )}
-            >
-              <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
-                <CalendarDays size={13} /> Check-out
-              </span>
-              <span className="text-sm font-semibold text-navy">
-                {checkOut ? format(checkOut, 'EEE, MMM d') : 'Pick a date'}
-              </span>
-            </button>
-          </PopoverTrigger>
-          <PopoverContent className="w-auto p-0" align="start">
-            <Calendar
-              mode="single"
-              selected={checkOut}
-              onSelect={setCheckOut}
-              disabled={(date) => !checkIn || date <= checkIn}
-            />
-          </PopoverContent>
-        </Popover>
+        <div className="min-w-0">
+          <StayRangePicker
+            value={{ checkIn, checkOut }}
+            onChange={(range) => {
+              setCheckIn(range.checkIn);
+              setCheckOut(range.checkOut);
+            }}
+          />
+        </div>
 
         <div className="flex min-h-[64px] flex-col justify-center gap-1 rounded-xl border border-border/80 px-4">
           <Label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
