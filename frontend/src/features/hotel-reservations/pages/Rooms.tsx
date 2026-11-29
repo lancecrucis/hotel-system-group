@@ -50,26 +50,26 @@ function RoomCard({ room, onSelect }: { room: Room; onSelect: (room: Room) => vo
           }}
         />
         {!room.available && <>
-          <span className={`absolute inset-0 ${fullyBooked ? 'bg-red-950/35' : 'bg-[#2d211b]/25'}`} aria-hidden="true" />
+          <span className={`absolute inset-0 ${fullyBooked ? 'bg-red-950/35' : 'bg-[#1e2d4a]/25'}`} aria-hidden="true" />
           <span className={`absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-md border px-3 py-2 text-xs font-bold uppercase tracking-wide shadow-md ${fullyBooked ? 'border-red-900 bg-red-700 text-white' : 'border-[#1e2d4a] bg-[#faf9f7] text-[#1e2d4a]'}`}>
-            <span className={`h-2 w-2 rounded-full ${fullyBooked ? 'bg-white' : 'bg-[#8b3b24]'}`} aria-hidden="true" />
+            <span className={`h-2 w-2 rounded-full ${fullyBooked ? 'bg-white' : 'bg-[#b54724]'}`} aria-hidden="true" />
             {fullyBooked ? 'Fully booked' : 'Unavailable'}
           </span>
         </>}
         <span
-          className="absolute right-3 top-3 inline-flex min-h-8 items-center gap-1.5 rounded-full bg-[#faf9f7]/95 px-3 text-xs font-medium text-[#3d291f] shadow-sm backdrop-blur-sm"
+          className="absolute right-3 top-3 inline-flex min-h-8 items-center gap-1.5 rounded-full bg-white/95 px-3 text-xs font-medium text-[#1e2d4a] shadow-sm backdrop-blur-sm"
           aria-label={room.rating_count ? `${room.rating.toFixed(1)} out of 5 stars from ${room.rating_count} reviews` : 'No ratings yet'}
         >
-          <Star size={13} className={room.rating_count ? 'fill-[#a65f25] text-[#a65f25]' : 'text-[#806f63]'} aria-hidden="true" />
-          {room.rating_count ? <>{room.rating.toFixed(1)} <span className="text-[#806f63]">({room.rating_count})</span></> : 'New'}
+          <Star size={13} className={room.rating_count ? 'fill-[#b08d57] text-[#b08d57]' : 'text-[#5a6578]'} aria-hidden="true" />
+          {room.rating_count ? <>{room.rating.toFixed(1)} <span className="text-[#5a6578]">({room.rating_count})</span></> : 'New'}
         </span>
       </div>
       <div className="pt-3 font-sans text-[13px] leading-snug text-[#5a6578]">
-        <h3 className="m-0 truncate font-sans text-[15px] font-semibold tracking-[-.01em] text-[#3d291f]">{room.room_type}</h3>
-        <p className="mb-0 mt-1 truncate text-[13px] text-[#806f63]">{room.capacity} guests · {room.bed_count} {room.bed_type}{room.has_wifi ? ' · Wi-Fi' : ''}</p>
+        <h3 className="m-0 truncate font-sans text-[15px] font-semibold tracking-[-.01em] text-[#1e2d4a]">{room.room_type}</h3>
+        <p className="mb-0 mt-1 truncate text-[13px] text-[#5a6578]">{room.capacity} guests · {room.bed_count} {room.bed_type}{room.has_wifi ? ' · Wi-Fi' : ''}</p>
         <div className="mt-3 flex items-center justify-between gap-3">
-          <p className="m-0 text-[#3d291f]"><strong className="font-sans text-[15px] font-semibold">{money(room.price_per_night)}</strong><span className="ml-1 text-xs text-[#705f50]">per night</span></p>
-          <button disabled={!room.available} aria-label={!room.available ? `${fullyBooked ? 'Fully booked' : 'Unavailable'}: ${room.room_type}, room ${room.room_number}` : undefined} className={`min-h-9 shrink-0 rounded-full border px-4 font-sans text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed ${fullyBooked ? 'border-red-800 bg-red-700 text-white disabled:hover:bg-red-700' : 'border-[#1e2d4a] bg-transparent text-[#1e2d4a] hover:bg-[#1e2d4a] hover:text-[#ffffff] disabled:border-[#b5a79a] disabled:bg-[#e5ddd4] disabled:text-[#766e67] disabled:hover:bg-[#e5ddd4] disabled:hover:text-[#766e67]'}`} onClick={() => onSelect(room)}>
+          <p className="m-0 text-[#1e2d4a]"><strong className="font-sans text-[15px] font-semibold">{money(room.price_per_night)}</strong><span className="ml-1 text-xs text-[#5a6578]">per night</span></p>
+          <button disabled={!room.available} aria-label={!room.available ? `${fullyBooked ? 'Fully booked' : 'Unavailable'}: ${room.room_type}, room ${room.room_number}` : undefined} className={`min-h-9 shrink-0 rounded-lg border px-4 font-sans text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed ${fullyBooked ? 'border-red-800 bg-red-700 text-white disabled:hover:bg-red-700' : 'border-[#1e2d4a] bg-transparent text-[#1e2d4a] hover:bg-[#1e2d4a] hover:text-[#ffffff] disabled:border-[#b5a79a] disabled:bg-[#e5ddd4] disabled:text-[#766e67] disabled:hover:bg-[#e5ddd4] disabled:hover:text-[#766e67]'}`} onClick={() => onSelect(room)}>
             {room.available ? 'View room' : fullyBooked ? 'Fully booked' : 'Unavailable'}
           </button>
         </div>
@@ -167,7 +167,7 @@ export function Rooms() {
   return (
     <div className="min-h-[calc(100vh-160px)] bg-[#f4f1ec]">
       <form
-        className="grid grid-cols-[minmax(155px,1fr)_minmax(270px,1.5fr)_minmax(140px,.8fr)_minmax(155px,auto)] items-center gap-2.5 rounded-xl border border-[#63351f] bg-[#1e2d4a] p-2.5 shadow-[0_8px_22px_rgba(84,34,14,.13)] max-[900px]:grid-cols-2 max-[500px]:grid-cols-2 max-[500px]:gap-2 max-[380px]:grid-cols-1"
+        className="grid grid-cols-[minmax(155px,1fr)_minmax(270px,1.5fr)_minmax(140px,.8fr)_minmax(155px,auto)] items-center gap-2.5 rounded-xl border border-[#121a2c] bg-[#1e2d4a] p-2.5 shadow-[0_8px_22px_rgba(84,34,14,.13)] max-[900px]:grid-cols-2 max-[500px]:grid-cols-2 max-[500px]:gap-2 max-[380px]:grid-cols-1"
         onSubmit={(e) => {
           e.preventDefault();
           if (!filtersReady) return;
@@ -176,7 +176,7 @@ export function Rooms() {
           query.reload();
         }}
       >
-        <label className="flex min-h-[56px] min-w-0 flex-row items-center gap-2.5 rounded-lg border border-[#e8edf5] bg-[#faf9f7] px-3.5 py-2 transition-colors focus-within:border-[#d18a4c] focus-within:ring-2 focus-within:ring-[#e7aa70]/30 max-[500px]:col-span-full">
+        <label className="flex min-h-[56px] min-w-0 flex-row items-center gap-2.5 rounded-lg border border-[#e8edf5] bg-[#faf9f7] px-3.5 py-2 transition-colors focus-within:border-[#b08d57] focus-within:ring-2 focus-within:ring-[#b08d57]/30 max-[500px]:col-span-full">
           <BedDouble className="shrink-0 text-[#1e2d4a]" size={18} aria-hidden="true" />
           <span className="relative flex min-w-0 flex-1 flex-col gap-1">
             <span className="font-sans text-[10px] font-medium leading-tight text-[#5a6578]">Room type</span>
@@ -198,12 +198,12 @@ export function Rooms() {
             <ChevronDown className="pointer-events-none absolute bottom-1 right-0 text-[#5a6578]" size={15} aria-hidden="true" />
           </span>
         </label>
-        <div className="relative flex min-h-[56px] min-w-0 items-center gap-2.5 rounded-lg border border-[#e8edf5] bg-[#faf9f7] px-3.5 py-2 transition-colors focus-within:border-[#d18a4c] max-[500px]:col-span-full">
+        <div className="relative flex min-h-[56px] min-w-0 items-center gap-2.5 rounded-lg border border-[#e8edf5] bg-[#faf9f7] px-3.5 py-2 transition-colors focus-within:border-[#b08d57] max-[500px]:col-span-full">
           <CalendarDays className="shrink-0 text-[#1e2d4a]" size={18} aria-hidden="true" />
           <button type="button" className="flex min-h-10 min-w-0 flex-1 items-center justify-between gap-1 border-0 bg-transparent p-0 text-left font-sans text-[12px] font-medium text-[#1e2d4a] focus-visible:outline-2 focus-visible:outline-[#b08d57]" aria-expanded={dateOpen} aria-label={`Choose check-in ${dateLabel(filters.check_in)} and check-out ${filters.check_out ? dateLabel(filters.check_out) : 'date not selected'}`} onClick={() => setDateOpen(!dateOpen)}><span className="flex min-w-0 flex-col truncate"><span className="text-[9px] font-normal text-[#5a6578]">Check-in</span><span className="truncate">{dateLabel(filters.check_in)}</span></span><span className="px-1 text-[#b08d57]" aria-hidden="true">→</span><span className="flex min-w-0 flex-col truncate"><span className="text-[9px] font-normal text-[#5a6578]">Check-out</span><span className="truncate">{filters.check_out ? dateLabel(filters.check_out) : 'Select date'}</span></span><ChevronDown className="shrink-0 text-[#5a6578]" size={15} /></button>
           {dateOpen && <div className="absolute left-0 top-[calc(100%+10px)] z-30 w-[min(100%,calc(100vw-2rem))] rounded-xl border border-[#d4c4b0] bg-[#f4f1ec] p-2.5 shadow-[0_18px_50px_rgba(55,24,8,.18)]"><StayCalendar value={{ checkIn: filters.check_in, checkOut: filters.check_out }} onChange={(value) => setFilters((current) => ({ ...current, check_in: value.checkIn, check_out: value.checkOut }))} /><button type="button" className="mt-3 w-full rounded-lg disabled:cursor-not-allowed disabled:opacity-50" disabled={!filtersReady} onClick={() => setDateOpen(false)}>Done</button></div>}
         </div>
-        <label className="flex min-h-[56px] min-w-0 flex-row items-center gap-2.5 rounded-lg border border-[#e8edf5] bg-[#faf9f7] px-3.5 py-2 transition-colors focus-within:border-[#d18a4c] focus-within:ring-2 focus-within:ring-[#e7aa70]/30">
+        <label className="flex min-h-[56px] min-w-0 flex-row items-center gap-2.5 rounded-lg border border-[#e8edf5] bg-[#faf9f7] px-3.5 py-2 transition-colors focus-within:border-[#b08d57] focus-within:ring-2 focus-within:ring-[#b08d57]/30">
           <Users className="shrink-0 text-[#1e2d4a]" size={18} aria-hidden="true" />
           <span className="relative flex min-w-0 flex-1 flex-col gap-1">
             <span className="font-sans text-[10px] font-medium leading-tight text-[#5a6578]">Guests</span>
@@ -221,7 +221,7 @@ export function Rooms() {
             <ChevronDown className="pointer-events-none absolute bottom-1 right-0 text-[#5a6578]" size={15} aria-hidden="true" />
           </span>
         </label>
-        <button className="flex min-h-[56px] items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[#d18a4c] bg-[#d18a4c] px-5 font-sans text-[13px] font-semibold text-[#1e2d4a] shadow-sm transition hover:border-[#e3a366] hover:bg-[#e3a366] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffffff] disabled:cursor-wait disabled:opacity-70" disabled={query.loading || !filtersReady}>
+        <button className="flex min-h-[56px] items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[#b08d57] bg-[#b08d57] px-5 font-sans text-[13px] font-semibold text-[#1e2d4a] shadow-sm transition hover:border-[#e3a366] hover:bg-[#e3a366] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffffff] disabled:cursor-wait disabled:opacity-70" disabled={query.loading || !filtersReady}>
           <span>Find a room</span><Search size={17} aria-hidden="true" />
         </button>
       </form>
