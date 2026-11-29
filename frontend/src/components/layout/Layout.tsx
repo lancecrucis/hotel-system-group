@@ -23,9 +23,9 @@ function NotificationLink() {
   const { data } = useQuery<{ notifications: Notice[] }>('/notifications', 30000);
   const count = data?.notifications.filter((n) => !n.is_read).length ?? 0;
   return (
-    <NavLink className="relative p-2 text-[#f4f1ec] transition-colors hover:text-white" to="/notifications" aria-label="Notifications" title="Notifications">
+    <NavLink className="relative p-2 text-cream transition-colors hover:text-white" to="/notifications" aria-label="Notifications" title="Notifications">
       <Bell size={20} />
-      {count > 0 && <span className="absolute -right-0.5 top-0 min-w-[15px] rounded-full bg-[#b08d57] px-1 py-px text-center text-[9px] text-white">{count}</span>}
+      {count > 0 && <span className="absolute -right-0.5 top-0 min-w-[15px] rounded-full bg-gold px-1 py-px text-center text-[9px] text-white">{count}</span>}
     </NavLink>
   );
 }
@@ -42,21 +42,21 @@ export function Layout() {
   if (isAuthPage) {
     return (
       <div className="min-h-screen bg-cream text-navy">
-       <header className="site-nav sticky top-0 z-20 border-b border-white/10 text-[#f4f1ec] shadow-[0_4px_18px_rgba(30,45,74,.18)]">
+       <header className="site-nav sticky top-0 z-20 border-b border-white/10 text-cream shadow-[0_4px_18px_rgba(30,45,74,.18)]">
           <div className="mx-auto flex h-full w-full items-center justify-between gap-4 px-[clamp(.75rem,5vw,14.5rem)] max-[800px]:gap-3 max-[800px]:px-4">
             <Link className="flex w-[clamp(8rem,14vw,14.6875rem)] min-w-0 shrink items-center justify-center no-underline max-[600px]:justify-start" to="/" aria-label="La Illustrada Hotel home">
               <img className="block w-[clamp(7.5rem,10.2vw,10.625rem)] max-[600px]:w-[clamp(7.25rem,34vw,9rem)]" src="/images/login%20elements/logo%20title%20white%20navbar.png" alt="La Illustrada Hotel" />
             </Link>
             <nav className="flex min-w-0 flex-1 items-center justify-center gap-[clamp(.75rem,3.25vw,3.4375rem)] max-[800px]:hidden" aria-label="Hotel navigation">
-              <Link className="whitespace-nowrap text-[15px] font-medium text-[#f4f1ec]/90 underline underline-offset-4" to="/">Home</Link>
-              <Link className="whitespace-nowrap text-[15px] font-medium text-[#f4f1ec]/90" to="/#rooms">Rooms</Link>
-              <Link className="whitespace-nowrap text-[15px] font-medium text-[#f4f1ec]/90" to="/#restaurant">Restaurant</Link>
-              <Link className="whitespace-nowrap text-[15px] font-medium text-[#f4f1ec]/90" to="/#contact">Contact Us</Link>
+              <Link className="whitespace-nowrap text-[15px] font-medium text-cream/90 underline underline-offset-4" to="/">Home</Link>
+              <Link className="whitespace-nowrap text-[15px] font-medium text-cream/90" to="/#rooms">Rooms</Link>
+              <Link className="whitespace-nowrap text-[15px] font-medium text-cream/90" to="/#restaurant">Restaurant</Link>
+              <Link className="whitespace-nowrap text-[15px] font-medium text-cream/90" to="/#contact">Contact Us</Link>
             </nav>
             <div className="flex items-center gap-3 max-[800px]:hidden">
               <Link className="shrink-0 whitespace-nowrap rounded-lg bg-gold px-4 py-2.5 text-[15px] font-semibold text-white no-underline hover:bg-gold-hover" to="/rooms">Book Now</Link>
-              <Link className="shrink-0 whitespace-nowrap rounded-lg border border-white/25 px-3.5 py-2.5 text-[15px] font-medium text-[#f4f1ec] no-underline hover:bg-white/10" to="/login">Login</Link>
-              <Link className="shrink-0 whitespace-nowrap rounded-lg border border-white/25 px-3.5 py-2.5 text-[15px] font-medium text-[#f4f1ec] no-underline hover:bg-white/10" to="/register">Sign Up</Link>
+              <Link className="shrink-0 whitespace-nowrap rounded-lg border border-white/25 px-3.5 py-2.5 text-[15px] font-medium text-cream no-underline hover:bg-white/10" to="/login">Login</Link>
+              <Link className="shrink-0 whitespace-nowrap rounded-lg border border-white/25 px-3.5 py-2.5 text-[15px] font-medium text-cream no-underline hover:bg-white/10" to="/register">Sign Up</Link>
             </div>
           </div>
         </header>
@@ -72,22 +72,22 @@ export function Layout() {
   return (
     <div className="min-h-screen">
       <div className="min-w-0 w-full">
-        <header className="site-nav sticky top-0 z-20 border-b border-white/10 text-[#f4f1ec] shadow-[0_4px_18px_rgba(30,45,74,.18)]">
+        <header className="site-nav sticky top-0 z-20 border-b border-white/10 text-cream shadow-[0_4px_18px_rgba(30,45,74,.18)]">
           <div className="mx-auto grid min-h-[76px] max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center gap-5 px-9 py-3 max-[1200px]:gap-4 max-[1200px]:px-7 max-[800px]:grid-cols-[1fr_auto] max-[800px]:gap-3 max-[800px]:px-5 max-[500px]:gap-x-2.5 max-[500px]:gap-y-2.5 max-[500px]:p-3">
             <div className="flex min-w-0 items-center gap-3 max-[1200px]:gap-2 max-[500px]:gap-1.5">
-              <Link className="flex items-center gap-[11px] whitespace-nowrap text-[15px] font-semibold tracking-tight text-[#f4f1ec] no-underline max-[1200px]:text-[14px] max-[500px]:gap-[7px] max-[500px]:text-xs" to={staff ? '/overview' : '/rooms'}>
+              <Link className="flex items-center gap-[11px] whitespace-nowrap text-[15px] font-semibold tracking-tight text-cream no-underline max-[1200px]:text-[14px] max-[500px]:gap-[7px] max-[500px]:text-xs" to={staff ? '/overview' : '/rooms'}>
                 <img className="block w-[clamp(7.5rem,13vw,10.625rem)] max-[500px]:w-[7.25rem]" src="/images/login%20elements/logo%20title%20white%20navbar.png" alt="LA Illustrada Hotel" />
               </Link>
             </div>
             {staff ? (
-              <span className="justify-self-center text-sm font-medium text-[#d4c4a0] max-[800px]:hidden">{admin ? 'Hotel administration' : 'Front desk operations'}</span>
+              <span className="justify-self-center text-sm font-medium text-gold-soft max-[800px]:hidden">{admin ? 'Hotel administration' : 'Front desk operations'}</span>
             ) : (
               <nav className="flex gap-1 max-[800px]:col-span-full max-[800px]:row-start-2 max-[800px]:justify-self-center max-[500px]:w-full max-[500px]:max-w-[360px]" aria-label="Booking type">
-                <NavLink className={({ isActive }) => `flex items-center justify-center gap-2 whitespace-nowrap border-b-2 px-4 py-2 text-[15px] font-medium text-[#d4c4a0] transition-colors hover:text-white max-[500px]:flex-1 max-[500px]:px-2.5 max-[500px]:text-[14px] ${isActive ? 'border-gold text-white' : 'border-transparent'}`} to="/rooms">
+                <NavLink className={({ isActive }) => `flex items-center justify-center gap-2 whitespace-nowrap border-b-2 px-4 py-2 text-[15px] font-medium text-gold-soft transition-colors hover:text-white max-[500px]:flex-1 max-[500px]:px-2.5 max-[500px]:text-[14px] ${isActive ? 'border-gold text-white' : 'border-transparent'}`} to="/rooms">
                   <BedDouble size={18} aria-hidden="true" />
                   Book a room
                 </NavLink>
-                <NavLink className={({ isActive }) => `flex items-center justify-center gap-2 whitespace-nowrap border-b-2 px-4 py-2 text-[15px] font-medium text-[#d4c4a0] transition-colors hover:text-white max-[500px]:flex-1 max-[500px]:px-2.5 max-[500px]:text-[14px] ${isActive ? 'border-gold text-white' : 'border-transparent'}`} to="/dining">
+                <NavLink className={({ isActive }) => `flex items-center justify-center gap-2 whitespace-nowrap border-b-2 px-4 py-2 text-[15px] font-medium text-gold-soft transition-colors hover:text-white max-[500px]:flex-1 max-[500px]:px-2.5 max-[500px]:text-[14px] ${isActive ? 'border-gold text-white' : 'border-transparent'}`} to="/dining">
                   <UtensilsCrossed size={18} aria-hidden="true" />
                   Reserve a table
                 </NavLink>
@@ -99,10 +99,10 @@ export function Layout() {
                   <Link className="inline-flex min-h-[36px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-gold bg-gold px-4 py-2 text-[15px] font-semibold leading-[1.35] text-white no-underline transition hover:bg-gold-hover max-[1000px]:hidden" to="/rooms">
                     Book Now
                   </Link>
-                  <Link className="inline-flex min-h-[36px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-white/25 bg-transparent px-4 py-2 text-[15px] font-medium leading-[1.35] text-[#f4f1ec] no-underline transition hover:bg-white/10 max-[1000px]:hidden" to="/login">
+                  <Link className="inline-flex min-h-[36px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-white/25 bg-transparent px-4 py-2 text-[15px] font-medium leading-[1.35] text-cream no-underline transition hover:bg-white/10 max-[1000px]:hidden" to="/login">
                     Login
                   </Link>
-                  <Link className="inline-flex min-h-[36px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-white/25 bg-transparent px-4 py-2 text-[15px] font-medium leading-[1.35] text-[#f4f1ec] no-underline transition hover:bg-white/10 max-[1000px]:hidden" to="/register">
+                  <Link className="inline-flex min-h-[36px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-white/25 bg-transparent px-4 py-2 text-[15px] font-medium leading-[1.35] text-cream no-underline transition hover:bg-white/10 max-[1000px]:hidden" to="/register">
                     Sign Up
                   </Link>
                 </>
@@ -110,7 +110,7 @@ export function Layout() {
               {user && (
                 <>
                   <NavLink
-                    className="flex items-center gap-[7px] whitespace-nowrap text-xs text-[#f4f1ec] hover:text-white max-[1200px]:[&>span]:sr-only"
+                    className="flex items-center gap-[7px] whitespace-nowrap text-xs text-cream hover:text-white max-[1200px]:[&>span]:sr-only"
                     to="/reservations"
                     title={staff ? 'Reservations' : 'My reservations'}
                   >
@@ -119,15 +119,15 @@ export function Layout() {
                   </NavLink>
                   <NotificationLink />
                   {!staff && (
-                    <Link className="flex items-center gap-[7px] whitespace-nowrap text-xs text-[#f4f1ec] hover:text-white max-[500px]:[&>span]:hidden" to="/profile" title="Your profile">
+                    <Link className="flex items-center gap-[7px] whitespace-nowrap text-xs text-cream hover:text-white max-[500px]:[&>span]:hidden" to="/profile" title="Your profile">
                       {user.profile_image ? (
                         <img
-                          className="h-7 w-7 rounded-full border border-[#b08d57] object-cover"
+                          className="h-7 w-7 rounded-full border border-gold object-cover"
                           src={user.profile_image}
                           alt=""
                    />
                     ) : (
-                        <div className="flex h-7 w-7 items-center justify-center rounded-full border border-[#b08d57] text-xs">
+                        <div className="flex h-7 w-7 items-center justify-center rounded-full border border-gold text-xs">
                       {user.first_name.charAt(0).toUpperCase()}
                         </div>
                   )}
@@ -135,7 +135,7 @@ export function Layout() {
                     </Link>
                   )}
                   <button
-                    className="min-h-9 border-0 bg-transparent p-2 text-[#d4c4a0] hover:text-white"
+                    className="min-h-9 border-0 bg-transparent p-2 text-gold-soft hover:text-white"
                     title="Sign out"
                     aria-label="Sign out"
                     onClick={() => {
@@ -152,37 +152,37 @@ export function Layout() {
           </div>
           {staff && (
             <nav className="flex flex-wrap justify-center gap-3 border-t border-white/15 px-6 pb-3.5 pt-2 max-[800px]:justify-start max-[800px]:flex-nowrap max-[800px]:gap-1 max-[800px]:overflow-auto max-[800px]:px-4" aria-label="Staff navigation">
-              <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-[#d4c4a0] hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/overview">
+              <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/overview">
                 <LayoutDashboard size={16} />
                 Operations dashboard
               </NavLink>
-              <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-[#d4c4a0] hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/walk-in">
+              <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/walk-in">
                 <UserPlus size={16} />
                 Walk-in booking
               </NavLink>
-              <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-[#d4c4a0] hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/manage/rooms">
+              <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/manage/rooms">
                 <BedDouble size={16} />
                 Room inventory
               </NavLink>
-              <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-[#d4c4a0] hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/housekeeping">
+              <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/housekeeping">
                 <Sparkles size={16} />
                 Housekeeping
               </NavLink>
-              <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-[#d4c4a0] hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/manage/restaurant">
+              <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/manage/restaurant">
                 <Settings size={16} />
                 Dining operations
               </NavLink>
-              <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-[#d4c4a0] hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/reports">
+              <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/reports">
                 <BarChart3 size={16} />
                 Reports
               </NavLink>
               {user.role === 'admin' && (
-                <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-[#d4c4a0] hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/manage/users">
+                <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/manage/users">
                   <Users size={16} />
                   Team access
                 </NavLink>
               )}
-              <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-[#d4c4a0] hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/activity">
+              <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/activity">
                 <History size={16} />
                 Activity log
               </NavLink>

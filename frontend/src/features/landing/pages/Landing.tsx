@@ -22,7 +22,7 @@ const HOTEL_NAME = 'La Illustrada';
 const fallbackRooms = [
   {
     room_type: 'Deluxe King',
-    description: 'Ridge views, king bed, and a quiet corner for slow mornings.',
+    description: 'King bed, quiet layout, and a calm corner for slow mornings.',
     price_per_night: '4500',
     capacity: 2,
     bed_count: 1,
@@ -44,7 +44,7 @@ const fallbackRooms = [
   },
   {
     room_type: 'Executive Suite',
-    description: 'Our largest stay — private lounge and terrace over the garden.',
+    description: 'Our largest stay with a private lounge and terrace over the garden.',
     price_per_night: '8500',
     capacity: 2,
     bed_count: 1,
@@ -183,7 +183,7 @@ export function Landing() {
           src="/images/landing/hero-1920.webp"
           srcSet="/images/landing/hero-800.webp 800w, /images/landing/hero-1280.webp 1280w, /images/landing/hero-1920.webp 1920w"
           sizes="100vw"
-          alt="Suite with terrace overlooking the Tagaytay ridge"
+          alt="Suite with terrace overlooking the city and garden"
           fetchPriority="high"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-navy-deep/90 via-navy-deep/55 to-navy/20" />
@@ -191,13 +191,13 @@ export function Landing() {
 
         <div className="relative z-10 mx-auto w-full max-w-[1280px] px-8 pb-16 pt-28 max-[820px]:px-5 max-[820px]:pb-10 max-[820px]:pt-24">
           <p className="mb-4 text-xs font-semibold uppercase tracking-[0.16em] text-gold-soft">
-            Tagaytay Ridge · Boutique hotel & restaurant
+            Tagaytay · Boutique hotel & restaurant
           </p>
-          <h1 className="max-w-[15ch] text-[clamp(2.5rem,5.5vw,4.5rem)] font-bold leading-[1.05] tracking-tight text-white">
-            Book a room with a view of the ridge
+          <h1 className="max-w-[14ch] text-[clamp(2.5rem,5.5vw,4.5rem)] font-bold leading-[1.05] tracking-tight text-white">
+            Find your next stay in Tagaytay
           </h1>
-          <p className="mt-5 max-w-[540px] text-lg leading-relaxed text-cream/90">
-            {HOTEL_NAME} pairs garden-side dining with calm, modern rooms. Search availability in seconds — dinner or overnight stay.
+          <p className="mt-5 max-w-[560px] text-lg leading-relaxed text-cream/90">
+            Calm modern rooms and garden side dining in one place. Check live availability and book in minutes.
           </p>
 
           <div className="mt-9">
@@ -269,7 +269,7 @@ export function Landing() {
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold-soft">The restaurant</p>
             <h2 className="mt-2 text-4xl leading-tight text-white max-[640px]:text-3xl">Farm-to-table dining, garden-side</h2>
             <p className="mt-4 max-w-[480px] text-base leading-relaxed text-cream/85">
-              High produce, terrace herbs, and a room that opens to the garden. Breakfast through dinner — or a table after your ridge afternoon.
+              High produce, terrace herbs, and a room that opens to the garden. Join us for breakfast, lunch, dinner, or a table after your afternoon in Tagaytay.
             </p>
 
             <dl className="mt-8 grid grid-cols-2 gap-4 max-[520px]:grid-cols-1">
@@ -300,7 +300,7 @@ export function Landing() {
             <img className="aspect-[4/5] h-full w-full object-cover max-[980px]:aspect-[16/10]" src="/images/landing/dining-1280.webp" alt="Restaurant set with white linen beside garden windows" loading="lazy" />
             <div className="absolute bottom-4 left-4 right-4 rounded-2xl bg-navy-deep/80 p-4 backdrop-blur-sm">
               <p className="text-sm font-semibold text-white">Tonight’s seating still open</p>
-              <p className="mt-1 text-xs text-cream/80">Walk-ins welcome · Smart casual</p>
+              <p className="mt-2 text-xs text-muted">Open daily · Walk-ins welcome · Smart casual</p>
             </div>
           </div>
         </div>
@@ -318,7 +318,7 @@ export function Landing() {
 
             <ul className="mt-8 space-y-4">
               {[
-                { icon: MapPin, title: '88 Illustrada Avenue', text: 'Tagaytay Ridge, Cavite 4120' },
+                { icon: MapPin, title: '88 Illustrada Avenue', text: 'Tagaytay, Cavite 4120' },
                 { icon: Clock, title: 'Front desk 24 hours', text: `Restaurant ${hoursLabel}` },
                 { icon: Check, title: 'Book online in minutes', text: 'Instant confirmation for available rooms and tables' },
               ].map((item) => (
@@ -367,7 +367,7 @@ export function Landing() {
             <p className="text-lg font-semibold text-white">{HOTEL_NAME}</p>
             <p className="mt-1 text-xs font-medium uppercase tracking-[0.18em] text-gold-soft">Hotel & Restaurant</p>
             <p className="mt-4 max-w-[320px] text-sm leading-relaxed">
-              A boutique stay on the Tagaytay ridge — rooms, garden dining, and a front desk that’s always on.
+              A boutique stay in Tagaytay with rooms, garden dining, and a front desk that is always on.
             </p>
           </div>
           <div>
