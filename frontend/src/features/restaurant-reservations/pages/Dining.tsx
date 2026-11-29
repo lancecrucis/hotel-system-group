@@ -472,7 +472,7 @@ export function Dining() {
     <div className="min-h-[calc(100vh-160px)] bg-cream">
       <div className="mx-auto max-w-[820px] overflow-hidden rounded-3xl border border-border-soft bg-surface">
         <div className="h-[200px] overflow-hidden max-[500px]:h-[140px]">
-          <img className="block h-full w-full object-cover object-[center_53%]" src="/images/dining-food.jpg" alt="Plated dish being served in the restaurant" />
+          <img className="block h-full w-full object-cover object-[center_53%]" src="/images/dining-food.png" alt="Plated dish being served in the restaurant" />
         </div>
         <div className="p-8 max-[500px]:p-5">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
