@@ -42,15 +42,16 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: #5a6578;
+  --color-muted-foreground: #5a6578;
+  --color-muted-bg: #f4f1ec;
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
-  --color-ring: var(--ring);
+  --color-ring: var(--navy);
 
   --color-navy: #1e2d4a;
   --color-navy-deep: #121a2c;
@@ -62,7 +63,6 @@
   --color-gold-hover: #9a7848;
   --color-gold-soft: #d4c4a0;
   --color-ink: #1e2d4a;
-  --color-muted-token: #5a6578;
   --color-success: #2f6b4f;
   --color-success-bg: #e8f5ee;
 
@@ -121,5 +121,10 @@
 
   .section-label {
     @apply text-xs font-semibold uppercase tracking-[0.14em] text-gold;
+  }
+
+  /* Keep shadcn bg-muted as a soft surface, not body text */
+  .bg-muted {
+    background-color: #f4f1ec;
   }
 }
