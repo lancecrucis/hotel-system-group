@@ -114,12 +114,12 @@ export function Housekeeping() {
       <PageHeader
         title="Housekeeping"
         action={
-          <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#642c14] bg-[#642c14] px-5 py-2.5 text-sm font-semibold text-[#fff8ee] no-underline transition-colors hover:bg-[#54220e]" to="/manage/rooms">
+          <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-2.5 text-sm font-semibold text-[#ffffff] no-underline transition-colors hover:bg-[#1e2d4a]" to="/manage/rooms">
             Room inventory <ArrowRight size={16} />
           </Link>
         }
       />
-      <p className="-mt-4 max-w-[640px] text-sm leading-relaxed text-[#806348]">
+      <p className="-mt-4 max-w-[640px] text-sm leading-relaxed text-[#5a6578]">
         Track rooms after checkout. A room must be <strong>clean</strong> or <strong>inspected</strong> before the next guest can check in.
       </p>
       <ErrorBox message={roomsQuery.error || error} />
@@ -131,10 +131,10 @@ export function Housekeeping() {
             key={card.name}
             type="button"
             onClick={() => setFilter(card.filter)}
-            className={`min-h-[110px] rounded-2xl border p-5 text-left shadow-[0_8px_24px_rgba(84,34,14,.055)] transition-colors ${filter === card.filter ? 'border-[#642c14] bg-[#f3e1c7]' : 'border-[#e5d4bf] bg-[#fffaf2] hover:border-[#c8a783]'}`}
+            className={`min-h-[110px] rounded-2xl border p-5 text-left shadow-[0_8px_24px_rgba(84,34,14,.055)] transition-colors ${filter === card.filter ? 'border-[#1e2d4a] bg-[#f4f1ec]' : 'border-[#e5d4bf] bg-[#faf9f7] hover:border-[#d4c4b0]'}`}
           >
-            <span className="block text-xs font-semibold leading-snug text-[#70462c]">{card.name}</span>
-            <strong className="mt-3 block font-['Gelasio'] text-[30px] font-normal tracking-[-.4px] text-[#441901]">{card.value}</strong>
+            <span className="block text-xs font-semibold leading-snug text-[#5a6578]">{card.name}</span>
+            <strong className="mt-3 block font-display text-[30px] font-normal tracking-[-.4px] text-[#1e2d4a]">{card.value}</strong>
           </button>
         ))}
       </section>
@@ -142,15 +142,15 @@ export function Housekeeping() {
       <section>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="mb-1 text-sm font-medium text-[#98785b]">Work queue</p>
-            <h2 className="m-0 !font-sans text-xl !font-semibold tracking-[-.025em] text-[#54220e]">
+            <p className="mb-1 text-sm font-medium text-[#5a6578]">Work queue</p>
+            <h2 className="m-0 !font-sans text-xl !font-semibold tracking-[-.025em] text-[#1e2d4a]">
               {filterOptions.find((o) => o.value === filter)?.label}
             </h2>
           </div>
-          <label className="text-xs font-semibold text-[#70462c]">
+          <label className="text-xs font-semibold text-[#5a6578]">
             Filter
             <select
-              className="mt-1 min-h-10 rounded-xl border border-[#ddcbb5] bg-[#fffdf9] px-3 py-2 text-sm text-[#54220e]"
+              className="mt-1 min-h-10 rounded-xl border border-[#ddcbb5] bg-[#ffffff] px-3 py-2 text-sm text-[#1e2d4a]"
               value={filter}
               onChange={(e) => setFilter(e.target.value as HkFilter)}
             >
@@ -163,7 +163,7 @@ export function Housekeeping() {
           <Loading />
         ) : filtered.length === 0 ? (
           <Empty title="No rooms in this list">
-            <p className="mx-auto mt-2 max-w-[420px] text-sm text-[#806348]">
+            <p className="mx-auto mt-2 max-w-[420px] text-sm text-[#5a6578]">
               {filter === 'needs_cleaning'
                 ? 'All rooms are clean or inspected. Nice work.'
                 : 'Try another filter.'}
@@ -172,26 +172,26 @@ export function Housekeeping() {
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {filtered.map((room) => (
-              <article key={room.id} className="rounded-2xl border border-[#d8bfa0] bg-[#fffaf2] p-5 shadow-[0_8px_24px_rgba(84,34,14,.055)]">
+              <article key={room.id} className="rounded-2xl border border-[#d4c4b0] bg-[#faf9f7] p-5 shadow-[0_8px_24px_rgba(84,34,14,.055)]">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <span className="inline-grid h-9 min-w-11 place-items-center rounded-lg bg-[#ead5b8] px-2 text-xs font-bold text-[#54220e]">
+                    <span className="inline-grid h-9 min-w-11 place-items-center rounded-lg bg-[#e8edf5] px-2 text-xs font-bold text-[#1e2d4a]">
                       {room.room_number}
                     </span>
-                    <h3 className="mb-0 mt-2 !font-sans text-sm !font-semibold text-[#54220e]">{room.room_type}</h3>
-                    <p className="mb-0 mt-1 text-xs text-[#806348]">
+                    <h3 className="mb-0 mt-2 !font-sans text-sm !font-semibold text-[#1e2d4a]">{room.room_type}</h3>
+                    <p className="mb-0 mt-1 text-xs text-[#5a6578]">
                       {room.capacity} guests · {room.bed_count} {room.bed_type}
                     </p>
                   </div>
                   <Badge status={room.housekeeping_status} />
                 </div>
                 {room.housekeeping_notes && (
-                  <p className="mt-3 rounded-lg bg-[#f3e1c7] p-2.5 text-xs leading-relaxed text-[#70462c]">
+                  <p className="mt-3 rounded-lg bg-[#f4f1ec] p-2.5 text-xs leading-relaxed text-[#5a6578]">
                     {room.housekeeping_notes}
                   </p>
                 )}
                 {room.housekeeping_updated_at && (
-                  <p className="mt-2 text-[11px] text-[#98785b]">
+                  <p className="mt-2 text-[11px] text-[#5a6578]">
                     Updated {timestamp(room.housekeeping_updated_at)}
                   </p>
                 )}
@@ -202,7 +202,7 @@ export function Housekeeping() {
                       type="button"
                       disabled={busy}
                       onClick={() => void updateStatus(room, action.status)}
-                      className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-[#642c14] bg-[#642c14] px-3 py-2 text-xs font-semibold text-[#fff8ee] transition-colors hover:bg-[#54220e] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-[#1e2d4a] bg-[#1e2d4a] px-3 py-2 text-xs font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Sparkles size={14} />
                       {action.label}
@@ -211,7 +211,7 @@ export function Housekeeping() {
                   <button
                     type="button"
                     onClick={() => openModal(room)}
-                    className="inline-flex min-h-9 items-center justify-center rounded-lg border border-[#d8bfa0] bg-[#fffdf9] px-3 py-2 text-xs font-semibold text-[#642c14] transition-colors hover:border-[#9b6a43] hover:bg-[#f7ecdc]"
+                    className="inline-flex min-h-9 items-center justify-center rounded-lg border border-[#d4c4b0] bg-[#ffffff] px-3 py-2 text-xs font-semibold text-[#1e2d4a] transition-colors hover:border-[#9b6a43] hover:bg-[#f7ecdc]"
                   >
                     Update status…
                   </button>
@@ -225,7 +225,7 @@ export function Housekeeping() {
       {editing && (
         <Modal title={`Room condition · ${editing.room_number}`} onClose={() => { if (!busy) setEditing(null); }}>
           <ErrorBox message={error} />
-          <form className="flex flex-col gap-4 [&_select]:!rounded-[10px] [&_select]:!border-[#ddcbb5] [&_select]:!bg-[#fffdf9] [&_textarea]:!rounded-[10px] [&_textarea]:!border-[#ddcbb5] [&_textarea]:!bg-[#fffdf9]" onSubmit={submitNotes}>
+          <form className="flex flex-col gap-4 [&_select]:!rounded-[10px] [&_select]:!border-[#ddcbb5] [&_select]:!bg-[#ffffff] [&_textarea]:!rounded-[10px] [&_textarea]:!border-[#ddcbb5] [&_textarea]:!bg-[#ffffff]" onSubmit={submitNotes}>
             <label>
               Housekeeping status
               <select name="housekeeping_status" defaultValue={editing.housekeeping_status}>
@@ -247,7 +247,7 @@ export function Housekeeping() {
               />
             </label>
             <button
-              className="w-full rounded-xl border border-[#642c14] bg-[#642c14] px-5 py-3 text-sm font-semibold text-[#fff8ee] transition-colors hover:bg-[#54220e] disabled:cursor-not-allowed disabled:opacity-50"
+              className="w-full rounded-xl border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-3 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] disabled:cursor-not-allowed disabled:opacity-50"
               disabled={busy}
             >
               {busy ? 'Saving…' : 'Save room condition'}

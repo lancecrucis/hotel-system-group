@@ -35,11 +35,11 @@ export function ForgotPassword() {
   return (
     <div className="max-w-[720px]">
       <PageHeader title="Forgot password" />
-      <div className="border border-[#c8a783] bg-[#fff8ee] p-[26px] max-[500px]:p-[22px]">
+      <div className="border border-[#d4c4b0] bg-[#ffffff] p-[26px] max-[500px]:p-[22px]">
         <ErrorBox message={error} />
-        {message && <p className="text-[#70462c]">{message}</p>}
+        {message && <p className="text-[#5a6578]">{message}</p>}
         {resetLink && (
-          <div className="mb-5 border border-[#c8a783] bg-[#f7e8d2] px-[15px] py-[13px] text-[13px]">
+          <div className="mb-5 border border-[#d4c4b0] bg-[#f4f1ec] px-[15px] py-[13px] text-[13px]">
             <span>
               Dev link: <a href={resetLink}>Reset your password</a>
             </span>
@@ -104,12 +104,12 @@ export function ResetPassword() {
   return (
     <div className="max-w-[720px]">
       <PageHeader title="Reset password" />
-      <div className="border border-[#c8a783] bg-[#fff8ee] p-[26px] max-[500px]:p-[22px]">
+      <div className="border border-[#d4c4b0] bg-[#ffffff] p-[26px] max-[500px]:p-[22px]">
         <ErrorBox message={error || (!token ? 'Reset link is missing or invalid.' : '')} />
         {done ? (
           <>
-            {message && <p className="text-[#806348]">{message}</p>}
-            <Link className="inline-flex min-h-11 items-center justify-center border border-[#642c14] bg-[#642c14] px-5 py-3 font-serif font-bold text-[#fff8ee] no-underline hover:bg-[#54220e]" to="/login">Log in</Link>
+            {message && <p className="text-[#5a6578]">{message}</p>}
+            <Link className="inline-flex min-h-11 items-center justify-center border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-3 font-serif font-bold text-[#ffffff] no-underline hover:bg-[#1e2d4a]" to="/login">Log in</Link>
           </>
         ) : (
           <form className="flex flex-col gap-[18px]" onSubmit={submit}>
@@ -128,7 +128,7 @@ export function ResetPassword() {
                 />
                 <button
                   type="button"
-                  className="absolute right-1 top-1/2 min-h-9 -translate-y-1/2 border-0 bg-transparent p-2 text-[#806348] hover:text-[#441901]"
+                  className="absolute right-1 top-1/2 min-h-9 -translate-y-1/2 border-0 bg-transparent p-2 text-[#5a6578] hover:text-[#1e2d4a]"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
@@ -201,18 +201,18 @@ export function VerifyEmail() {
   return (
     <div className="max-w-[720px]">
       <PageHeader title="Verify email" />
-      <div className="border border-[#c8a783] bg-[#fff8ee] p-[26px] max-[500px]:p-[22px]">
+      <div className="border border-[#d4c4b0] bg-[#ffffff] p-[26px] max-[500px]:p-[22px]">
         <ErrorBox message={error} />
-        {busy && <p className="text-[#806348]">Verifying…</p>}
+        {busy && <p className="text-[#5a6578]">Verifying…</p>}
         {message && (
           <div className="flex flex-col gap-[18px]">
-            <div className="mb-5 border border-[#c8a783] bg-[#f7e8d2] px-[15px] py-[13px] text-[13px]"><span>{message}</span></div>
-            <Link className="inline-flex min-h-11 items-center justify-center border border-[#642c14] bg-[#642c14] px-5 py-3 font-serif font-bold text-[#fff8ee] no-underline hover:bg-[#54220e]" to="/login">Log in</Link>
+            <div className="mb-5 border border-[#d4c4b0] bg-[#f4f1ec] px-[15px] py-[13px] text-[13px]"><span>{message}</span></div>
+            <Link className="inline-flex min-h-11 items-center justify-center border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-3 font-serif font-bold text-[#ffffff] no-underline hover:bg-[#1e2d4a]" to="/login">Log in</Link>
           </div>
         )}
-        {resendMessage && <p className="text-[#70462c]">{resendMessage}</p>}
+        {resendMessage && <p className="text-[#5a6578]">{resendMessage}</p>}
         {resendLink && (
-          <div className="mb-5 border border-[#c8a783] bg-[#f7e8d2] px-[15px] py-[13px] text-[13px]">
+          <div className="mb-5 border border-[#d4c4b0] bg-[#f4f1ec] px-[15px] py-[13px] text-[13px]">
             <span>
               Dev link: <a href={resendLink}>Verify now</a>
             </span>
@@ -220,7 +220,7 @@ export function VerifyEmail() {
         )}
         {(error || (!token && !message)) && (
           <form className="flex flex-col gap-[18px]" onSubmit={resend}>
-            <p className="text-[#806348]">Enter your email to receive a new verification link.</p>
+            <p className="text-[#5a6578]">Enter your email to receive a new verification link.</p>
             <label>
               Email address
               <input

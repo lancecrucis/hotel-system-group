@@ -23,7 +23,7 @@ function NotificationLink() {
   const { data } = useQuery<{ notifications: Notice[] }>('/notifications', 30000);
   const count = data?.notifications.filter((n) => !n.is_read).length ?? 0;
   return (
-    <NavLink className="relative p-2 text-[#f3e1c7] transition-colors hover:text-white" to="/notifications" aria-label="Notifications" title="Notifications">
+    <NavLink className="relative p-2 text-[#f4f1ec] transition-colors hover:text-white" to="/notifications" aria-label="Notifications" title="Notifications">
       <Bell size={20} />
       {count > 0 && <span className="absolute -right-0.5 top-0 min-w-[15px] rounded-full bg-[#b08d57] px-1 py-px text-center text-[9px] text-white">{count}</span>}
     </NavLink>
@@ -41,7 +41,7 @@ export function Layout() {
 
   if (isAuthPage) {
     return (
-      <div className="min-h-screen bg-[#f3e1c7] text-[#54220e]">
+      <div className="min-h-screen bg-cream text-navy">
        <header className="
             sticky top-0 z-20
             h-[clamp(4.5rem,8vw,5.8125rem)]
@@ -60,9 +60,9 @@ export function Layout() {
               <Link className="whitespace-nowrap font-serif text-[17px] text-[#f1dfc6]" to="/#contact">Contact Us</Link>
             </nav>
             <div className="flex items-center gap-3 max-[800px]:hidden">
-              <Link className="shrink-0 whitespace-nowrap bg-[#b08d57] px-[clamp(.625rem,1.1vw,1.125rem)] py-[clamp(.45rem,.65vw,.625rem)] text-center font-serif text-[17px] text-[#fff8ee] no-underline hover:bg-[#9a7848]" to="/rooms">Book Now</Link>
-              <Link className="shrink-0 whitespace-nowrap font-serif text-[17px] font-bold uppercase text-[#f3e1c7] no-underline hover:text-white" to="/login">Login</Link>
-              <Link className="shrink-0 whitespace-nowrap font-serif text-[17px] font-bold uppercase text-[#f3e1c7] no-underline hover:text-white" to="/register">Sign Up</Link>
+              <Link className="shrink-0 whitespace-nowrap bg-[#b08d57] px-[clamp(.625rem,1.1vw,1.125rem)] py-[clamp(.45rem,.65vw,.625rem)] text-center font-serif text-[17px] text-[#ffffff] no-underline hover:bg-[#9a7848]" to="/rooms">Book Now</Link>
+              <Link className="shrink-0 whitespace-nowrap font-serif text-[17px] font-bold uppercase text-[#f4f1ec] no-underline hover:text-white" to="/login">Login</Link>
+              <Link className="shrink-0 whitespace-nowrap font-serif text-[17px] font-bold uppercase text-[#f4f1ec] no-underline hover:text-white" to="/register">Sign Up</Link>
             </div>
           </div>
         </header>
@@ -78,10 +78,10 @@ export function Layout() {
   return (
     <div className="min-h-screen">
       <div className="min-w-0 w-full">
-        <header className="sticky top-0 z-20 border-b border-[#3a4f6f] bg-[#1e2d4a] text-[#f3e1c7] shadow-[0_4px_18px_rgba(30,45,74,.18)]">
+        <header className="sticky top-0 z-20 border-b border-[#3a4f6f] bg-[#1e2d4a] text-[#f4f1ec] shadow-[0_4px_18px_rgba(30,45,74,.18)]">
           <div className="mx-auto grid min-h-[76px] max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center gap-5 px-9 py-3 max-[1200px]:gap-4 max-[1200px]:px-7 max-[800px]:grid-cols-[1fr_auto] max-[800px]:gap-3 max-[800px]:px-5 max-[500px]:gap-x-2.5 max-[500px]:gap-y-2.5 max-[500px]:p-3">
             <div className="flex min-w-0 items-center gap-3 max-[1200px]:gap-2 max-[500px]:gap-1.5">
-              <Link className="flex items-center gap-[11px] whitespace-nowrap font-serif text-[18px] font-bold tracking-wide text-[#f3e1c7] no-underline max-[1200px]:text-[15px] max-[500px]:gap-[7px] max-[500px]:text-xs" to={staff ? '/overview' : '/rooms'}>
+              <Link className="flex items-center gap-[11px] whitespace-nowrap font-serif text-[18px] font-bold tracking-wide text-[#f4f1ec] no-underline max-[1200px]:text-[15px] max-[500px]:gap-[7px] max-[500px]:text-xs" to={staff ? '/overview' : '/rooms'}>
                 <img className="block w-[clamp(7.5rem,13vw,10.625rem)] max-[500px]:w-[7.25rem]" src="/images/login%20elements/logo%20title%20white%20navbar.png" alt="LA Illustrada Hotel" />
               </Link>
             </div>
@@ -105,10 +105,10 @@ export function Layout() {
                   <Link className="inline-flex min-h-[34px] shrink-0 items-center justify-center whitespace-nowrap border border-[#b08d57] bg-[#b08d57] px-3 py-[7px] font-serif text-[17px] leading-[1.35] text-white no-underline transition hover:bg-[#9a7848] max-[1000px]:hidden" to="/rooms">
                     Book Now
                   </Link>
-                  <Link className="inline-flex min-h-[34px] shrink-0 items-center justify-center whitespace-nowrap border border-[#b08d57] bg-transparent px-3 py-[7px] font-serif text-[17px] font-bold uppercase leading-[1.35] text-[#f3e1c7] no-underline transition hover:bg-[#b08d57] hover:text-white max-[1000px]:hidden" to="/login">
+                  <Link className="inline-flex min-h-[34px] shrink-0 items-center justify-center whitespace-nowrap border border-[#b08d57] bg-transparent px-3 py-[7px] font-serif text-[17px] font-bold uppercase leading-[1.35] text-[#f4f1ec] no-underline transition hover:bg-[#b08d57] hover:text-white max-[1000px]:hidden" to="/login">
                     Login
                   </Link>
-                  <Link className="inline-flex min-h-[34px] shrink-0 items-center justify-center whitespace-nowrap border border-[#b08d57] bg-transparent px-3 py-[7px] font-serif text-[17px] font-bold uppercase leading-[1.35] text-[#f3e1c7] no-underline transition hover:bg-[#b08d57] hover:text-white max-[1000px]:hidden" to="/register">
+                  <Link className="inline-flex min-h-[34px] shrink-0 items-center justify-center whitespace-nowrap border border-[#b08d57] bg-transparent px-3 py-[7px] font-serif text-[17px] font-bold uppercase leading-[1.35] text-[#f4f1ec] no-underline transition hover:bg-[#b08d57] hover:text-white max-[1000px]:hidden" to="/register">
                     Sign Up
                   </Link>
                 </>
@@ -116,7 +116,7 @@ export function Layout() {
               {user && (
                 <>
                   <NavLink
-                    className="flex items-center gap-[7px] whitespace-nowrap text-xs text-[#f3e1c7] hover:text-white max-[1200px]:[&>span]:sr-only"
+                    className="flex items-center gap-[7px] whitespace-nowrap text-xs text-[#f4f1ec] hover:text-white max-[1200px]:[&>span]:sr-only"
                     to="/reservations"
                     title={staff ? 'Reservations' : 'My reservations'}
                   >
@@ -125,7 +125,7 @@ export function Layout() {
                   </NavLink>
                   <NotificationLink />
                   {!staff && (
-                    <Link className="flex items-center gap-[7px] whitespace-nowrap text-xs text-[#f3e1c7] hover:text-white max-[500px]:[&>span]:hidden" to="/profile" title="Your profile">
+                    <Link className="flex items-center gap-[7px] whitespace-nowrap text-xs text-[#f4f1ec] hover:text-white max-[500px]:[&>span]:hidden" to="/profile" title="Your profile">
                       {user.profile_image ? (
                         <img
                           className="h-7 w-7 rounded-full border border-[#b08d57] object-cover"
@@ -195,7 +195,7 @@ export function Layout() {
             </nav>
           )}
         </header>
-        <main className="mx-auto w-full max-w-[1280px] px-9 pb-16 pt-10 text-[#54220e] max-[1200px]:p-7 max-[800px]:px-5 max-[800px]:py-[25px] max-[500px]:px-4 max-[500px]:py-[22px] [&_label:not([class*='flex-row'])]:flex [&_label:not([class*='flex-row'])]:flex-col [&_label:not([class*='flex-row'])]:gap-1.5 [&_input:not([type=checkbox]):not([type=radio])]:min-h-11 [&_input:not([type=checkbox]):not([type=radio])]:w-full [&_input:not([type=checkbox]):not([type=radio])]:min-w-0 [&_input:not([type=checkbox]):not([type=radio])]:border [&_input:not([type=checkbox]):not([type=radio])]:border-[#b99673] [&_input:not([type=checkbox]):not([type=radio])]:bg-[#fff8ee] [&_input:not([type=checkbox]):not([type=radio])]:px-3 [&_input:not([type=checkbox]):not([type=radio])]:py-2 [&_input:not([type=checkbox]):not([type=radio])]:text-[#54220e] [&_input:not([type=checkbox]):not([type=radio])]:focus-visible:outline-2 [&_input:not([type=checkbox]):not([type=radio])]:focus-visible:outline-offset-2 [&_input:not([type=checkbox]):not([type=radio])]:focus-visible:outline-[#8b4d28] [&_select]:min-h-11 [&_select]:w-full [&_select]:min-w-0 [&_select]:border [&_select]:border-[#b99673] [&_select]:bg-[#fff8ee] [&_select]:px-3 [&_select]:py-2 [&_select]:text-[#54220e] [&_select]:focus-visible:outline-2 [&_select]:focus-visible:outline-[#8b4d28] [&_textarea]:min-h-24 [&_textarea]:w-full [&_textarea]:min-w-0 [&_textarea]:resize-y [&_textarea]:border [&_textarea]:border-[#b99673] [&_textarea]:bg-[#fff8ee] [&_textarea]:px-3 [&_textarea]:py-2 [&_textarea]:text-[#54220e] [&_textarea]:focus-visible:outline-2 [&_textarea]:focus-visible:outline-[#8b4d28] [&_button:not([class*='bg-']):not([class*='border-0'])]:min-h-11 [&_button:not([class*='bg-']):not([class*='border-0'])]:rounded-none [&_button:not([class*='bg-']):not([class*='border-0'])]:border [&_button:not([class*='bg-']):not([class*='border-0'])]:border-[#642c14] [&_button:not([class*='bg-']):not([class*='border-0'])]:bg-[#642c14] [&_button:not([class*='bg-']):not([class*='border-0'])]:px-5 [&_button:not([class*='bg-']):not([class*='border-0'])]:py-3 [&_button:not([class*='bg-']):not([class*='border-0'])]:font-serif [&_button:not([class*='bg-']):not([class*='border-0'])]:font-bold [&_button:not([class*='bg-']):not([class*='border-0'])]:text-[#fff8ee] [&_button:not([class*='bg-']):not([class*='border-0'])]:hover:bg-[#54220e] [&_h1]:font-['Gelasio'] [&_h1]:font-normal [&_h1]:text-[#441901] [&_h2]:font-['Gelasio'] [&_h2]:font-normal [&_h2]:text-[#441901]">
+        <main className="app-forms mx-auto w-full max-w-[1280px] rounded-none px-9 pb-16 pt-10 font-sans text-navy max-[1200px]:p-7 max-[800px]:px-5 max-[800px]:py-[25px] max-[500px]:px-4 max-[500px]:py-[22px] [&_label:not([class*'flex-row'])]:flex [&_label:not([class*'flex-row'])]:flex-col [&_label:not([class*'flex-row'])]:gap-1.5">
           <ErrorBox message={error} />
           <Outlet />
         </main>

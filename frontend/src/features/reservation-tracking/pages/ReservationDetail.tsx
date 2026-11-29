@@ -182,7 +182,7 @@ export function ReservationDetail() {
       <PageHeader
         title={r.reservation_reference}
         action={
-          <button className="print:hidden border border-[#a87652] bg-[#fff8ee] px-4 py-2 font-serif text-xs font-bold text-[#642c14] hover:bg-[#f1dfc8]" onClick={() => window.print()}>
+          <button className="print:hidden border border-[#a87652] bg-[#ffffff] px-4 py-2 font-serif text-xs font-bold text-[#1e2d4a] hover:bg-[#f1dfc8]" onClick={() => window.print()}>
             <Printer size={17} />
             Print details
           </button>
@@ -191,7 +191,7 @@ export function ReservationDetail() {
       <ErrorBox message={query.error || error} />
       <Success message={success} />
       {r.status === 'pending' && (
-        <div className="mb-5 flex items-start gap-2.5 border border-dashed border-[#a87652] bg-[#f7e8d2] px-[15px] py-[13px] text-[13px] text-[#54220e]">
+        <div className="mb-5 flex items-start gap-2.5 border border-dashed border-[#a87652] bg-[#f4f1ec] px-[15px] py-[13px] text-[13px] text-[#1e2d4a]">
           <Clock size={20} />
           <div>
             <strong>Confirm by {timestamp(r.hold_expires_at!)}</strong>
@@ -200,12 +200,12 @@ export function ReservationDetail() {
       )}
       <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(290px,.75fr)] items-start gap-[18px] max-[1200px]:grid-cols-1">
         <div className="flex flex-col gap-3">
-          <section className="border border-[#c8a783] bg-[#fff8ee] p-[26px]">
+          <section className="border border-[#d4c4b0] bg-[#ffffff] p-[26px]">
             <div className="flex items-center justify-between gap-4">
               <h2>Reservation details</h2>
               <Badge status={r.status} />
             </div>
-            <dl className="space-y-0 [&>div]:grid [&>div]:grid-cols-[.8fr_1.2fr] [&>div]:gap-3 [&>div]:border-b [&>div]:border-[#d8bfa0] [&>div]:py-3 [&>dt]:text-xs [&>dt]:text-[#806348] [&>dd]:m-0 [&>dd]:text-right [&>dd]:text-xs max-[500px]:[&>div]:grid-cols-[1fr_1.3fr]">
+            <dl className="space-y-0 [&>div]:grid [&>div]:grid-cols-[.8fr_1.2fr] [&>div]:gap-3 [&>div]:border-b [&>div]:border-[#d4c4b0] [&>div]:py-3 [&>dt]:text-xs [&>dt]:text-[#5a6578] [&>dd]:m-0 [&>dd]:text-right [&>dd]:text-xs max-[500px]:[&>div]:grid-cols-[1fr_1.3fr]">
               {r.hotel ? (
                 <>
                   <div>
@@ -303,12 +303,12 @@ export function ReservationDetail() {
               )}
             </dl>
           </section>
-          <section className="border border-[#c8a783] bg-[#fff8ee] p-[26px]">
+          <section className="border border-[#d4c4b0] bg-[#ffffff] p-[26px]">
             <h2>Status timeline</h2>
             <ol className="relative ml-1 list-none space-y-5 border-l-2 border-[#ddd] pl-7">
               {history.map((h) => (
                 <li key={h.id}>
-              <span className="absolute -left-[15px] grid h-7 w-7 place-items-center rounded-full border-2 border-[#642c14] bg-[#642c14] text-white">
+              <span className="absolute -left-[15px] grid h-7 w-7 place-items-center rounded-full border-2 border-[#1e2d4a] bg-[#1e2d4a] text-white">
                     <Check size={12} />
                   </span>
                   <div className="flex flex-wrap items-center justify-between gap-1">
@@ -323,22 +323,22 @@ export function ReservationDetail() {
           </section>
         </div>
         <div className="flex flex-col gap-3">
-          <section className={`border border-[#c8a783] bg-[#fff8ee] p-5 ${stopped ? 'opacity-80' : ''}`} aria-label="Reservation progress">
+          <section className={`border border-[#d4c4b0] bg-[#ffffff] p-5 ${stopped ? 'opacity-80' : ''}`} aria-label="Reservation progress">
             <div className="flex items-start justify-between gap-4"><div><h2 className="m-0 text-xl font-semibold">Reservation progress</h2></div><Badge status={r.status} /></div>
             <ol className="mt-[17px] list-none space-y-3 p-0">
               {stages.map((stage, index) => {
                 const current = !stopped && !stage.done && !stages.slice(index + 1).some((later) => later.done);
                 return <li key={stage.key} className="flex items-start gap-3" aria-current={current ? 'step' : undefined}>
-                  <span className={`relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 text-[11px] font-bold ${stage.done || current ? 'border-[#642c14] bg-[#642c14] text-white' : 'border-[#c8a783] bg-[#fff8ee] text-[#806348]'}`}>{stage.done ? <Check size={15} /> : index + 1}</span>
-                  <div className="flex flex-col"><strong className={stage.done || current ? 'text-[#54220e]' : 'text-[#9b8064]'}>{stage.name}</strong>{stage.detail && <small className="font-semibold text-[#54220e]">{stage.detail}</small>}{stage.event && <small>{timestamp(stage.event.changed_at)}</small>}{current && !stage.event && <small>Up next</small>}</div>
+                  <span className={`relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 text-[11px] font-bold ${stage.done || current ? 'border-[#1e2d4a] bg-[#1e2d4a] text-white' : 'border-[#d4c4b0] bg-[#ffffff] text-[#5a6578]'}`}>{stage.done ? <Check size={15} /> : index + 1}</span>
+                  <div className="flex flex-col"><strong className={stage.done || current ? 'text-[#1e2d4a]' : 'text-[#9b8064]'}>{stage.name}</strong>{stage.detail && <small className="font-semibold text-[#1e2d4a]">{stage.detail}</small>}{stage.event && <small>{timestamp(stage.event.changed_at)}</small>}{current && !stage.event && <small>Up next</small>}</div>
                 </li>;
               })}
             </ol>
-            {stopped && <p className="mt-4 text-xs text-[#806348]">Reservation {label(r.status).toLowerCase()}.</p>}
+            {stopped && <p className="mt-4 text-xs text-[#5a6578]">Reservation {label(r.status).toLowerCase()}.</p>}
           </section>
-          <section className="border border-[#c8a783] bg-[#fff8ee] p-[26px]">
+          <section className="border border-[#d4c4b0] bg-[#ffffff] p-[26px]">
             <h2>{r.reservation_type === 'hotel' ? 'Payment summary' : 'Reservation fee'}</h2>
-            <dl className="space-y-0 [&>div]:grid [&>div]:grid-cols-[.8fr_1.2fr] [&>div]:gap-3 [&>div]:border-b [&>div]:border-[#d8bfa0] [&>div]:py-3 [&>dt]:text-xs [&>dt]:text-[#806348] [&>dd]:m-0 [&>dd]:text-right [&>dd]:text-xs">
+            <dl className="space-y-0 [&>div]:grid [&>div]:grid-cols-[.8fr_1.2fr] [&>div]:gap-3 [&>div]:border-b [&>div]:border-[#d4c4b0] [&>div]:py-3 [&>dt]:text-xs [&>dt]:text-[#5a6578] [&>dd]:m-0 [&>dd]:text-right [&>dd]:text-xs">
               {r.hotel && <>
                 <div>
                   <dt>Room charges</dt>
@@ -370,17 +370,17 @@ export function ReservationDetail() {
                 <dd>{money(['cancelled', 'no_show'].includes(r.status) ? paid : balance)}</dd>
               </div>
             </dl>
-            <p className="text-xs text-[#806348]">
+            <p className="text-xs text-[#5a6578]">
               {r.reservation_type === 'hotel' ? 'Pay at the property.' : 'Meal billed at the restaurant.'}
             </p>
             {r.hotel && invoiceQuery.data?.invoice && (
-              <div className="mt-4 border-t border-[#d8bfa0] pt-4">
+              <div className="mt-4 border-t border-[#d4c4b0] pt-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <strong className="block text-sm">Invoice {invoiceQuery.data.invoice.invoice_number}</strong>
-                    <small className="text-xs text-[#806348]">Room charges, tax, and service fee</small>
+                    <small className="text-xs text-[#5a6578]">Room charges, tax, and service fee</small>
                   </div>
-                  <button className="border border-[#d8bfa0] bg-[#ead5b8] px-3 py-2 text-xs font-semibold text-[#54220e] hover:bg-[#d8bfa0]" onClick={() => window.print()}>Print invoice</button>
+                  <button className="border border-[#d4c4b0] bg-[#e8edf5] px-3 py-2 text-xs font-semibold text-[#1e2d4a] hover:bg-[#d4c4b0]" onClick={() => window.print()}>Print invoice</button>
                 </div>
               </div>
             )}
@@ -389,7 +389,7 @@ export function ReservationDetail() {
               ['confirmed', 'checked_in'].includes(r.status) &&
               balance > 0 && (
                 <button
-                  className="print:hidden w-full border border-[#642c14] bg-[#642c14] px-4 py-2 text-xs font-semibold text-[#fff8ee] hover:bg-[#54220e]"
+                  className="print:hidden w-full border border-[#1e2d4a] bg-[#1e2d4a] px-4 py-2 text-xs font-semibold text-[#ffffff] hover:bg-[#1e2d4a]"
                   onClick={() => {
                     setError('');
                     setFinancial('payment');
@@ -402,7 +402,7 @@ export function ReservationDetail() {
               refundable.length > 0 &&
               ['cancelled', 'checked_out', 'completed', 'no_show'].includes(r.status) && (
                 <button
-                  className="print:hidden w-full border border-[#c8a783] bg-[#ead5b8] px-4 py-2 text-xs font-semibold text-[#54220e] hover:bg-[#d8bfa0]"
+                  className="print:hidden w-full border border-[#d4c4b0] bg-[#e8edf5] px-4 py-2 text-xs font-semibold text-[#1e2d4a] hover:bg-[#d4c4b0]"
                   onClick={() => {
                     setError('');
                     setFinancial('refund');
@@ -412,7 +412,7 @@ export function ReservationDetail() {
                 </button>
               )}
             {(payments.length > 0 || refunds.length > 0) && (
-              <div className="mt-4 space-y-3 border-t border-[#d8bfa0] pt-4">
+              <div className="mt-4 space-y-3 border-t border-[#d4c4b0] pt-4">
                 {payments.map((p) => (
                   <div key={p.id}>
                     <strong>
@@ -435,28 +435,28 @@ export function ReservationDetail() {
             )}
           </section>
           {(allowed_actions.length > 0 || canReschedule || canEdit) && (
-          <section className="no-print rounded-2xl border border-[#d8bfa0] bg-[#fffaf2] p-5 shadow-[0_10px_28px_rgba(84,34,14,.06)]">
+          <section className="no-print rounded-2xl border border-[#d4c4b0] bg-[#faf9f7] p-5 shadow-[0_10px_28px_rgba(84,34,14,.06)]">
               <div className="mb-4 border-b border-[#eadfce] pb-4">
-                <p className="mb-1 text-sm font-medium text-[#98785b]">Front desk</p>
-                <h2 className="m-0 !font-sans text-xl !font-semibold text-[#54220e]">Operations actions</h2>
-                <p className="mb-0 mt-1.5 text-sm leading-relaxed text-[#806348]">Update the reservation as the guest moves through their stay or visit.</p>
+                <p className="mb-1 text-sm font-medium text-[#5a6578]">Front desk</p>
+                <h2 className="m-0 !font-sans text-xl !font-semibold text-[#1e2d4a]">Operations actions</h2>
+                <p className="mb-0 mt-1.5 text-sm leading-relaxed text-[#5a6578]">Update the reservation as the guest moves through their stay or visit.</p>
               </div>
               <div className="grid gap-2.5">
                 {canEdit && (
                   <button
-                    className="flex min-h-12 items-center justify-start rounded-xl border border-[#b99673] bg-[#fffaf2] px-4 py-2.5 text-left text-[#54220e] transition-colors hover:border-[#8b4d28] hover:bg-[#f7ecdc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8b4d28] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex min-h-12 items-center justify-start rounded-xl border border-[#d4c4b0] bg-[#faf9f7] px-4 py-2.5 text-left text-[#1e2d4a] transition-colors hover:border-[#b08d57] hover:bg-[#f7ecdc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed disabled:opacity-50"
                     disabled={busy}
                     onClick={() => { setError(''); setEditing(true); }}
                   >
                     <span>
                       <strong className="block text-sm font-semibold">Edit reservation details</strong>
-                      <small className="mt-0.5 block text-xs text-[#806348]">Update guest information, party size, requests, or assignment.</small>
+                      <small className="mt-0.5 block text-xs text-[#5a6578]">Update guest information, party size, requests, or assignment.</small>
                     </span>
                   </button>
                 )}
                 {canReschedule && (
                   <button
-                    className="flex min-h-12 items-center justify-start rounded-xl border border-[#b99673] bg-[#f3e1c7] px-4 py-2.5 text-left text-[#54220e] transition-colors hover:border-[#8b4d28] hover:bg-[#ead5b8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8b4d28] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex min-h-12 items-center justify-start rounded-xl border border-[#d4c4b0] bg-[#f4f1ec] px-4 py-2.5 text-left text-[#1e2d4a] transition-colors hover:border-[#b08d57] hover:bg-[#e8edf5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed disabled:opacity-50"
                     disabled={busy}
                     onClick={() => {
                       setError('');
@@ -465,7 +465,7 @@ export function ReservationDetail() {
                   >
                     <span>
                       <strong className="block text-sm font-semibold">Reschedule reservation</strong>
-                      <small className="mt-0.5 block text-xs text-[#70462c]">Change the stay dates or dining time.</small>
+                      <small className="mt-0.5 block text-xs text-[#5a6578]">Change the stay dates or dining time.</small>
                     </span>
                   </button>
                 )}
@@ -473,7 +473,7 @@ export function ReservationDetail() {
                   <button
                     key={s}
                     disabled={busy}
-                    className={`flex min-h-12 items-center justify-start rounded-xl border px-4 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8b4d28] disabled:cursor-not-allowed disabled:opacity-50 ${s === 'cancelled' || s === 'no_show' ? 'border-[#b54724] bg-[#fff0e7] text-[#782c18] hover:bg-[#ffe4d7]' : 'border-[#642c14] bg-[#642c14] text-[#fff8ee] hover:bg-[#54220e]'}`}
+                    className={`flex min-h-12 items-center justify-start rounded-xl border px-4 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed disabled:opacity-50 ${s === 'cancelled' || s === 'no_show' ? 'border-[#b54724] bg-[#fff0e7] text-[#782c18] hover:bg-[#ffe4d7]' : 'border-[#1e2d4a] bg-[#1e2d4a] text-[#ffffff] hover:bg-[#1e2d4a]'}`}
                     onClick={() => {
                       setError('');
                       setAction(s);
@@ -499,31 +499,31 @@ export function ReservationDetail() {
         >
           <ErrorBox message={error} />
           <form className="flex flex-col gap-4" onSubmit={rescheduleSubmit}>
-            <p className="mb-1 text-sm leading-relaxed text-[#70462c]">Choose a new time that is available. The guest will be notified after the change is saved.</p>
+            <p className="mb-1 text-sm leading-relaxed text-[#5a6578]">Choose a new time that is available. The guest will be notified after the change is saved.</p>
             {r.hotel ? (
               <div className="grid grid-cols-2 gap-3 max-[500px]:grid-cols-1">
-                <label className="gap-1.5 text-sm font-semibold text-[#70462c]">
+                <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
                   Check-in
-                  <input className="!rounded-[10px] !border-[#ddcbb5] !bg-[#fffdf9] text-sm focus:!border-[#9b6a43] focus:!ring-2 focus:!ring-[#9b6a43]/15" type="date" name="check_in" defaultValue={r.hotel.check_in} required />
+                  <input className="!rounded-[10px] !border-[#ddcbb5] !bg-[#ffffff] text-sm focus:!border-[#9b6a43] focus:!ring-2 focus:!ring-[#9b6a43]/15" type="date" name="check_in" defaultValue={r.hotel.check_in} required />
                 </label>
-                <label className="gap-1.5 text-sm font-semibold text-[#70462c]">
+                <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
                   Check-out
-                  <input className="!rounded-[10px] !border-[#ddcbb5] !bg-[#fffdf9] text-sm focus:!border-[#9b6a43] focus:!ring-2 focus:!ring-[#9b6a43]/15" type="date" name="check_out" defaultValue={r.hotel.check_out} required />
+                  <input className="!rounded-[10px] !border-[#ddcbb5] !bg-[#ffffff] text-sm focus:!border-[#9b6a43] focus:!ring-2 focus:!ring-[#9b6a43]/15" type="date" name="check_out" defaultValue={r.hotel.check_out} required />
                 </label>
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-3 max-[500px]:grid-cols-1">
-                <label className="gap-1.5 text-sm font-semibold text-[#70462c]">
+                <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
                   Dining date
-                  <input className="!rounded-[10px] !border-[#ddcbb5] !bg-[#fffdf9] text-sm focus:!border-[#9b6a43] focus:!ring-2 focus:!ring-[#9b6a43]/15" type="date" name="reservation_date" defaultValue={r.restaurant!.reservation_date} required />
+                  <input className="!rounded-[10px] !border-[#ddcbb5] !bg-[#ffffff] text-sm focus:!border-[#9b6a43] focus:!ring-2 focus:!ring-[#9b6a43]/15" type="date" name="reservation_date" defaultValue={r.restaurant!.reservation_date} required />
                 </label>
-                <label className="gap-1.5 text-sm font-semibold text-[#70462c]">
+                <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
                   Start time
-                  <input className="!rounded-[10px] !border-[#ddcbb5] !bg-[#fffdf9] text-sm focus:!border-[#9b6a43] focus:!ring-2 focus:!ring-[#9b6a43]/15" type="time" name="start_time" defaultValue={r.restaurant!.start_time.slice(0, 5)} required />
+                  <input className="!rounded-[10px] !border-[#ddcbb5] !bg-[#ffffff] text-sm focus:!border-[#9b6a43] focus:!ring-2 focus:!ring-[#9b6a43]/15" type="time" name="start_time" defaultValue={r.restaurant!.start_time.slice(0, 5)} required />
                 </label>
               </div>
             )}
-            <button className="w-full rounded-xl border border-[#642c14] bg-[#642c14] px-5 py-3 text-sm font-semibold text-[#fff8ee] transition-colors hover:bg-[#54220e] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy}>
+            <button className="w-full rounded-xl border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-3 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy}>
               {busy ? 'Saving new schedule…' : 'Save new schedule'}
             </button>
           </form>
@@ -532,7 +532,7 @@ export function ReservationDetail() {
       {editing && (
         <Modal title="Edit reservation details" onClose={() => { if (!busy) setEditing(false); }}>
           <ErrorBox message={error} />
-          <form className="flex flex-col gap-4 [&_input]:!rounded-[10px] [&_input]:!border-[#ddcbb5] [&_input]:!bg-[#fffdf9] [&_select]:!rounded-[10px] [&_select]:!border-[#ddcbb5] [&_select]:!bg-[#fffdf9] [&_textarea]:!rounded-[10px] [&_textarea]:!border-[#ddcbb5] [&_textarea]:!bg-[#fffdf9]" onSubmit={editSubmit}>
+          <form className="flex flex-col gap-4 [&_input]:!rounded-[10px] [&_input]:!border-[#ddcbb5] [&_input]:!bg-[#ffffff] [&_select]:!rounded-[10px] [&_select]:!border-[#ddcbb5] [&_select]:!bg-[#ffffff] [&_textarea]:!rounded-[10px] [&_textarea]:!border-[#ddcbb5] [&_textarea]:!bg-[#ffffff]" onSubmit={editSubmit}>
             <div className="grid grid-cols-2 gap-3 max-[500px]:grid-cols-1">
               <label>Guest name<input name="contact_name" defaultValue={r.contact_name} required maxLength={160} /></label>
               <label>Guest count<input name="guest_count" type="number" min={1} max={r.hotel?.guest_count ? Math.max(r.hotel.guest_count, 6) : 500} defaultValue={r.hotel?.guest_count ?? r.restaurant?.guest_count} required /></label>
@@ -554,7 +554,7 @@ export function ReservationDetail() {
               </label>
             )}
             <label>Special requests<textarea name="special_requests" defaultValue={r.hotel?.special_requests ?? r.restaurant?.special_requests ?? ''} maxLength={2000} rows={3} /></label>
-            <button className="w-full rounded-xl border border-[#642c14] bg-[#642c14] px-5 py-3 text-sm font-semibold text-[#fff8ee] transition-colors hover:bg-[#54220e] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy}>{busy ? 'Saving changes…' : 'Save reservation changes'}</button>
+            <button className="w-full rounded-xl border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-3 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy}>{busy ? 'Saving changes…' : 'Save reservation changes'}</button>
           </form>
         </Modal>
       )}

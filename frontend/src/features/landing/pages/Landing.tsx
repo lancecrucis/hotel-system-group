@@ -155,7 +155,7 @@ export function Landing() {
         <div className="relative mx-auto w-full max-w-[1280px] px-12 pb-[100px] pt-[180px] max-[900px]:px-[22px] max-[900px]:pb-[88px] max-[640px]:pt-[140px]">
           <div className="max-w-[680px]">
             <span className="mb-5 inline-block font-serif text-[15px] font-bold uppercase tracking-[.2em] text-[#d4c4a0]">Tagaytay Ridge · Est. 1998</span>
-            <h1 className="mb-5 font-['Gelasio'] text-[clamp(2.75rem,6vw,5.5rem)] font-normal leading-[1.02] tracking-[-.035em] text-[#f7f4ef]">
+            <h1 className="mb-5 font-['Outfit'] text-[clamp(2.75rem,6vw,5.5rem)] font-normal leading-[1.02] tracking-[-.035em] text-[#f7f4ef]">
               Stay where comfort feels like home
             </h1>
             <p className="mb-7 max-w-[580px] text-[17px] leading-[1.75] text-[#f7f4ef]/85">
@@ -173,15 +173,15 @@ export function Landing() {
             </div>
             <dl className="mt-14 flex max-w-[560px] flex-wrap gap-x-[34px] gap-y-4 border-t border-white/20 pt-[26px]">
               <div>
-                <dt className="font-['Gelasio'] text-[26px] text-[#f7f4ef]">{rooms.data?.rooms.length ? `${rooms.data.rooms.length}` : '6'}</dt>
+                <dt className="font-['Outfit'] text-[26px] text-[#f7f4ef]">{rooms.data?.rooms.length ? `${rooms.data.rooms.length}` : '6'}</dt>
                 <dd className="mt-1 text-[12px] text-[#f7f4ef]/75">Rooms &amp; suites</dd>
               </div>
               <div>
-                <dt className="font-['Gelasio'] text-[26px] text-[#f7f4ef]">3 PM</dt>
+                <dt className="font-['Outfit'] text-[26px] text-[#f7f4ef]">3 PM</dt>
                 <dd className="mt-1 text-[12px] text-[#f7f4ef]/75">Check-in</dd>
               </div>
               <div>
-                <dt className="font-['Gelasio'] text-[26px] text-[#f7f4ef]">
+                <dt className="font-['Outfit'] text-[26px] text-[#f7f4ef]">
                   {openHours
                     ? `${openHours.opening_time.slice(0, 5)}–${openHours.closing_time.slice(0, 5)}`
                     : '08:00–22:00'}
@@ -199,7 +199,7 @@ export function Landing() {
           <div className="mb-14 flex items-end justify-between gap-8 max-[640px]:mb-9 max-[640px]:flex-col max-[640px]:items-start">
             <div>
               <span className="mb-3 inline-block font-serif text-[14px] font-bold uppercase tracking-[.2em] text-[#b08d57]">Accommodation</span>
-              <h2 className="font-['Gelasio'] text-[42px] font-normal leading-[1.1] tracking-[-.02em] text-[#1e2d4a] max-[640px]:text-[34px]">Rooms designed for slow mornings</h2>
+              <h2 className="font-['Outfit'] text-[42px] font-normal leading-[1.1] tracking-[-.02em] text-[#1e2d4a] max-[640px]:text-[34px]">Rooms designed for slow mornings</h2>
             </div>
             <Link className="border-b border-[#b08d57] pb-1 text-[11px] font-semibold uppercase tracking-[.16em] text-[#b08d57] no-underline" to="/rooms">
               View all rooms
@@ -262,7 +262,7 @@ export function Landing() {
         <div className="relative mx-auto grid max-w-[1280px] grid-cols-[1.05fr_1fr] items-center gap-[76px] px-12 max-[900px]:grid-cols-1 max-[900px]:gap-[52px] max-[900px]:px-[22px]">
           <div>
             <span className="mb-3 inline-block font-serif text-[14px] font-bold uppercase tracking-[.2em] text-[#d4c4a0]">The Restaurant</span>
-            <h2 className="font-['Gelasio'] text-[46px] font-normal leading-[1.1] text-[#f7f4ef] max-[640px]:text-[34px]">Farm-to-table dining, garden-side</h2>
+            <h2 className="font-['Outfit'] text-[46px] font-normal leading-[1.1] text-[#f7f4ef] max-[640px]:text-[34px]">Farm-to-table dining, garden-side</h2>
             <p className="max-w-[470px] text-[16px] leading-[1.8] text-[#f7f4ef]/80">
               Our kitchen cooks with what the season gives us — highland vegetables, herbs from the
               terrace, and fish brought in each morning. Breakfast, lunch, and dinner are served in a
@@ -307,7 +307,7 @@ export function Landing() {
         <div className="mx-auto grid max-w-[1280px] grid-cols-[1fr_1.05fr] items-start gap-[72px] px-12 max-[900px]:grid-cols-1 max-[900px]:gap-[52px] max-[900px]:px-[22px]">
           <div>
             <span className="mb-3 inline-block font-serif text-[14px] font-bold uppercase tracking-[.2em] text-[#b08d57]">Contact Us</span>
-            <h2 className="font-['Gelasio'] text-[42px] font-normal leading-[1.1] tracking-[-.02em] text-[#1e2d4a] max-[640px]:text-[34px]">We would love to hear from you</h2>
+            <h2 className="font-['Outfit'] text-[42px] font-normal leading-[1.1] tracking-[-.02em] text-[#1e2d4a] max-[640px]:text-[34px]">We would love to hear from you</h2>
             <dl className="mt-[34px] grid">
               <div className="grid grid-cols-[124px_1fr] gap-5 border-b border-[#d4c4b0] py-[19px] first:border-t max-[640px]:grid-cols-1 max-[640px]:gap-1">
                 <dt>Address</dt>
@@ -333,7 +333,7 @@ export function Landing() {
           </div>
 
           <div className="border border-[#d4c4b0] bg-[#faf9f7] px-10 py-11 max-[900px]:px-[26px]">
-            <h3 className="font-['Gelasio'] text-[25px] font-normal text-[#1e2d4a]">Plan your visit</h3>
+            <h3 className="font-['Outfit'] text-[25px] font-normal text-[#1e2d4a]">Plan your visit</h3>
             <p>
               Booking takes about two minutes. Sign in with your account, choose your dates, and
               you will have a confirmation reference right away.

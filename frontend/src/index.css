@@ -1,4 +1,36 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Outfit", ui-serif, Georgia, serif;
+
+  --color-navy: #1e2d4a;
+  --color-navy-deep: #121a2c;
+  --color-navy-mid: #2a3f5f;
+  --color-navy-soft: #3a4f6f;
+
+  --color-cream: #f4f1ec;
+  --color-surface: #faf9f7;
+  --color-white-soft: #ffffff;
+
+  --color-gold: #b08d57;
+  --color-gold-hover: #9a7848;
+  --color-gold-soft: #d4c4a0;
+
+  --color-ink: #1e2d4a;
+  --color-muted: #5a6578;
+  --color-border: #d4c4b0;
+  --color-border-soft: #e4dfd7;
+
+  --color-danger: #b54724;
+  --color-danger-bg: #fff0e7;
+  --color-success: #2f6b4f;
+  --color-success-bg: #e8f5ee;
+  --color-warning: #8a6a2f;
+  --color-warning-bg: #f4f1ec;
+}
+
 html,
 body,
 #root {
@@ -6,4 +38,68 @@ body,
   min-width: 0;
   max-width: 100%;
   overflow-x: hidden;
+}
+
+body {
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background: var(--color-cream);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+/* Modern form controls used across the app shell */
+.app-forms input:not([type="checkbox"]):not([type="radio"]),
+.app-forms select,
+.app-forms textarea {
+  min-height: 2.75rem;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  background: var(--color-white-soft);
+  border-radius: 10px;
+  padding: 0.55rem 0.85rem;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.app-forms input:not([type="checkbox"]):not([type="radio"]):focus,
+.app-forms select:focus,
+.app-forms textarea:focus {
+  outline: none;
+  border-color: var(--color-gold);
+  box-shadow: 0 0 0 3px rgba(176, 141, 87, 0.22);
+}
+
+.app-forms textarea {
+  min-height: 6rem;
+  resize: vertical;
+}
+
+.app-forms button:not([class*="bg-"]):not([class*="border-0"]) {
+  min-height: 2.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--color-navy);
+  background: var(--color-navy);
+  color: #fff;
+  padding: 0.55rem 1.15rem;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.app-forms button:not([class*="bg-"]):not([class*="border-0"]):hover {
+  background: var(--color-navy-deep);
+  border-color: var(--color-navy-deep);
 }
