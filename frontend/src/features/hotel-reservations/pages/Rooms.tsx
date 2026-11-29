@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { BedDouble, Users, CalendarDays, Search, ChevronDown, Star } from 'lucide-react';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useQuery } from '../../../hooks/useQuery';
@@ -98,7 +98,16 @@ function RoomSection({ title, subtitle, rooms, onSelect }: { title: string; subt
 
 export function Rooms() {
   const { user } = useAuth();
-  const initial = { room_type: '', check_in: day(1), check_out: day(2), guests: '2' };
+  const [searchParams] = useSearchParams();
+  const paramsCheckIn = searchParams.get('check_in') || '';
+  const paramsCheckOut = searchParams.get('check_out') || '';
+  const paramsGuests = searchParams.get('guests') || '';
+  const initial = {
+    room_type: searchParams.get('room_type') || '',
+    check_in: /^\d{4}-\d{2}-\d{2}$/.test(paramsCheckIn) ? paramsCheckIn : day(1),
+    check_out: /^\d{4}-\d{2}-\d{2}$/.test(paramsCheckOut) ? paramsCheckOut : day(2),
+    guests: /^\d+$/.test(paramsGuests) && Number(paramsGuests) >= 1 ? String(Math.min(6, Number(paramsGuests))) : '2',
+  };
   const [filters, setFilters] = useState(initial),
     [search, setSearch] = useState(initial),
     [selected, setSelected] = useState<Room | null>(null),

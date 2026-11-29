@@ -6,13 +6,13 @@ const links = [
   { label: 'Home', to: '/', hash: '#top' },
   { label: 'Rooms', to: '/', hash: '#rooms' },
   { label: 'Restaurant', to: '/', hash: '#restaurant' },
-  { label: 'Contact Us', to: '/', hash: '#contact' },
+  { label: 'Visit', to: '/', hash: '#contact' },
 ];
 
 export function Brand({ compact = false }: { compact?: boolean }) {
   return (
-    <Link to="/" className="flex shrink-0 items-center no-underline" aria-label="LA Illustrada Hotel and Restaurant, home">
-      <img className={compact ? 'w-[145px]' : 'w-[170px]'} src="/images/login%20elements/logo%20title%20white%20navbar.png" alt="LA Illustrada Hotel" />
+    <Link to="/" className="flex shrink-0 items-center no-underline" aria-label="La Illustrada Hotel and Restaurant, home">
+      <img className={compact ? 'w-[140px]' : 'w-[160px]'} src="/images/login%20elements/logo%20title%20white%20navbar.png" alt="La Illustrada Hotel" />
     </Link>
   );
 }
@@ -29,61 +29,67 @@ export function LandingNav() {
 
   return (
     <>
-      <header className="site-nav sticky top-0 z-50 h-[93px] border-b border-white/10 text-[#f4f1ec] shadow-[0_4px_18px_rgba(30,45,74,.18)]">
-        <div className="mx-auto flex h-full max-w-[1210px] items-center justify-between gap-[clamp(1rem,3vw,2rem)] px-[clamp(1rem,3vw,2rem)]">
-          <Brand />
-          <nav className="flex items-center gap-[clamp(1rem,3.2vw,3.25rem)] max-[1000px]:hidden" aria-label="Landing navigation">
+      <header className="site-nav sticky top-0 z-50 border-b border-white/10">
+        <div className="mx-auto flex h-[72px] max-w-[1200px] items-center justify-between gap-6 px-6 max-[820px]:px-4">
+          <Brand compact />
+          <nav className="flex items-center gap-7 max-[900px]:hidden" aria-label="Primary">
             {links.map((link) => (
-              <Link key={link.label} className="whitespace-nowrap text-[15px] font-medium text-[#f4f1ec]/90 transition hover:text-white" to={`${link.to}${link.hash}`}>
+              <Link
+                key={link.label}
+                className="text-sm font-medium text-cream/85 transition hover:text-white"
+                to={`${link.to}${link.hash}`}
+              >
                 {link.label}
               </Link>
             ))}
           </nav>
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-3 max-[1000px]:hidden">
-              <Link className="rounded-lg bg-gold px-4 py-2.5 text-[15px] font-semibold text-white no-underline transition hover:bg-gold-hover" to="/rooms">
-                Book Now
-              </Link>
-              <Link className="rounded-lg border border-white/25 px-3.5 py-2.5 text-[15px] font-medium text-[#f4f1ec] no-underline transition hover:bg-white/10" to="/login">
-                Login
-              </Link>
-              <Link className="rounded-lg border border-white/25 px-3.5 py-2.5 text-[15px] font-medium text-[#f4f1ec] no-underline transition hover:bg-white/10" to="/register">
-                Sign Up
-              </Link>
-            </div>
+          <div className="flex items-center gap-2.5">
+            <Link className="hidden text-sm font-medium text-cream/85 transition hover:text-white max-[900px]:inline-flex" to="/login">
+              Sign in
+            </Link>
+            <Link className="btn-primary min-h-10 px-4 max-[900px]:hidden" to="/rooms">
+              Book now
+            </Link>
             <button
               type="button"
-              className="hidden min-h-11 items-center justify-center border-0 bg-transparent p-2 text-[#f4f1ec] hover:bg-white/10 max-[1000px]:inline-flex"
+              className="grid h-11 w-11 place-items-center rounded-lg text-cream hover:bg-white/10 max-[900px]:inline-flex hidden"
               aria-expanded={open}
               aria-label={open ? 'Close menu' : 'Open menu'}
               onClick={() => setOpen(!open)}
             >
-              {open ? <X size={19} /> : <Menu size={19} />}
+              {open ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
         </div>
       </header>
 
-      <div className="site-nav fixed inset-x-0 top-[93px] z-40 max-h-[calc(100vh-93px)] overflow-y-auto border-t border-white/15 px-[clamp(1rem,5vw,2rem)] pb-7 pt-3 shadow-[0_20px_40px_rgba(18,26,44,.28)]" hidden={!open}>
-        <nav className="mb-[22px] grid" aria-label="Mobile navigation">
-          {links.map((link) => (
-          <Link className="border-b border-white/20 py-[17px] text-[15px] font-medium text-[#f4f1ec] no-underline" key={link.label} to={`${link.to}${link.hash}`} onClick={() => setOpen(false)}>
-              {link.label}
+      {open && (
+        <div className="site-nav fixed inset-x-0 top-[72px] z-40 max-h-[calc(100vh-72px)] overflow-y-auto border-t border-white/10 px-5 py-4 shadow-2xl">
+          <nav className="grid gap-1" aria-label="Mobile">
+            {links.map((link) => (
+              <Link
+                key={link.label}
+                className="rounded-lg px-3 py-3 text-sm font-medium text-cream hover:bg-white/10"
+                to={`${link.to}${link.hash}`}
+                onClick={() => setOpen(false)}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+          <div className="mt-4 grid gap-2">
+            <Link className="btn-primary w-full" to="/rooms" onClick={() => setOpen(false)}>
+              Book now
             </Link>
-          ))}
-        </nav>
-        <div className="grid gap-2.5">
-          <Link className="w-full rounded-lg bg-gold px-5 py-3.5 text-center text-[15px] font-semibold text-white no-underline" to="/rooms" onClick={() => setOpen(false)}>
-            Book Now
-          </Link>
-          <Link className="w-full rounded-lg border border-white/40 px-5 py-3.5 text-center text-[15px] font-medium text-[#f4f1ec] no-underline hover:bg-white/10" to="/login" onClick={() => setOpen(false)}>
-            Login
-          </Link>
-          <Link className="w-full rounded-lg border border-white/40 px-5 py-3.5 text-center text-[15px] font-medium text-[#f4f1ec] no-underline hover:bg-white/10" to="/register" onClick={() => setOpen(false)}>
-            Sign Up
-          </Link>
+            <Link className="btn-secondary w-full" to="/login" onClick={() => setOpen(false)}>
+              Sign in
+            </Link>
+            <Link className="btn-secondary w-full" to="/register" onClick={() => setOpen(false)}>
+              Create account
+            </Link>
+          </div>
         </div>
-      </div>
+      )}
     </>
   );
 }

@@ -2,8 +2,6 @@
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-serif: "Inter", ui-sans-serif, system-ui, sans-serif;
 
   --color-navy: #1e2d4a;
   --color-navy-deep: #121a2c;
@@ -12,7 +10,7 @@
 
   --color-cream: #f4f1ec;
   --color-surface: #faf9f7;
-  --color-white-soft: #ffffff;
+  --color-white: #ffffff;
 
   --color-gold: #b08d57;
   --color-gold-hover: #9a7848;
@@ -20,95 +18,69 @@
 
   --color-ink: #1e2d4a;
   --color-muted: #5a6578;
-  --color-border: #d4c4b0;
-  --color-border-soft: #e4dfd7;
+  --color-border: #d8d2ca;
+  --color-border-soft: #e8e2da;
 
   --color-danger: #b54724;
   --color-danger-bg: #fff0e7;
   --color-success: #2f6b4f;
   --color-success-bg: #e8f5ee;
   --color-warning: #8a6a2f;
-  --color-warning-bg: #f4f1ec;
 }
 
-html,
-body,
-#root {
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: hidden;
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-cream font-sans text-ink antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-semibold tracking-tight text-navy;
+  }
 }
 
-body {
-  font-family: var(--font-sans);
-  color: var(--color-ink);
-  background: var(--color-cream);
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+@layer components {
+  .site-nav {
+    @apply bg-navy text-cream shadow-[0_8px_28px_rgba(18,26,44,0.12)];
+  }
+
+  .btn-primary {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-gold px-5 text-sm font-semibold text-white transition hover:bg-gold-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-secondary {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/30 bg-white/5 px-5 text-sm font-semibold text-cream transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60;
+  }
+
+  .btn-navy {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-navy px-5 text-sm font-semibold text-white transition hover:bg-navy-deep focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-ghost {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-white px-5 text-sm font-semibold text-navy transition hover:border-navy/30 hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy;
+  }
+
+  .field {
+    @apply w-full min-h-11 rounded-lg border border-border bg-white px-3.5 py-2 text-sm text-ink placeholder:text-muted/70 focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-md border border-border bg-white/80 px-2.5 py-1 text-xs font-medium text-muted;
+  }
+
+  .section-label {
+    @apply text-xs font-semibold uppercase tracking-[0.14em] text-gold;
+  }
 }
 
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  font-family: var(--font-display);
-  font-weight: 600;
-  letter-spacing: -0.025em;
-}
-
-/* App-like form controls — modest radius, navy focus */
-.app-forms input:not([type="checkbox"]):not([type="radio"]),
-.app-forms select,
-.app-forms textarea {
-  min-height: 2.75rem;
-  width: 100%;
-  min-width: 0;
-  border: 1px solid var(--color-border);
-  background: var(--color-white-soft);
-  border-radius: 8px;
-  padding: 0.55rem 0.85rem;
-  color: var(--color-ink);
-  font-family: var(--font-sans);
-  font-size: 0.9375rem;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.app-forms input:not([type="checkbox"]):not([type="radio"]):focus,
-.app-forms select:focus,
-.app-forms textarea:focus {
-  outline: none;
-  border-color: var(--color-navy);
-  box-shadow: 0 0 0 3px rgba(30, 45, 74, 0.14);
-}
-
-.app-forms textarea {
-  min-height: 6rem;
-  resize: vertical;
-}
-
-.app-forms button:not([class*="bg-"]):not([class*="border-0"]) {
-  min-height: 2.75rem;
-  border-radius: 8px;
-  border: 1px solid var(--color-navy);
-  background: var(--color-navy);
-  color: #fff;
-  padding: 0.55rem 1.15rem;
-  font-family: var(--font-sans);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-
-.app-forms button:not([class*="bg-"]):not([class*="border-0"]):hover {
-  background: var(--color-navy-deep);
-  border-color: var(--color-navy-deep);
-}
-
-/* Solid navy chrome for every navbar variant */
-.site-nav {
-  background-color: var(--color-navy) !important;
-  background-image: none !important;
+@layer utilities {
+  .site-nav {
+    background-image: none !important;
+  }
 }
