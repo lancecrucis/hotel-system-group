@@ -42,26 +42,24 @@ export function Layout() {
   if (isAuthPage) {
     return (
       <div className="min-h-screen bg-cream text-navy">
-       <header className="site-nav sticky top-0 z-20 border-b border-white/10 text-cream shadow-[0_4px_18px_rgba(30,45,74,.18)]">
-          <div className="mx-auto flex h-full w-full items-center justify-between gap-4 px-[clamp(.75rem,5vw,14.5rem)] max-[800px]:gap-3 max-[800px]:px-4">
-            <Link className="flex w-[clamp(8rem,14vw,14.6875rem)] min-w-0 shrink items-center justify-center no-underline max-[600px]:justify-start" to="/" aria-label="La Illustrada Hotel home">
-              <img className="block w-[clamp(7.5rem,10.2vw,10.625rem)] max-[600px]:w-[clamp(7.25rem,34vw,9rem)]" src="/images/login%20elements/logo%20title%20white%20navbar.png" alt="La Illustrada Hotel" />
+        <header className="site-nav sticky top-0 z-20 border-b border-white/10 text-cream">
+          <div className="mx-auto flex h-[72px] max-w-[1200px] items-center justify-between gap-4 px-6 max-[800px]:px-4">
+            <Link className="flex items-center no-underline" to="/" aria-label="La Illustrada Hotel home">
+              <img className="block w-[160px]" src="/images/login%20elements/logo%20title%20white%20navbar.png" alt="La Illustrada Hotel" />
             </Link>
-            <nav className="flex min-w-0 flex-1 items-center justify-center gap-[clamp(.75rem,3.25vw,3.4375rem)] max-[800px]:hidden" aria-label="Hotel navigation">
-              <Link className="whitespace-nowrap text-[15px] font-medium text-cream/90 underline underline-offset-4" to="/">Home</Link>
-              <Link className="whitespace-nowrap text-[15px] font-medium text-cream/90" to="/#rooms">Rooms</Link>
-              <Link className="whitespace-nowrap text-[15px] font-medium text-cream/90" to="/#restaurant">Restaurant</Link>
-              <Link className="whitespace-nowrap text-[15px] font-medium text-cream/90" to="/#contact">Contact Us</Link>
+            <nav className="hidden items-center gap-6 max-[800px]:hidden" aria-label="Hotel navigation">
+              <Link className="text-sm font-medium text-cream/90 hover:text-white" to="/">Home</Link>
+              <Link className="text-sm font-medium text-cream/90 hover:text-white" to="/#rooms">Rooms</Link>
+              <Link className="text-sm font-medium text-cream/90 hover:text-white" to="/#restaurant">Restaurant</Link>
             </nav>
-            <div className="flex items-center gap-3 max-[800px]:hidden">
-              <Link className="shrink-0 whitespace-nowrap rounded-lg bg-gold px-4 py-2.5 text-[15px] font-semibold text-white no-underline hover:bg-gold-hover" to="/rooms">Book Now</Link>
-              <Link className="shrink-0 whitespace-nowrap rounded-lg border border-white/25 px-3.5 py-2.5 text-[15px] font-medium text-cream no-underline hover:bg-white/10" to="/login">Login</Link>
-              <Link className="shrink-0 whitespace-nowrap rounded-lg border border-white/25 px-3.5 py-2.5 text-[15px] font-medium text-cream no-underline hover:bg-white/10" to="/register">Sign Up</Link>
+            <div className="flex items-center gap-2">
+              <Link className="hidden rounded-lg bg-gold px-4 py-2.5 text-sm font-semibold text-white no-underline hover:bg-gold-hover max-[800px]:inline-flex" to="/rooms">
+                Book now
+              </Link>
             </div>
           </div>
         </header>
-        <main className={`relative flex ${isAuthPage ? 'min-h-[calc(100svh-clamp(4.5rem,8vw,5.8125rem))] items-center py-3' : 'min-h-[calc(100vh-93px)] pt-[clamp(2.5rem,5.2vw,5.4375rem)] max-[600px]:min-h-[calc(100vh-76px)] max-[600px]:pt-10'} w-full justify-center overflow-x-hidden overflow-y-auto px-[clamp(1rem,4vw,4rem)] pb-4 max-[600px]:px-4`}>
-          <img className="pointer-events-none absolute right-0 top-0 h-full w-[min(40vw,33.75rem)] object-cover object-left opacity-30 max-[600px]:w-[min(32vw,12rem)]" src="/images/login%20elements/subtle%20art%20right.png" alt="" aria-hidden="true" />
+        <main className="flex min-h-[calc(100svh-72px)] w-full items-center justify-center overflow-x-hidden overflow-y-auto px-4 py-10">
           <ErrorBox message={error} />
           <Outlet />
         </main>

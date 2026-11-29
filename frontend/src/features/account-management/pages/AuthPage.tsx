@@ -1,49 +1,79 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Eye, EyeOff, Mail, LockKeyhole } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, KeyRound, Mail, Phone, ShieldCheck, Sparkles, UserRound } from 'lucide-react';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { api, send } from '../../../services/client';
 import type { User } from '../../../types/models';
 import { ErrorBox, Success } from '../../../components/ui/common';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
 
 function PasswordStrength({ password }: { password: string }) {
   const tests = [
     { label: '8+ characters', pass: password.length >= 8 },
-    { label: 'Uppercase letter', pass: /[A-Z]/.test(password) },
-    { label: 'Lowercase letter', pass: /[a-z]/.test(password) },
+    { label: 'Uppercase', pass: /[A-Z]/.test(password) },
+    { label: 'Lowercase', pass: /[a-z]/.test(password) },
     { label: 'One digit', pass: /[0-9]/.test(password) },
-    { label: 'Special character', pass: /[^A-Za-z0-9]/.test(password) },
+    { label: 'Special', pass: /[^A-Za-z0-9]/.test(password) },
   ];
   const passed = tests.filter((t) => t.pass).length;
   if (!password) return null;
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-1">
-        {[1, 2, 3, 4, 5].map((n) => (
-          <span
-            key={n}
-              className={`h-1 flex-1 rounded-sm ${passed === tests.length ? 'bg-success' : n <= passed ? 'bg-danger' : 'bg-border'}`}
-          />
+    <div className="space-y-1.5">
+      <div className="flex gap-1.5">
+        {tests.map((t) => (
+          <span key={t.label} className={`h-1.5 flex-1 rounded-full transition-colors ${t.pass ? 'bg-gold' : 'bg-border'}`} />
         ))}
       </div>
-      <small className={passed === tests.length ? 'text-success' : 'text-danger'}>{tests.filter((t) => !t.pass).map((t) => t.label).join(' · ') || 'Strong password'}</small>
+      <p className={`text-xs ${passed === tests.length ? 'text-success' : 'text-muted'}`}>
+        {passed === tests.length
+          ? 'Strong password'
+          : tests.filter((t) => !t.pass).map((t) => t.label).join(' · ')}
+      </p>
+    </div>
+  );
+}
+
+function FieldWithIcon({
+  label,
+  icon,
+  children,
+  htmlFor,
+}: {
+  label: string;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+  htmlFor?: string;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={htmlFor} className="text-xs font-semibold uppercase tracking-wide text-muted">
+        {label}
+      </Label>
+      <div className="relative">
+        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gold">{icon}</span>
+        {children}
+      </div>
     </div>
   );
 }
 
 export function AuthPage({ register = false }: { register?: boolean }) {
-  const { setUser } = useAuth(),
-    navigate = useNavigate(),
-    location = useLocation();
-  const [error, setError] = useState(''),
-    [success, setSuccess] = useState(''),
-    [busy, setBusy] = useState(false),
-    [email, setEmail] = useState(''),
-    [password, setPassword] = useState(''),
-    [confirm, setConfirm] = useState(''),
-    [showPassword, setShowPassword] = useState(false),
-    [remember, setRemember] = useState(true);
+  const { setUser } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [remember, setRemember] = useState(true);
 
   function updateEmail(value: string) {
     setEmail(value);
@@ -65,7 +95,9 @@ export function AuthPage({ register = false }: { register?: boolean }) {
       const submittedEmail = String(fields.email ?? email);
       const submittedPassword = String(fields.password ?? password);
       const submittedConfirm = String(fields.confirm_password ?? confirm);
-      const submittedPhone = register ? '+63 ' + String(fields.phone_number ?? '').replace(/^\+63\s*/, '').trim() : undefined;
+      const submittedPhone = register
+        ? '+63 ' + String(fields.phone_number ?? '').replace(/^\+63\s*/, '').trim()
+        : undefined;
       if (register && submittedPassword !== submittedConfirm) {
         setError('Passwords do not match.');
         setBusy(false);
@@ -76,11 +108,13 @@ export function AuthPage({ register = false }: { register?: boolean }) {
         send('POST', {
           ...fields,
           email: submittedEmail,
-          ...(register ? { password: submittedPassword, confirm_password: submittedConfirm, phone_number: submittedPhone } : { password: submittedPassword, remember_me: remember }),
+          ...(register
+            ? { password: submittedPassword, confirm_password: submittedConfirm, phone_number: submittedPhone }
+            : { password: submittedPassword, remember_me: remember }),
         }),
       );
       if (register) {
-        setSuccess(result.message ?? 'Account created successfully. You can now log in.');
+        setSuccess(result.message ?? 'Account created. You can sign in now.');
       } else if (result.user) {
         setUser(result.user);
         navigate(location.state?.from ?? (result.user.role === 'customer' ? '/rooms' : '/overview'), {
@@ -95,167 +129,270 @@ export function AuthPage({ register = false }: { register?: boolean }) {
   }
 
   return (
-    <div className={`relative z-[1] ${register ? 'w-[min(100%,432px)]' : 'w-[min(100%,430px)]'}`}>
-      <>
-        <div className={`${register ? 'mb-3' : 'mb-2'} text-center`}>
-
-          <img className={`mx-auto block ${register ? 'w-[58px]' : 'w-[64px]'}`} 
-          src="/images/login%20elements/logo%20girl%20image.png" 
-          alt="" />
-
-          <img className={`mx-auto block ${register ? 'w-[min(100%,336px)]' : 'w-[min(100%,336px)]'}`} 
-          src="/images/login%20elements/logo%20title%20page.png" 
-          alt="La Illustrada Hotel" />
-
-          {register ? <h1 className="mt-1 font-sans text-[19px] font-normal uppercase tracking-[.04em] text-[#1e2d4a]">Create your account</h1> : <>
-            <div className="mt-1 flex items-center justify-center gap-2 font-sans text-lg text-[#1e2d4a]"><i className="h-px w-12 bg-border" />HOTEL<i className="h-px w-12 bg-border" /></div>
-            <h1 className="mt-1 font-sans text-[30px] font-normal leading-tight text-[#1e2d4a]">Welcome back</h1>
-            <p className="mt-2 font-sans text-xs text-[#5a6578]">Sign in to manage stays, dining, and bookings.</p>
-          </>}
+    <div className="mx-auto grid w-full max-w-[1040px] overflow-hidden rounded-3xl border border-border-soft bg-white shadow-[0_24px_60px_rgba(30,45,74,0.12)] max-[820px]:rounded-2xl">
+      {/* Brand panel */}
+      <aside className="relative hidden min-h-[560px] flex-col justify-between bg-navy p-10 text-cream max-[820px]:hidden">
+        <img
+          className="absolute inset-0 h-full w-full object-cover opacity-25"
+          src="/images/landing/hero-1280.webp"
+          alt=""
+          aria-hidden="true"
+        />
+        <div className="absolute inset-0 bg-gradient-to-br from-navy-deep/90 via-navy/85 to-navy/70" aria-hidden="true" />
+        <div className="relative">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold-soft">La Illustrada</p>
+          <p className="mt-1 text-sm font-medium text-cream/80">Hotel & Restaurant</p>
         </div>
-      </>
-      <div>
-        <ErrorBox message={error} />
-        {success && <Success message={success} />}
-        {!success && (
-          <form onSubmit={submit} className={`flex flex-col ${register ? 'gap-1.5' : 'gap-4'}`}>
-            {register && (
-              <div className={`grid ${register ? 'grid-cols-2 gap-x-2 gap-y-1.5' : 'grid-cols-2 gap-[18px] max-[500px]:grid-cols-1'}`}>
-                <label className="flex flex-col gap-[7px] font-sans text-sm font-normal text-[#1e2d4a]">
-                  First name
-                  <input className={`${register ? '!min-h-[36px] !rounded-lg !border-[#d4c4b0] !bg-transparent' : '!min-h-[52px] !rounded-none !border-[#b08d57] !bg-[#f4f1ec]'} !border !px-3 !py-1 !font-sans !font-normal !text-[#1e2d4a]`} name="first_name" required maxLength={80} autoComplete="given-name" placeholder={register ? 'First Name' : undefined} />
-                </label>
-                <label className="flex flex-col gap-[7px] font-sans text-sm font-normal text-[#1e2d4a]">
-                  Last name
-                  <input className={`${register ? '!min-h-[36px] !rounded-lg !border-[#d4c4b0] !bg-transparent' : '!min-h-[52px] !rounded-none !border-[#b08d57] !bg-[#f4f1ec]'} !border !px-3 !py-1 !font-sans !font-normal !text-[#1e2d4a]`} name="last_name" required maxLength={80} autoComplete="family-name" placeholder={register ? 'Last Name' : undefined} />
-                </label>
-                <label className="col-span-full flex flex-col gap-[7px] font-sans text-sm font-normal text-[#1e2d4a] max-[500px]:col-span-auto">
-                  Phone number
-                  <div className={`flex h-11 min-w-0 items-center overflow-hidden border ${register ? 'rounded-lg border-[#d4c4b0] bg-transparent' : 'border-[#b08d57] bg-[#f4f1ec]'} text-[#1e2d4a]`}><span className="ml-[15px] shrink-0 select-none font-sans text-base text-[#5a6578]">+63</span><input
-                    className="min-w-0 flex-1 !w-auto !min-h-0 !border-0 !bg-transparent !p-[10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none [&:-webkit-autofill]:!bg-[#f4f1ec] [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#f4f1ec_inset]"
-                    name="phone_number"
-                    type="tel"
-                    required
-                    defaultValue="917 123 4567"
-                    placeholder="917 123 4567"
-                    pattern="[0-9 ]{9,14}"
-                    title="Digits and spaces only; +63 is already prefixed"
-                    minLength={9}
-                    maxLength={15}
-                    autoComplete="tel"
-                  /></div>
-                </label>
-              </div>
-            )}
-            {register && <label className="flex flex-col gap-[7px] font-sans text-sm text-[#1e2d4a]">Date of birth<input className="!min-h-[44px] !rounded-lg !border !border-[#d4c4b0] !bg-transparent !px-4 !py-2 !font-sans !text-sm" type="date" name="date_of_birth" /></label>}
-            <label className={`flex flex-col ${register ? 'gap-[5px]' : 'gap-2'} font-sans ${register ? 'text-sm' : 'text-base'} font-normal text-[#1e2d4a]`}>
-              Email address
-              <div className={`flex ${register ? 'h-11' : 'h-12'} min-w-0 items-center overflow-hidden rounded-lg border border-[#d4c4b0] bg-transparent text-[#b08d57]`}><Mail className="ml-3 shrink-0" size={18} /><input
-                className="min-w-0 flex-1 !w-auto !min-h-0 !border-0 !bg-transparent !p-[10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none [&:-webkit-autofill]:!bg-[#f4f1ec] [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#f4f1ec_inset]"
-                type="email"
-                name="email"
-                required
-                placeholder="Email address"
-                value={email}
-                onChange={(e) => updateEmail(e.target.value)}
-                autoComplete="email"
-              /></div>
-            </label>
-            <label className={`flex flex-col ${register ? 'gap-[5px]' : 'gap-2'} font-sans ${register ? 'text-sm' : 'text-base'} font-normal text-[#1e2d4a]`}>
-              Password
-              <div className={`relative ${register ? 'h-11' : 'h-12'} w-full overflow-hidden rounded-lg border border-[#d4c4b0] bg-transparent`}>
-                {!register && <LockKeyhole className="absolute left-3 top-1/2 -translate-y-1/2 text-[#b08d57]" size={18} aria-hidden="true" />}
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  name="password"
-                  required
-                  minLength={8}
-                  maxLength={128}
-                  value={password}
-                  onChange={(e) => updatePassword(e.target.value)}
-                  autoComplete={register ? 'new-password' : 'current-password'}
-                  placeholder={register ? undefined : 'Password'}
-                  className={`!min-h-0 !w-full !border-0 !bg-transparent !p-[10px_42px_10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none ${register ? '' : '!pl-[44px]'} [&:-webkit-autofill]:!bg-[#f4f1ec] [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#f4f1ec_inset]`}
-                />
-                <button
-                  type="button"
-                  className="absolute right-1 top-1/2 min-h-9 -translate-y-1/2 border-0 bg-transparent p-2 text-[#5a6578] hover:text-[#1e2d4a]"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-            </label>
-            {register && (
+        <div className="relative space-y-3">
+          <h2 className="text-3xl font-semibold leading-tight text-white">
+            {register ? 'Join us for stays and dining' : 'Welcome back to your stay'}
+          </h2>
+          <p className="max-w-[280px] text-sm leading-relaxed text-cream/85">
+            {register
+              ? 'Create one account for room bookings, table reservations, and your reservation history.'
+              : 'Manage bookings, tables, and profile details in one place.'}
+          </p>
+          <ul className="mt-6 space-y-2.5 text-sm text-cream/90">
+            <li className="flex items-center gap-2"><Sparkles size={15} className="text-gold-soft" /> Instant confirmation</li>
+            <li className="flex items-center gap-2"><ShieldCheck size={15} className="text-gold-soft" /> Secure account access</li>
+            <li className="flex items-center gap-2"><KeyRound size={15} className="text-gold-soft" /> Rooms and tables, one login</li>
+          </ul>
+        </div>
+        <p className="relative text-xs text-cream/60">Tagaytay · Boutique hotel & restaurant</p>
+      </aside>
+
+      {/* Form panel */}
+      <div className="flex flex-col justify-center p-8 max-[640px]:p-5">
+        <div className="mx-auto w-full max-w-[400px]">
+          <div className="mb-6 text-center">
+            <img
+              className="mx-auto mb-4 w-16"
+              src="/images/login%20elements/logo%20title%20white%20navbar.png"
+              alt="La Illustrada Hotel"
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
+            />
+            {register ? (
               <>
-                <PasswordStrength password={password} />
-                <label className="flex flex-col gap-[7px] font-sans text-sm font-normal text-[#1e2d4a]">
-                  Confirm password
-                  <div className={`relative h-11 w-full overflow-hidden border ${register ? 'rounded-lg border-[#d4c4b0] bg-transparent' : 'border-[#b08d57] bg-[#f4f1ec]'}`}>
-                    {!register && <LockKeyhole className="absolute left-[15px] top-[13px] text-[#b08d57]" size={24} />}
-                    <input
-                      className="!min-h-0 !w-full !border-0 !bg-transparent !p-[10px_42px_10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none [&:-webkit-autofill]:!bg-[#f4f1ec] [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#f4f1ec_inset]"
-                      type={showPassword ? 'text' : 'password'}
-                      name="confirm_password"
-                      required
-                      minLength={8}
-                      maxLength={128}
-                      value={confirm}
-                      onChange={(e) => setConfirm(e.target.value)}
-                      autoComplete="new-password"
-                    />
-                    <button
-                      type="button"
-                      className="absolute right-1 top-1/2 min-h-9 -translate-y-1/2 border-0 bg-transparent p-2 text-[#5a6578] hover:text-[#1e2d4a]"
-                      onClick={() => setShowPassword(!showPassword)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    >
-                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  </div>
-                </label>
+                <h1 className="text-2xl font-semibold tracking-tight text-navy">Create your account</h1>
+                <p className="mt-1.5 text-sm text-muted">Takes less than a minute.</p>
+              </>
+            ) : (
+              <>
+                <h1 className="text-2xl font-semibold tracking-tight text-navy">Welcome back</h1>
+                <p className="mt-1.5 text-sm text-muted">Sign in to manage stays and dining.</p>
               </>
             )}
-            {!register && (
-              <div className="flex flex-wrap items-center justify-between gap-3 font-sans text-sm font-normal text-[#1e2d4a]">
-                <label className="!m-0 !flex !flex-row !items-center !gap-2 !whitespace-nowrap !font-sans !text-sm !font-normal">
-                  <input className="!m-0 !h-5 !min-h-0 !w-5 shrink-0 accent-[#b08d57]" type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember me
-                </label>
-                <Link className="text-xs text-[#1e2d4a] underline underline-offset-2" to="/forgot-password">Forgot password</Link>
-              </div>
-            )}
-            <button className="min-h-11 w-full rounded-lg border-0 bg-[#1e2d4a] px-4 py-2 font-sans text-xl font-bold text-[#ffffff] hover:bg-[#1e2d4a]" type="submit" disabled={busy}>
-              {busy ? (register ? 'Creating account…' : 'Logging in…') : register ? 'Create account' : 'Login'}
-            </button>
-          </form>
-        )}
-        {!register && !success && (
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2 font-sans text-sm text-[#1e2d4a]">
-            <span className="mr-1 font-semibold">Demo accounts:</span>
-            {(['guest', 'staff', 'admin'] as const).map((role) => (
-              <button
-                key={role}
-                type="button"
-                className="min-h-7 rounded-none border border-[#b08d57] bg-transparent px-2.5 py-1 font-sans text-xs font-medium text-[#1e2d4a] hover:bg-[#f4f1ec]"
-                onClick={() => {
-                  setEmail(`${role}@example.com`);
-                  setPassword('Prototype123!');
-                  setError('');
-                }}
-              >
-                {role === 'guest' ? 'Guest' : role === 'staff' ? 'Staff' : 'Admin'}
-              </button>
-            ))}
           </div>
-        )}
-        <p className="mt-3 text-center font-sans text-sm text-[#1e2d4a]">
-          {success ? (
-            <Link to="/login">Go to login</Link>
-          ) : (
-            <Link to={register ? '/login' : '/register'}>{register ? <>Already have an account? <span className="text-[#b08d57] underline underline-offset-2">Login</span></> : <>Don’t have an account? <span className="text-[#b08d57] underline underline-offset-2">Create an account</span></>}</Link>
+
+          <Card className="border-border-soft shadow-none">
+            <CardContent className="p-6 pt-6">
+              <ErrorBox message={error} />
+              {success && <Success message={success} />}
+
+              {!success && (
+                <form onSubmit={submit} className="space-y-4">
+                  {register && (
+                    <div className="grid grid-cols-2 gap-3">
+                      <FieldWithIcon label="First name" icon={<UserRound size={15} />} htmlFor="first_name">
+                        <Input
+                          id="first_name"
+                          name="first_name"
+                          required
+                          maxLength={80}
+                          autoComplete="given-name"
+                          placeholder="Kath"
+                          className="pl-10"
+                        />
+                      </FieldWithIcon>
+                      <FieldWithIcon label="Last name" icon={<UserRound size={15} />} htmlFor="last_name">
+                        <Input
+                          id="last_name"
+                          name="last_name"
+                          required
+                          maxLength={80}
+                          autoComplete="family-name"
+                          placeholder="Batioco"
+                          className="pl-10"
+                        />
+                      </FieldWithIcon>
+                      <div className="col-span-full">
+                        <FieldWithIcon label="Phone number" icon={<Phone size={15} />} htmlFor="phone_number">
+                          <div className="flex min-h-11 items-center overflow-hidden rounded-lg border border-input bg-white focus-within:border-navy focus-within:ring-2 focus-within:ring-navy/15">
+                            <span className="ml-3 select-none text-sm font-medium text-muted">+63</span>
+                            <input
+                              id="phone_number"
+                              className="min-w-0 flex-1 border-0 bg-transparent px-3 py-2 text-sm text-ink outline-none"
+                              name="phone_number"
+                              type="tel"
+                              required
+                              defaultValue="917 123 4567"
+                              placeholder="917 123 4567"
+                              pattern="[0-9 ]{9,14}"
+                              minLength={9}
+                              maxLength={15}
+                              autoComplete="tel"
+                            />
+                          </div>
+                        </FieldWithIcon>
+                      </div>
+                    </div>
+                  )}
+
+                  {register && (
+                    <FieldWithIcon label="Date of birth" icon={<UserRound size={15} />} htmlFor="date_of_birth">
+                      <Input id="date_of_birth" type="date" name="date_of_birth" className="pl-10" />
+                    </FieldWithIcon>
+                  )}
+
+                  <FieldWithIcon label="Email address" icon={<Mail size={15} />} htmlFor="email">
+                    <Input
+                      id="email"
+                      name="email"
+                      type="email"
+                      required
+                      placeholder="you@example.com"
+                      value={email}
+                      onChange={(e) => updateEmail(e.target.value)}
+                      autoComplete="email"
+                      className="pl-10"
+                    />
+                  </FieldWithIcon>
+
+                  <FieldWithIcon label="Password" icon={<KeyRound size={15} />} htmlFor="password">
+                    <div className="relative">
+                      <Input
+                        id="password"
+                        name="password"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        minLength={8}
+                        maxLength={128}
+                        value={password}
+                        onChange={(e) => updatePassword(e.target.value)}
+                        autoComplete={register ? 'new-password' : 'current-password'}
+                        placeholder={register ? 'Create a password' : 'Enter your password'}
+                        className="pl-10 pr-11"
+                      />
+                      <button
+                        type="button"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md p-2 text-muted hover:bg-cream hover:text-navy"
+                        onClick={() => setShowPassword(!showPassword)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </FieldWithIcon>
+
+                  {register && <PasswordStrength password={password} />}
+
+                  {register && (
+                    <FieldWithIcon label="Confirm password" icon={<KeyRound size={15} />} htmlFor="confirm_password">
+                      <div className="relative">
+                        <Input
+                          id="confirm_password"
+                          name="confirm_password"
+                          type={showPassword ? 'text' : 'password'}
+                          required
+                          minLength={8}
+                          maxLength={128}
+                          value={confirm}
+                          onChange={(e) => setConfirm(e.target.value)}
+                          autoComplete="new-password"
+                          placeholder="Repeat password"
+                          className="pl-10 pr-11"
+                        />
+                        <button
+                          type="button"
+                          className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md p-2 text-muted hover:bg-cream hover:text-navy"
+                          onClick={() => setShowPassword(!showPassword)}
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        >
+                          {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                    </FieldWithIcon>
+                  )}
+
+                  {!register && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                      <label className="flex cursor-pointer items-center gap-2 text-ink">
+                        <input
+                          className="h-4 w-4 accent-gold"
+                          type="checkbox"
+                          checked={remember}
+                          onChange={(e) => setRemember(e.target.checked)}
+                        />
+                        Remember me
+                      </label>
+                      <Link className="font-medium text-navy underline-offset-2 hover:underline" to="/forgot-password">
+                        Forgot password?
+                      </Link>
+                    </div>
+                  )}
+
+                  <Button type="submit" className="w-full bg-gold text-white hover:bg-gold-hover" disabled={busy}>
+                    {busy
+                      ? register
+                        ? 'Creating account…'
+                        : 'Signing in…'
+                      : register
+                        ? 'Create account'
+                        : 'Sign in'}
+                    {!busy && <ArrowRight size={16} />}
+                  </Button>
+                </form>
+              )}
+            </CardContent>
+          </Card>
+
+          {!register && !success && (
+            <div className="mt-5 rounded-xl border border-border-soft bg-surface p-4">
+              <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted">
+                <Badge variant="gold">Demo</Badge>
+                One-click sign-in
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {(['guest', 'staff', 'admin'] as const).map((role) => (
+                  <Button
+                    key={role}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-9"
+                    onClick={() => {
+                      setEmail(`${role}@example.com`);
+                      setPassword('Prototype123!');
+                      setError('');
+                    }}
+                  >
+                    {role === 'guest' ? 'Guest' : role === 'staff' ? 'Staff' : 'Admin'}
+                  </Button>
+                ))}
+              </div>
+            </div>
           )}
-        </p>
+
+          <p className="mt-5 text-center text-sm text-muted">
+            {success ? (
+              <Link className="font-medium text-navy underline-offset-2 hover:underline" to="/login">
+                Go to sign in
+              </Link>
+            ) : (
+              <>
+                {register ? 'Already have an account?' : 'New here?'}{' '}
+                <Link
+                  className="font-medium text-navy underline-offset-2 hover:underline"
+                  to={register ? '/login' : '/register'}
+                >
+                  {register ? 'Sign in' : 'Create an account'}
+                </Link>
+              </>
+            )}
+          </p>
+        </div>
       </div>
     </div>
   );
