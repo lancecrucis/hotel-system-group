@@ -16,7 +16,7 @@ const PopoverContent = React.forwardRef<
       align={align}
       sideOffset={sideOffset}
       className={cn(
-        "z-[100] w-72 rounded-2xl border border-border bg-white p-3 text-ink shadow-xl outline-none",
+        "z-50 w-72 rounded-2xl border border-border bg-white p-3 text-ink shadow-xl outline-none data-[state=open]:animate-in data-[state=closed]:animate-out",
         className,
       )}
       {...props}

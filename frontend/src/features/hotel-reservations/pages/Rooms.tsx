@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   BadgeCheck,
   BedDouble,
+  CalendarRange,
   Coffee,
   Crown,
   Eye,
@@ -25,7 +26,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
-import { StayRangePicker } from '@/components/ui/stay-range-picker';
 import {
   Select,
   SelectContent,
@@ -33,6 +33,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 
@@ -177,6 +179,8 @@ export function Rooms() {
   const [filters, setFilters] = useState(initial);
   const [search, setSearch] = useState(initial);
   const [selected, setSelected] = useState<Room | null>(null);
+  const [checkInOpen, setCheckInOpen] = useState(false);
+  const [checkOutOpen, setCheckOutOpen] = useState(false);
 
   const query = useQuery<{ rooms: Room[]; room_types: string[] }>(`/hotel/rooms?${new URLSearchParams({ ...search, include_unavailable: 'true' })}`);
   const bookings = useQuery<{ reservations: Reservation[] }>('/reservations?type=hotel', 30000);
@@ -214,32 +218,17 @@ export function Rooms() {
     query.reload();
   }
 
+  const checkInDate = toDate(filters.check_in);
+  const checkOutDate = toDate(filters.check_out);
+
   return (
     <div className="min-h-[calc(100vh-160px)] bg-cream">
       <Card className="mx-auto max-w-[1100px] border-white/10 bg-navy p-2.5 text-cream shadow-xl">
         <form
-          className="grid grid-cols-[1.3fr_1fr_auto] gap-2 max-[900px]:grid-cols-2 max-[520px]:grid-cols-1"
+          className="grid grid-cols-[1.2fr_1.2fr_.8fr_auto] gap-2 max-[900px]:grid-cols-2 max-[520px]:grid-cols-1"
           onSubmit={searchRooms}
           aria-label="Search rooms"
         >
-          <div className="flex min-w-0 flex-col justify-center">
-            <StayRangePicker
-              tone="navy"
-              className="min-h-[72px]"
-              value={{
-                checkIn: toDate(filters.check_in),
-                checkOut: toDate(filters.check_out),
-              }}
-              onChange={(range) => {
-                setFilters((c) => ({
-                  ...c,
-                  check_in: toISO(range.checkIn) || c.check_in,
-                  check_out: toISO(range.checkOut) || c.check_out,
-                }));
-              }}
-            />
-          </div>
-
           <div className="flex min-h-[72px] flex-col justify-center gap-1 rounded-xl border border-white/15 bg-white px-4">
             <Label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
               <KeyRound size={13} /> Room type
@@ -260,23 +249,58 @@ export function Rooms() {
             </Select>
           </div>
 
-          <div className="flex min-h-[72px] flex-col justify-center gap-1 rounded-xl border border-white/15 bg-white px-4">
-            <Label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
-              <UsersRound size={13} /> Guests
-            </Label>
-            <Select value={filters.guests} onValueChange={(value) => setFilters({ ...filters, guests: value })}>
-              <SelectTrigger className="h-auto min-h-0 border-0 bg-transparent px-0 py-0 shadow-none focus:ring-0">
-                <SelectValue placeholder="Guests" />
-              </SelectTrigger>
-              <SelectContent>
-                {Array.from({ length: 6 }, (_, index) => index + 1).map((count) => (
-                  <SelectItem key={count} value={String(count)}>
-                    {count} {count === 1 ? 'guest' : 'guests'}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <Popover open={checkInOpen} onOpenChange={setCheckInOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className="flex min-h-[72px] flex-col items-start justify-center gap-1 rounded-xl border border-white/15 bg-white px-4 text-left"
+              >
+                <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
+                  <CalendarRange size={13} /> Check-in
+                </span>
+                <span className="text-sm font-semibold text-navy">{checkInDate ? format(checkInDate, 'EEE, MMM d') : 'Pick a date'}</span>
+              </button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="single"
+                selected={checkInDate}
+                onSelect={(date) => {
+                  if (!date) return;
+                  const iso = toISO(date);
+                  setFilters((c) => ({ ...c, check_in: iso }));
+                  setCheckInOpen(false);
+                }}
+                disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
+              />
+            </PopoverContent>
+          </Popover>
+
+          <Popover open={checkOutOpen} onOpenChange={setCheckOutOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className="flex min-h-[72px] flex-col items-start justify-center gap-1 rounded-xl border border-white/15 bg-white px-4 text-left"
+              >
+                <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
+                  <CalendarRange size={13} /> Check-out
+                </span>
+                <span className="text-sm font-semibold text-navy">{checkOutDate ? format(checkOutDate, 'EEE, MMM d') : 'Pick a date'}</span>
+              </button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="single"
+                selected={checkOutDate}
+                onSelect={(date) => {
+                  if (!date) return;
+                  setFilters((c) => ({ ...c, check_out: toISO(date) }));
+                  setCheckOutOpen(false);
+                }}
+                disabled={(date) => !checkInDate || date <= checkInDate}
+              />
+            </PopoverContent>
+          </Popover>
 
           <Button type="submit" size="lg" className="min-h-[72px] rounded-xl bg-gold px-7 text-base text-white hover:bg-gold-hover" disabled={query.loading || !filtersReady}>
             <Search size={18} />
