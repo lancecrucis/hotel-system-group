@@ -159,6 +159,7 @@ export function ResetPassword() {
 export function VerifyEmail() {
   const [params] = useSearchParams();
   const token = params.get('token');
+  const reported = params.get('report') === '1';
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -167,6 +168,10 @@ export function VerifyEmail() {
   const [resendLink, setResendLink] = useState('');
 
   useState(() => {
+    if (reported) {
+      setMessage('Thanks — we did not verify that email. If you did not try to sign up, you can ignore any further messages.');
+      return;
+    }
     if (!token) {
       setError('Missing verification token.');
       return;

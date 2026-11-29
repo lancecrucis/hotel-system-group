@@ -32,14 +32,22 @@ async function send(payload: EmailPayload) {
       port: env.SMTP_PORT ?? 587,
       secure: (env.SMTP_PORT ?? 587) === 465,
       auth: { user: env.SMTP_USER, pass: env.SMTP_PASSWORD },
+      // School/campus proxies often intercept TLS with a self-signed cert.
+      tls: { rejectUnauthorized: false },
     });
-    await transport.sendMail({
-      from: env.EMAIL_FROM ?? env.SMTP_USER,
-      to: payload.to,
-      subject: payload.subject,
-      text: payload.text,
-      html: payload.html,
-    });
+    try {
+      const info = await transport.sendMail({
+        from: env.EMAIL_FROM ?? env.SMTP_USER,
+        to: payload.to,
+        subject: payload.subject,
+        text: payload.text,
+        html: payload.html,
+      });
+      console.log(`[EMAIL] SMTP sent to ${payload.to}: ${info.response ?? info.messageId}`);
+    } catch (error) {
+      console.error(`[EMAIL] SMTP FAILED to ${payload.to}:`, error instanceof Error ? error.message : error);
+      throw error;
+    }
     return;
   }
   throw new Error(`Email provider '${provider}' is not yet implemented.`);
@@ -47,11 +55,37 @@ async function send(payload: EmailPayload) {
 
 export function sendVerificationEmail(email: string, token: string) {
   const link = `${env.CLIENT_ORIGIN}/verify-email?token=${token}`;
+  const yesUrl = link;
+  const noUrl = `${env.CLIENT_ORIGIN}/verify-email?token=${token}&report=1`;
   return send({
     to: email,
-    subject: 'Verify your email',
-    text: `Verify your email: ${link}`,
-    html: `<p><a href="${link}">Verify your email</a></p>`,
+    subject: 'Is this you? Confirm your hotel account',
+    text: `Is this you?\n\nSomeone signed up with this email at La Illustrada Hotel.\n\nYES — that's me, verify my email: ${yesUrl}\n\nNO — this is not me: ${noUrl}\n\nIf you did not try to sign up, ignore this message. The link expires in 1 hour.`,
+    html: `
+      <div style="font-family:Georgia,serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid #c5d4f0;background:#ffffff;color:#1e3a5f;border-radius:12px">
+        <h1 style="font-size:22px;margin:0 0 12px;color:#1565c0">Is this you?</h1>
+        <p style="font-size:15px;line-height:1.5;margin:0 0 16px;color:#37474f">
+          Someone tried to create a La Illustrada Hotel account with
+          <strong style="color:#1565c0">${email}</strong>.
+        </p>
+        <p style="font-size:15px;line-height:1.5;margin:0 0 20px;color:#37474f">
+          Was this you?
+        </p>
+        <p style="margin:0 0 12px">
+          <a href="${yesUrl}" style="display:inline-block;background:#1565c0;color:#ffffff;text-decoration:none;padding:12px 28px;border-radius:8px;font-weight:bold">
+            Yes, that&rsquo;s me
+          </a>
+        </p>
+        <p style="margin:0 0 24px">
+          <a href="${noUrl}" style="display:inline-block;border:1px solid #90caf9;color:#1565c0;background:#f5f9ff;text-decoration:none;padding:12px 28px;border-radius:8px">
+            No, this isn&rsquo;t me
+          </a>
+        </p>
+        <p style="font-size:13px;color:#78909c;margin:0;border-top:1px solid #e3f2fd;padding-top:12px">
+          If you did not try to sign up, you can ignore this email.
+          This link expires in 1 hour.
+        </p>
+      </div>`,
   });
 }
 
