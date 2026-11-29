@@ -38,6 +38,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
     location = useLocation();
   const [error, setError] = useState(''),
     [success, setSuccess] = useState(''),
+    [verifyLink, setVerifyLink] = useState(''),
     [busy, setBusy] = useState(false),
     [email, setEmail] = useState(''),
     [password, setPassword] = useState(''),
@@ -71,7 +72,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
         setBusy(false);
         return;
       }
-      const result = await api<{ user?: User; message?: string }>(
+      const result = await api<{ user?: User; message?: string; verify_link?: string }>(
         `/auth/${register ? 'register' : 'login'}`,
         send('POST', {
           ...fields,
@@ -80,7 +81,8 @@ export function AuthPage({ register = false }: { register?: boolean }) {
         }),
       );
       if (register) {
-        setSuccess(result.message ?? 'Account created successfully. You can now log in.');
+        setSuccess(result.message ?? 'Account created. Check your email to verify, then log in.');
+        setVerifyLink(result.verify_link ?? '');
       } else if (result.user) {
         setUser(result.user);
         navigate(location.state?.from ?? (result.user.role === 'customer' ? '/rooms' : '/overview'), {
@@ -116,7 +118,19 @@ export function AuthPage({ register = false }: { register?: boolean }) {
       </>
       <div>
         <ErrorBox message={error} />
-        {success && <Success message={success} />}
+        {success && (
+          <div className="mb-3 flex flex-col gap-3">
+            <Success message={success} />
+            {verifyLink && (
+              <div className="border border-[#c8a783] bg-[#f7e8d2] px-3 py-2 text-[13px] text-[#54220e]">
+                Dev link: <a className="underline" href={verifyLink}>Verify now</a>
+              </div>
+            )}
+            <Link className="inline-flex min-h-11 items-center justify-center border border-[#642c14] bg-[#642c14] px-4 py-2 font-serif font-bold text-[#fff8ee] no-underline hover:bg-[#54220e]" to="/verify-email">
+              I already have the link / resend
+            </Link>
+          </div>
+        )}
         {!success && (
           <form onSubmit={submit} className={`flex flex-col ${register ? 'gap-1.5' : 'gap-4'}`}>
             {register && (

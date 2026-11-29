@@ -53,13 +53,25 @@ test('auth: full flow — register, login, reset, revoke', async (context) => {
   // -- REGISTRATION --
   const reg = await req('/auth/register', 'POST', user);
   assert.equal(reg.status, 201, `register: ${JSON.stringify(reg.body)}`);
-  assert.equal(reg.body.message, 'Account created successfully.');
+  assert.equal(reg.body.message, 'Account created. Check your email to verify, then log in.');
+  assert.ok(reg.body.verify_link);
   assert.ok(!reg.body.user);
   assert.equal(reg.cookie, '');
 
   const uid = (await pool.query('SELECT id FROM users WHERE email=$1', [user.email])).rows[0];
   assert.ok(uid);
   userIds.push(uid.id);
+
+  // Unverified customer cannot log in
+  const blocked = await req('/auth/login', 'POST', { email: user.email, password: user.password });
+  assert.equal(blocked.status, 403, `unverified login should be blocked: ${JSON.stringify(blocked.body)}`);
+
+  // Verify via token from register response
+  const verifyToken = new URL(reg.body.verify_link!).searchParams.get('token')!;
+  const verifyResp = await fetch(
+    `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/auth/verify-email?token=${encodeURIComponent(verifyToken)}`,
+  );
+  assert.equal(verifyResp.status, 200, `verify failed: ${await verifyResp.text()}`);
 
   // Duplicate
   assert.equal((await req('/auth/register', 'POST', user)).status, 409);
@@ -70,11 +82,7 @@ test('auth: full flow — register, login, reset, revoke', async (context) => {
   // Mismatch
   assert.equal((await req('/auth/register', 'POST', { ...user, email: `x2-${suffix}@x.com`, confirm_password: 'wrong!' })).status, 400);
 
-  // Login is allowed immediately after registration, even if an older account
-  // has not completed optional email verification.
-  await pool.query('UPDATE users SET email_verified_at=NULL WHERE id=$1', [uid.id]);
-
-  // -- LOGIN SUCCESS --
+  // -- LOGIN SUCCESS (after verification) --
   const login = await req('/auth/login', 'POST', { email: user.email, password: user.password });
   assert.equal(login.status, 200, `login: ${JSON.stringify(login.body)}`);
   assert.ok(login.cookie);
@@ -123,6 +131,8 @@ test('auth: full flow — register, login, reset, revoke', async (context) => {
   if (rateUid) {
     userIds.push(rateUid.id);
     await pool.query('UPDATE users SET email_verified_at=NULL WHERE id=$1', [rateUid.id]);
+    // Register already created one token; clear so the 3-resend + 1-block math is clean.
+    await pool.query('DELETE FROM email_verification_tokens WHERE user_id=$1', [rateUid.id]);
   }
 
   for (let i = 0; i < 3; i++) {
@@ -151,7 +161,9 @@ test('auth: resend for verified email is harmless', async (context) => {
   });
   assert.equal(r.status, 201);
 
+  // Fresh register is unverified → resend issues a new link (not "already verified")
   const resend = await req('/auth/resend-verification', 'POST', { email });
   assert.equal(resend.status, 200);
-  assert.ok(resend.body.message.includes('already verified'));
+  assert.ok(!resend.body.message.includes('already verified'));
+  assert.ok(resend.body.verify_link);
 });

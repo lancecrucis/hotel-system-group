@@ -1,10 +1,12 @@
+import nodemailer from 'nodemailer';
 import { env } from '../../../config/env.js';
 
-// In development: log to console. Wire real providers via env vars.
+// Dev: log to console. Production: SMTP when EMAIL_PROVIDER=smtp.
 
-function devLink(kind: string, link: string) {
+function devLink(kind: string, body: string) {
   if (env.NODE_ENV !== 'production') {
-    console.log(`[EMAIL] ${kind}:`, link);
+    const match = body.match(/https?:\/\/\S+/);
+    console.log(`[EMAIL] ${kind}:`, match?.[0] ?? body);
   }
 }
 
@@ -18,10 +20,28 @@ export interface EmailPayload {
 async function send(payload: EmailPayload) {
   const provider = env.EMAIL_PROVIDER;
   if (!provider || provider === 'console') {
-    devLink(payload.subject, payload.text.split('\n').find((l) => l.startsWith('http')) ?? '');
+    devLink(payload.subject, payload.text);
     return;
   }
-  // Future: SMTP, SendGrid, etc.
+  if (provider === 'smtp') {
+    if (!env.SMTP_HOST || !env.SMTP_USER || !env.SMTP_PASSWORD) {
+      throw new Error('SMTP is selected but SMTP_HOST / SMTP_USER / SMTP_PASSWORD are not set.');
+    }
+    const transport = nodemailer.createTransport({
+      host: env.SMTP_HOST,
+      port: env.SMTP_PORT ?? 587,
+      secure: (env.SMTP_PORT ?? 587) === 465,
+      auth: { user: env.SMTP_USER, pass: env.SMTP_PASSWORD },
+    });
+    await transport.sendMail({
+      from: env.EMAIL_FROM ?? env.SMTP_USER,
+      to: payload.to,
+      subject: payload.subject,
+      text: payload.text,
+      html: payload.html,
+    });
+    return;
+  }
   throw new Error(`Email provider '${provider}' is not yet implemented.`);
 }
 

@@ -90,14 +90,24 @@ authRouter.post(
     if (existing.rows.length > 0)
       throw new HttpError(409, 'An account with this email already exists.');
 
-    await pool.query(
-      `INSERT INTO users(first_name,last_name,email,password_hash,phone_number,date_of_birth,email_verified_at)
-       VALUES($1,$2,$3,$4,$5,$6,now())`,
+    const created = await pool.query<{ id: string }>(
+      `INSERT INTO users(first_name,last_name,email,password_hash,phone_number,date_of_birth)
+       VALUES($1,$2,$3,$4,$5,$6)
+       RETURNING id`,
       [data.first_name, data.last_name, data.email, await hashPassword(data.password), data.phone_number, data.date_of_birth ?? null],
     );
+    const userId = created.rows[0].id;
+
+    const verifyToken = randomBytes(32).toString('hex');
+    await pool.query(
+      "INSERT INTO email_verification_tokens(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '1 hour')",
+      [tokenHash(verifyToken), userId],
+    );
+    sendVerificationEmail(data.email, verifyToken).catch((err) => console.error('[EMAIL] Failed:', err.message));
 
     res.status(201).json({
-      message: 'Account created successfully.',
+      message: 'Account created. Check your email to verify, then log in.',
+      ...(env.NODE_ENV !== 'production' ? { verify_link: `${env.CLIENT_ORIGIN}/verify-email?token=${verifyToken}` } : {}),
     });
   }),
 );
@@ -126,6 +136,10 @@ authRouter.post(
       : false;
 
     if (!user || !valid) throw new HttpError(401, 'Incorrect email or password.');
+
+    // Customers must verify email before login; staff/admin are exempt.
+    if (user.role === 'customer' && !user.email_verified_at)
+      throw new HttpError(403, 'Verify your email before logging in. Check your inbox for the link.');
 
     await session(user.id, res, data.remember_me);
     const { password_hash: _password, ...safe } = user;
