@@ -39,7 +39,7 @@ export function Activity() {
               </thead>
               <tbody>
                 {query.data.logs.map((l) => (
-                  <tr className="border-b border-[#eadfce] last:border-b-0" key={l.id}>
+                  <tr className="border-b border-[#e8edf5] last:border-b-0" key={l.id}>
                     <td className="whitespace-nowrap align-top px-5 py-4 text-[#5a6578]">{timestamp(l.created_at)}</td>
                     <td className="align-top px-5 py-4 font-semibold text-[#1e2d4a]">
                       {l.first_name} {l.last_name}

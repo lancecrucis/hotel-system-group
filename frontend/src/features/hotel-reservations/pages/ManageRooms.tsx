@@ -98,12 +98,12 @@ export function ManageRooms() {
       <Success message={message} />
       {settingsQuery.data && (
         <section className="mb-6 rounded-2xl border border-[#d4c4b0] bg-[#faf9f7] p-6 shadow-[0_10px_28px_rgba(84,34,14,.06)]">
-          <div className="mb-5 border-b border-[#eadfce] pb-4">
+          <div className="mb-5 border-b border-[#e8edf5] pb-4">
             <p className="mb-1 text-sm font-medium text-[#5a6578]">Front desk rules</p>
             <h2 className="m-0 !font-sans text-xl !font-semibold text-[#1e2d4a]">Hotel policies and room billing</h2>
             <p className="mb-0 mt-1.5 max-w-[650px] text-sm leading-relaxed text-[#5a6578]">These rates apply to new room reservations and are recalculated when a stay is rescheduled.</p>
           </div>
-          <form className="grid grid-cols-3 gap-[18px] max-[700px]:grid-cols-2 max-[500px]:grid-cols-1 [&_input]:!rounded-[10px] [&_input]:!border-[#ddcbb5] [&_input]:!bg-[#ffffff]" onSubmit={saveSettings}>
+          <form className="grid grid-cols-3 gap-[18px] max-[700px]:grid-cols-2 max-[500px]:grid-cols-1 [&_input]:!rounded-[10px] [&_input]:!border-[#d4c4b0] [&_input]:!bg-[#ffffff]" onSubmit={saveSettings}>
             <label>Check-in time<input name="check_in_time" type="time" required defaultValue={settingsQuery.data.settings.check_in_time.slice(0, 5)} /></label>
             <label>Check-out time<input name="check_out_time" type="time" required defaultValue={settingsQuery.data.settings.check_out_time.slice(0, 5)} /></label>
             <label>Cancellation notice (hours)<input name="cancellation_notice_hours" type="number" min={0} max={168} required defaultValue={settingsQuery.data.settings.cancellation_notice_hours} /></label>
@@ -127,7 +127,7 @@ export function ManageRooms() {
               </thead>
               <tbody>
                 {query.data?.rooms.map((r) => (
-                  <tr className="border-b border-[#eadfce] last:border-b-0" key={r.id}>
+                  <tr className="border-b border-[#e8edf5] last:border-b-0" key={r.id}>
                     <td className="align-top px-5 py-4">
                       <span className="inline-grid h-9 min-w-11 place-items-center rounded-lg bg-[#e8edf5] px-2 text-xs font-bold text-[#1e2d4a]">{r.room_number}</span>
                     </td>
@@ -149,14 +149,14 @@ export function ManageRooms() {
                     <td className="align-top px-5 py-4">
                       <div className="flex flex-wrap gap-2">
                         <button
-                          className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-[#d4c4b0] bg-[#ffffff] px-3 py-2 text-xs font-semibold text-[#1e2d4a] transition-colors hover:border-[#9b6a43] hover:bg-[#f7ecdc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]"
+                          className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-[#d4c4b0] bg-[#ffffff] px-3 py-2 text-xs font-semibold text-[#1e2d4a] transition-colors hover:border-[#5a6578] hover:bg-[#f4f1ec] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]"
                           onClick={() => { setEditing(r); setError(''); }}
                         >
                           <Pencil size={14} />
                           Edit
                         </button>
                         <button
-                          className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-[#d4c4b0] bg-[#f4f1ec] px-3 py-2 text-xs font-semibold text-[#1e2d4a] transition-colors hover:border-[#9b6a43] hover:bg-[#e8edf5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]"
+                          className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-[#d4c4b0] bg-[#f4f1ec] px-3 py-2 text-xs font-semibold text-[#1e2d4a] transition-colors hover:border-[#5a6578] hover:bg-[#e8edf5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]"
                           onClick={() => { setHousekeeping(r); setError(''); }}
                         >
                           <Sparkles size={14} />
@@ -180,7 +180,7 @@ export function ManageRooms() {
           }}
         >
           <ErrorBox message={error} />
-          <form className="grid grid-cols-2 gap-[18px] max-[500px]:grid-cols-1 [&_input:not([type=checkbox])]:!rounded-[10px] [&_input:not([type=checkbox])]:!border-[#ddcbb5] [&_input:not([type=checkbox])]:!bg-[#ffffff] [&_select]:!rounded-[10px] [&_select]:!border-[#ddcbb5] [&_select]:!bg-[#ffffff] [&_textarea]:!rounded-[10px] [&_textarea]:!border-[#ddcbb5] [&_textarea]:!bg-[#ffffff]" onSubmit={save}>
+          <form className="grid grid-cols-2 gap-[18px] max-[500px]:grid-cols-1 [&_input:not([type=checkbox])]:!rounded-[10px] [&_input:not([type=checkbox])]:!border-[#d4c4b0] [&_input:not([type=checkbox])]:!bg-[#ffffff] [&_select]:!rounded-[10px] [&_select]:!border-[#d4c4b0] [&_select]:!bg-[#ffffff] [&_textarea]:!rounded-[10px] [&_textarea]:!border-[#d4c4b0] [&_textarea]:!bg-[#ffffff]" onSubmit={save}>
             <label>
               Room number
               <input name="room_number" defaultValue={room?.room_number} required maxLength={20} />
@@ -292,7 +292,7 @@ export function ManageRooms() {
       {housekeeping && (
         <Modal title={`Room condition · ${housekeeping.room_number}`} onClose={() => { if (!busy) setHousekeeping(null); }}>
           <ErrorBox message={error} />
-          <form className="flex flex-col gap-4 [&_select]:!rounded-[10px] [&_select]:!border-[#ddcbb5] [&_select]:!bg-[#ffffff] [&_textarea]:!rounded-[10px] [&_textarea]:!border-[#ddcbb5] [&_textarea]:!bg-[#ffffff]" onSubmit={saveHousekeeping}>
+          <form className="flex flex-col gap-4 [&_select]:!rounded-[10px] [&_select]:!border-[#d4c4b0] [&_select]:!bg-[#ffffff] [&_textarea]:!rounded-[10px] [&_textarea]:!border-[#d4c4b0] [&_textarea]:!bg-[#ffffff]" onSubmit={saveHousekeeping}>
             <p className="mb-1 text-sm leading-relaxed text-[#5a6578]">Mark the room’s turnover state so the front desk only assigns rooms that are ready.</p>
             <label>
               Housekeeping status

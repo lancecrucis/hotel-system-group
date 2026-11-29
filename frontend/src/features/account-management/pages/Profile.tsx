@@ -120,7 +120,7 @@ export function Profile() {
       alt="Your profile"
     />
   ) : (
-    <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border border-[#d4c4b0] bg-[#f4f1ec] font-serif text-3xl text-[#5a6578]">
+    <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border border-[#d4c4b0] bg-[#f4f1ec] font-display text-3xl text-[#5a6578]">
       {user!.first_name.charAt(0).toUpperCase()}
     </div>
   )}

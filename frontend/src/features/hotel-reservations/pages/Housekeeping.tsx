@@ -131,7 +131,7 @@ export function Housekeeping() {
             key={card.name}
             type="button"
             onClick={() => setFilter(card.filter)}
-            className={`min-h-[110px] rounded-2xl border p-5 text-left shadow-[0_8px_24px_rgba(84,34,14,.055)] transition-colors ${filter === card.filter ? 'border-[#1e2d4a] bg-[#f4f1ec]' : 'border-[#e5d4bf] bg-[#faf9f7] hover:border-[#d4c4b0]'}`}
+            className={`min-h-[110px] rounded-2xl border p-5 text-left shadow-[0_8px_24px_rgba(84,34,14,.055)] transition-colors ${filter === card.filter ? 'border-[#1e2d4a] bg-[#f4f1ec]' : 'border-[#e4dfd7] bg-[#faf9f7] hover:border-[#d4c4b0]'}`}
           >
             <span className="block text-xs font-semibold leading-snug text-[#5a6578]">{card.name}</span>
             <strong className="mt-3 block font-display text-[30px] font-normal tracking-[-.4px] text-[#1e2d4a]">{card.value}</strong>
@@ -150,7 +150,7 @@ export function Housekeeping() {
           <label className="text-xs font-semibold text-[#5a6578]">
             Filter
             <select
-              className="mt-1 min-h-10 rounded-xl border border-[#ddcbb5] bg-[#ffffff] px-3 py-2 text-sm text-[#1e2d4a]"
+              className="mt-1 min-h-10 rounded-xl border border-[#d4c4b0] bg-[#ffffff] px-3 py-2 text-sm text-[#1e2d4a]"
               value={filter}
               onChange={(e) => setFilter(e.target.value as HkFilter)}
             >
@@ -211,7 +211,7 @@ export function Housekeeping() {
                   <button
                     type="button"
                     onClick={() => openModal(room)}
-                    className="inline-flex min-h-9 items-center justify-center rounded-lg border border-[#d4c4b0] bg-[#ffffff] px-3 py-2 text-xs font-semibold text-[#1e2d4a] transition-colors hover:border-[#9b6a43] hover:bg-[#f7ecdc]"
+                    className="inline-flex min-h-9 items-center justify-center rounded-lg border border-[#d4c4b0] bg-[#ffffff] px-3 py-2 text-xs font-semibold text-[#1e2d4a] transition-colors hover:border-[#5a6578] hover:bg-[#f4f1ec]"
                   >
                     Update status…
                   </button>
@@ -225,7 +225,7 @@ export function Housekeeping() {
       {editing && (
         <Modal title={`Room condition · ${editing.room_number}`} onClose={() => { if (!busy) setEditing(null); }}>
           <ErrorBox message={error} />
-          <form className="flex flex-col gap-4 [&_select]:!rounded-[10px] [&_select]:!border-[#ddcbb5] [&_select]:!bg-[#ffffff] [&_textarea]:!rounded-[10px] [&_textarea]:!border-[#ddcbb5] [&_textarea]:!bg-[#ffffff]" onSubmit={submitNotes}>
+          <form className="flex flex-col gap-4 [&_select]:!rounded-[10px] [&_select]:!border-[#d4c4b0] [&_select]:!bg-[#ffffff] [&_textarea]:!rounded-[10px] [&_textarea]:!border-[#d4c4b0] [&_textarea]:!bg-[#ffffff]" onSubmit={submitNotes}>
             <label>
               Housekeeping status
               <select name="housekeeping_status" defaultValue={editing.housekeeping_status}>

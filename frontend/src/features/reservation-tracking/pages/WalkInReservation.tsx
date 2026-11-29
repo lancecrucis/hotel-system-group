@@ -124,7 +124,7 @@ export function WalkInReservation() {
 
       <form className="grid grid-cols-[minmax(0,1fr)_330px] items-start gap-[22px] max-[900px]:grid-cols-1" onSubmit={create}>
         <div className="flex flex-col gap-4">
-          <section className="rounded-2xl border border-[#e5d4bf] bg-[#faf9f7] p-6 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:p-4">
+          <section className="rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] p-6 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:p-4">
             <div className="mb-5 flex items-start gap-[13px]">
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#f4f1ec] text-sm font-semibold text-[#1e2d4a]">1</span>
               <div>
@@ -135,16 +135,16 @@ export function WalkInReservation() {
             <div className="grid grid-cols-2 gap-[18px] max-[650px]:grid-cols-1">
               <label className="col-span-full gap-1.5 text-sm font-semibold text-[#5a6578] max-[650px]:col-span-auto">
                 Guest name
-                <input className="!rounded-[10px] !border-[#ddcbb5] !bg-[#ffffff] text-sm focus:!border-[#9b6a43] focus:!ring-2 focus:!ring-[#9b6a43]/15" name="contact_name" required minLength={2} placeholder="Full name" disabled={busy} />
+                <input className="!rounded-[10px] !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" name="contact_name" required minLength={2} placeholder="Full name" disabled={busy} />
               </label>
               <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
                 Email
-                <input className="!rounded-[10px] !border-[#ddcbb5] !bg-[#ffffff] text-sm focus:!border-[#9b6a43] focus:!ring-2 focus:!ring-[#9b6a43]/15" name="contact_email" type="email" required placeholder="guest@example.com" disabled={busy} />
+                <input className="!rounded-[10px] !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" name="contact_email" type="email" required placeholder="guest@example.com" disabled={busy} />
               </label>
               <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
                 Philippine contact number
                 <input
-                  className="!rounded-[10px] !border-[#ddcbb5] !bg-[#ffffff] text-sm focus:!border-[#9b6a43] focus:!ring-2 focus:!ring-[#9b6a43]/15"
+                  className="!rounded-[10px] !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15"
                   name="contact_phone"
                   required
                   pattern="\+63[0-9 ]{9,14}"
@@ -157,7 +157,7 @@ export function WalkInReservation() {
             </div>
           </section>
 
-          <section className="rounded-2xl border border-[#e5d4bf] bg-[#faf9f7] p-6 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:p-4">
+          <section className="rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] p-6 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:p-4">
             <div className="mb-5 flex items-start gap-[13px]">
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#f4f1ec] text-sm font-semibold text-[#1e2d4a]">2</span>
               <div>
@@ -170,15 +170,15 @@ export function WalkInReservation() {
                 <div className="grid grid-cols-[1fr_1fr_.7fr] gap-3 mb-[18px] max-[650px]:grid-cols-1">
                   <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
                     Check-in
-                    <input className="!rounded-[10px] !border-[#ddcbb5] !bg-[#ffffff] text-sm focus:!border-[#9b6a43] focus:!ring-2 focus:!ring-[#9b6a43]/15" type="date" min={day()} value={checkIn} onChange={(e) => { setCheckIn(e.target.value); setRoomId(''); }} disabled={busy} />
+                    <input className="!rounded-[10px] !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" type="date" min={day()} value={checkIn} onChange={(e) => { setCheckIn(e.target.value); setRoomId(''); }} disabled={busy} />
                   </label>
                   <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
                     Check-out
-                    <input className="!rounded-[10px] !border-[#ddcbb5] !bg-[#ffffff] text-sm focus:!border-[#9b6a43] focus:!ring-2 focus:!ring-[#9b6a43]/15" type="date" min={day(1)} value={checkOut} onChange={(e) => { setCheckOut(e.target.value); setRoomId(''); }} disabled={busy} />
+                    <input className="!rounded-[10px] !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" type="date" min={day(1)} value={checkOut} onChange={(e) => { setCheckOut(e.target.value); setRoomId(''); }} disabled={busy} />
                   </label>
                   <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
                     Guests
-                    <select className="!rounded-[10px] !border-[#ddcbb5] !bg-[#ffffff] text-sm focus:!border-[#9b6a43] focus:!ring-2 focus:!ring-[#9b6a43]/15" value={guests} onChange={(e) => { setGuests(e.target.value); setRoomId(''); }} disabled={busy}>
+                    <select className="!rounded-[10px] !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" value={guests} onChange={(e) => { setGuests(e.target.value); setRoomId(''); }} disabled={busy}>
                       {Array.from({ length: 6 }, (_, index) => index + 1).map((count) => <option key={count} value={count}>{count} {count === 1 ? 'guest' : 'guests'}</option>)}
                     </select>
                   </label>
@@ -205,11 +205,11 @@ export function WalkInReservation() {
                 <div className="mb-[18px] grid max-w-[520px] grid-cols-2 gap-3 max-[650px]:max-w-none max-[650px]:grid-cols-1">
                   <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
                     Dining date
-                    <input className="!rounded-[10px] !border-[#ddcbb5] !bg-[#ffffff] text-sm focus:!border-[#9b6a43] focus:!ring-2 focus:!ring-[#9b6a43]/15" type="date" min={day()} value={diningDate} onChange={(e) => { setDiningDate(e.target.value); setTime(''); }} disabled={busy} />
+                    <input className="!rounded-[10px] !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" type="date" min={day()} value={diningDate} onChange={(e) => { setDiningDate(e.target.value); setTime(''); }} disabled={busy} />
                   </label>
                   <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
                     Guests
-                    <select className="!rounded-[10px] !border-[#ddcbb5] !bg-[#ffffff] text-sm focus:!border-[#9b6a43] focus:!ring-2 focus:!ring-[#9b6a43]/15" value={guests} onChange={(e) => { setGuests(e.target.value); setTime(''); }} disabled={busy}>
+                    <select className="!rounded-[10px] !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" value={guests} onChange={(e) => { setGuests(e.target.value); setTime(''); }} disabled={busy}>
                       {Array.from({ length: maximumDiningGuests }, (_, index) => index + 1).map((count) => <option key={count} value={count}>{count} {count === 1 ? 'guest' : 'guests'}</option>)}
                     </select>
                   </label>
@@ -232,7 +232,7 @@ export function WalkInReservation() {
             )}
           </section>
 
-          <section className="rounded-2xl border border-[#e5d4bf] bg-[#faf9f7] p-6 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:p-4">
+          <section className="rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] p-6 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:p-4">
             <div className="mb-5 flex items-start gap-[13px]">
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#f4f1ec] text-sm font-semibold text-[#1e2d4a]">3</span>
               <div>
@@ -242,7 +242,7 @@ export function WalkInReservation() {
             </div>
             <label>
               <span className="sr-only">Special requests</span>
-              <textarea className="!min-h-24 !rounded-[10px] !border-[#ddcbb5] !bg-[#ffffff] text-sm focus:!border-[#9b6a43] focus:!ring-2 focus:!ring-[#9b6a43]/15" name="special_requests" rows={3} placeholder="Accessibility needs, arrival notes, dietary requests…" disabled={busy} />
+              <textarea className="!min-h-24 !rounded-[10px] !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" name="special_requests" rows={3} placeholder="Accessibility needs, arrival notes, dietary requests…" disabled={busy} />
             </label>
           </section>
         </div>
@@ -257,21 +257,21 @@ export function WalkInReservation() {
           <dl className="mt-3">
             {type === 'hotel' ? (
               <>
-                <div className="flex items-start justify-between gap-4 border-b border-[#eadfce] py-3 text-sm"><dt className="text-[#5a6578]">Dates</dt><dd className="text-right text-[#1e2d4a]">{dateLabel(checkIn)} – {dateLabel(checkOut)}</dd></div>
-                <div className="flex items-start justify-between gap-4 border-b border-[#eadfce] py-3 text-sm"><dt className="text-[#5a6578]">Room</dt><dd className="max-w-[210px] text-right text-[#1e2d4a]">{selectedRoom ? `${selectedRoom.room_type} · ${selectedRoom.room_number}` : 'Select a room'}</dd></div>
-                <div className="flex items-start justify-between gap-4 border-b border-[#eadfce] py-3 text-sm"><dt className="text-[#5a6578]">Stay</dt><dd className="text-right text-[#1e2d4a]">{stayNights} {stayNights === 1 ? 'night' : 'nights'}</dd></div>
+                <div className="flex items-start justify-between gap-4 border-b border-[#e8edf5] py-3 text-sm"><dt className="text-[#5a6578]">Dates</dt><dd className="text-right text-[#1e2d4a]">{dateLabel(checkIn)} – {dateLabel(checkOut)}</dd></div>
+                <div className="flex items-start justify-between gap-4 border-b border-[#e8edf5] py-3 text-sm"><dt className="text-[#5a6578]">Room</dt><dd className="max-w-[210px] text-right text-[#1e2d4a]">{selectedRoom ? `${selectedRoom.room_type} · ${selectedRoom.room_number}` : 'Select a room'}</dd></div>
+                <div className="flex items-start justify-between gap-4 border-b border-[#e8edf5] py-3 text-sm"><dt className="text-[#5a6578]">Stay</dt><dd className="text-right text-[#1e2d4a]">{stayNights} {stayNights === 1 ? 'night' : 'nights'}</dd></div>
                 <div className="flex items-start justify-between gap-4 border-b-0 pt-4 text-sm font-semibold"><dt className="text-[#1e2d4a]">Total</dt><dd className="font-display text-xl font-normal text-[#1e2d4a]">{money(total)}</dd></div>
               </>
             ) : (
               <>
-                <div className="flex items-start justify-between gap-4 border-b border-[#eadfce] py-3 text-sm"><dt className="text-[#5a6578]">Date</dt><dd className="text-right text-[#1e2d4a]">{dateLabel(diningDate)}</dd></div>
-                <div className="flex items-start justify-between gap-4 border-b border-[#eadfce] py-3 text-sm"><dt className="text-[#5a6578]">Time</dt><dd className="text-right text-[#1e2d4a]">{selectedTime ? `${selectedTime.start_time.slice(0, 5)} – ${selectedTime.end_time.slice(0, 5)}` : 'Select a time'}</dd></div>
-                <div className="flex items-start justify-between gap-4 border-b border-[#eadfce] py-3 text-sm"><dt className="text-[#5a6578]">Guests</dt><dd className="text-right text-[#1e2d4a]">{guests}</dd></div>
+                <div className="flex items-start justify-between gap-4 border-b border-[#e8edf5] py-3 text-sm"><dt className="text-[#5a6578]">Date</dt><dd className="text-right text-[#1e2d4a]">{dateLabel(diningDate)}</dd></div>
+                <div className="flex items-start justify-between gap-4 border-b border-[#e8edf5] py-3 text-sm"><dt className="text-[#5a6578]">Time</dt><dd className="text-right text-[#1e2d4a]">{selectedTime ? `${selectedTime.start_time.slice(0, 5)} – ${selectedTime.end_time.slice(0, 5)}` : 'Select a time'}</dd></div>
+                <div className="flex items-start justify-between gap-4 border-b border-[#e8edf5] py-3 text-sm"><dt className="text-[#5a6578]">Guests</dt><dd className="text-right text-[#1e2d4a]">{guests}</dd></div>
                 <div className="flex items-start justify-between gap-4 border-b-0 pt-4 text-sm font-semibold"><dt className="text-[#1e2d4a]">Charge</dt><dd className="max-w-[180px] text-right font-normal text-[#5a6578]">Meal billed at restaurant</dd></div>
               </>
             )}
           </dl>
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-dashed border-[#a87652] bg-[#f4f1ec] p-3 text-xs text-[#1e2d4a]"><Check size={16} aria-hidden="true" /><span>This walk-in will be confirmed immediately.</span></div>
+          <div className="mb-4 flex items-center gap-2 rounded-xl border border-dashed border-[#b08d57] bg-[#f4f1ec] p-3 text-xs text-[#1e2d4a]"><Check size={16} aria-hidden="true" /><span>This walk-in will be confirmed immediately.</span></div>
           <ErrorBox message={error} />
           <button className="w-full rounded-xl border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-3 font-sans text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy || (type === 'hotel' ? !selectedRoom : !selectedTime)}>
             {busy ? 'Creating reservation…' : 'Create confirmed reservation'}

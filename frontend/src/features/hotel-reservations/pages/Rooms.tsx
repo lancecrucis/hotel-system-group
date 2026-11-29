@@ -39,7 +39,7 @@ function RoomCard({ room, onSelect }: { room: Room; onSelect: (room: Room) => vo
   const fullyBooked = room.availability_reason === 'fully_booked';
   return (
     <article className="group min-w-0" key={room.id}>
-      <div className="relative overflow-hidden rounded-2xl bg-[#eadfce]">
+      <div className="relative overflow-hidden rounded-2xl bg-[#e8edf5]">
         <img
           className={`aspect-[1.3/1] w-full object-cover transition-transform duration-300 ${room.available ? 'group-hover:scale-[1.025]' : fullyBooked ? 'saturate-[.6]' : 'grayscale opacity-55'}`}
           src={room.image_url || roomImage(room)}
@@ -69,7 +69,7 @@ function RoomCard({ room, onSelect }: { room: Room; onSelect: (room: Room) => vo
         <p className="mb-0 mt-1 truncate text-[13px] text-[#806f63]">{room.capacity} guests · {room.bed_count} {room.bed_type}{room.has_wifi ? ' · Wi-Fi' : ''}</p>
         <div className="mt-3 flex items-center justify-between gap-3">
           <p className="m-0 text-[#3d291f]"><strong className="font-sans text-[15px] font-semibold">{money(room.price_per_night)}</strong><span className="ml-1 text-xs text-[#705f50]">per night</span></p>
-          <button disabled={!room.available} aria-label={!room.available ? `${fullyBooked ? 'Fully booked' : 'Unavailable'}: ${room.room_type}, room ${room.room_number}` : undefined} className={`min-h-9 shrink-0 rounded-full border px-4 font-sans text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed ${fullyBooked ? 'border-red-800 bg-red-700 text-white disabled:hover:bg-red-700' : 'border-[#70432b] bg-transparent text-[#1e2d4a] hover:bg-[#70432b] hover:text-[#ffffff] disabled:border-[#b5a79a] disabled:bg-[#e5ddd4] disabled:text-[#766e67] disabled:hover:bg-[#e5ddd4] disabled:hover:text-[#766e67]'}`} onClick={() => onSelect(room)}>
+          <button disabled={!room.available} aria-label={!room.available ? `${fullyBooked ? 'Fully booked' : 'Unavailable'}: ${room.room_type}, room ${room.room_number}` : undefined} className={`min-h-9 shrink-0 rounded-full border px-4 font-sans text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed ${fullyBooked ? 'border-red-800 bg-red-700 text-white disabled:hover:bg-red-700' : 'border-[#1e2d4a] bg-transparent text-[#1e2d4a] hover:bg-[#1e2d4a] hover:text-[#ffffff] disabled:border-[#b5a79a] disabled:bg-[#e5ddd4] disabled:text-[#766e67] disabled:hover:bg-[#e5ddd4] disabled:hover:text-[#766e67]'}`} onClick={() => onSelect(room)}>
             {room.available ? 'View room' : fullyBooked ? 'Fully booked' : 'Unavailable'}
           </button>
         </div>
@@ -156,7 +156,7 @@ export function Rooms() {
     },
   ];
   return (
-    <div className="min-h-[calc(100vh-160px)] bg-[#f9f3e7]">
+    <div className="min-h-[calc(100vh-160px)] bg-[#f4f1ec]">
       <form
         className="grid grid-cols-[minmax(155px,1fr)_minmax(270px,1.5fr)_minmax(140px,.8fr)_minmax(155px,auto)] items-center gap-2.5 rounded-2xl border border-[#63351f] bg-[#1e2d4a] p-2.5 shadow-[0_8px_22px_rgba(84,34,14,.13)] max-[900px]:grid-cols-2 max-[500px]:grid-cols-2 max-[500px]:gap-2 max-[380px]:grid-cols-1"
         onSubmit={(e) => {
@@ -167,8 +167,8 @@ export function Rooms() {
           query.reload();
         }}
       >
-        <label className="flex min-h-[56px] min-w-0 flex-row items-center gap-2.5 rounded-xl border border-[#eadfce] bg-[#faf9f7] px-3.5 py-2 transition-colors focus-within:border-[#d18a4c] focus-within:ring-2 focus-within:ring-[#e7aa70]/30 max-[500px]:col-span-full">
-          <BedDouble className="shrink-0 text-[#70432b]" size={18} aria-hidden="true" />
+        <label className="flex min-h-[56px] min-w-0 flex-row items-center gap-2.5 rounded-xl border border-[#e8edf5] bg-[#faf9f7] px-3.5 py-2 transition-colors focus-within:border-[#d18a4c] focus-within:ring-2 focus-within:ring-[#e7aa70]/30 max-[500px]:col-span-full">
+          <BedDouble className="shrink-0 text-[#1e2d4a]" size={18} aria-hidden="true" />
           <span className="relative flex min-w-0 flex-1 flex-col gap-1">
             <span className="font-sans text-[10px] font-medium leading-tight text-[#5a6578]">Room type</span>
             <select
@@ -189,13 +189,13 @@ export function Rooms() {
             <ChevronDown className="pointer-events-none absolute bottom-1 right-0 text-[#5a6578]" size={15} aria-hidden="true" />
           </span>
         </label>
-        <div className="relative flex min-h-[56px] min-w-0 items-center gap-2.5 rounded-xl border border-[#eadfce] bg-[#faf9f7] px-3.5 py-2 transition-colors focus-within:border-[#d18a4c] max-[500px]:col-span-full">
-          <CalendarDays className="shrink-0 text-[#70432b]" size={18} aria-hidden="true" />
-          <button type="button" className="flex min-h-10 min-w-0 flex-1 items-center justify-between gap-1 border-0 bg-transparent p-0 text-left font-sans text-[12px] font-medium text-[#1e2d4a] focus-visible:outline-2 focus-visible:outline-[#b08d57]" aria-expanded={dateOpen} aria-label={`Choose check-in ${dateLabel(filters.check_in)} and check-out ${filters.check_out ? dateLabel(filters.check_out) : 'date not selected'}`} onClick={() => setDateOpen(!dateOpen)}><span className="flex min-w-0 flex-col truncate"><span className="text-[9px] font-normal text-[#5a6578]">Check-in</span><span className="truncate">{dateLabel(filters.check_in)}</span></span><span className="px-1 text-[#a87652]" aria-hidden="true">→</span><span className="flex min-w-0 flex-col truncate"><span className="text-[9px] font-normal text-[#5a6578]">Check-out</span><span className="truncate">{filters.check_out ? dateLabel(filters.check_out) : 'Select date'}</span></span><ChevronDown className="shrink-0 text-[#5a6578]" size={15} /></button>
+        <div className="relative flex min-h-[56px] min-w-0 items-center gap-2.5 rounded-xl border border-[#e8edf5] bg-[#faf9f7] px-3.5 py-2 transition-colors focus-within:border-[#d18a4c] max-[500px]:col-span-full">
+          <CalendarDays className="shrink-0 text-[#1e2d4a]" size={18} aria-hidden="true" />
+          <button type="button" className="flex min-h-10 min-w-0 flex-1 items-center justify-between gap-1 border-0 bg-transparent p-0 text-left font-sans text-[12px] font-medium text-[#1e2d4a] focus-visible:outline-2 focus-visible:outline-[#b08d57]" aria-expanded={dateOpen} aria-label={`Choose check-in ${dateLabel(filters.check_in)} and check-out ${filters.check_out ? dateLabel(filters.check_out) : 'date not selected'}`} onClick={() => setDateOpen(!dateOpen)}><span className="flex min-w-0 flex-col truncate"><span className="text-[9px] font-normal text-[#5a6578]">Check-in</span><span className="truncate">{dateLabel(filters.check_in)}</span></span><span className="px-1 text-[#b08d57]" aria-hidden="true">→</span><span className="flex min-w-0 flex-col truncate"><span className="text-[9px] font-normal text-[#5a6578]">Check-out</span><span className="truncate">{filters.check_out ? dateLabel(filters.check_out) : 'Select date'}</span></span><ChevronDown className="shrink-0 text-[#5a6578]" size={15} /></button>
           {dateOpen && <div className="absolute left-0 top-[calc(100%+10px)] z-30 w-[min(100%,calc(100vw-2rem))] rounded-2xl border border-[#d4c4b0] bg-[#f4f1ec] p-2.5 shadow-[0_18px_50px_rgba(55,24,8,.18)]"><StayCalendar value={{ checkIn: filters.check_in, checkOut: filters.check_out }} onChange={(value) => setFilters((current) => ({ ...current, check_in: value.checkIn, check_out: value.checkOut }))} /><button type="button" className="mt-3 w-full rounded-xl disabled:cursor-not-allowed disabled:opacity-50" disabled={!filtersReady} onClick={() => setDateOpen(false)}>Done</button></div>}
         </div>
-        <label className="flex min-h-[56px] min-w-0 flex-row items-center gap-2.5 rounded-xl border border-[#eadfce] bg-[#faf9f7] px-3.5 py-2 transition-colors focus-within:border-[#d18a4c] focus-within:ring-2 focus-within:ring-[#e7aa70]/30">
-          <Users className="shrink-0 text-[#70432b]" size={18} aria-hidden="true" />
+        <label className="flex min-h-[56px] min-w-0 flex-row items-center gap-2.5 rounded-xl border border-[#e8edf5] bg-[#faf9f7] px-3.5 py-2 transition-colors focus-within:border-[#d18a4c] focus-within:ring-2 focus-within:ring-[#e7aa70]/30">
+          <Users className="shrink-0 text-[#1e2d4a]" size={18} aria-hidden="true" />
           <span className="relative flex min-w-0 flex-1 flex-col gap-1">
             <span className="font-sans text-[10px] font-medium leading-tight text-[#5a6578]">Guests</span>
             <select

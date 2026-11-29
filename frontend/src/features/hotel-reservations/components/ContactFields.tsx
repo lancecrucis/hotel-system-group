@@ -17,7 +17,7 @@ export function ContactFields({ value, onChange }: { value?: ContactDetails; onC
   const update = (field: keyof ContactDetails, next: string) => value && onChange?.({ ...value, [field]: next });
   return (
     <>
-      <label className="col-span-full flex flex-col gap-[7px] font-serif text-sm text-[#1e2d4a]">
+      <label className="col-span-full flex flex-col gap-[7px] font-display text-sm text-[#1e2d4a]">
         Contact name
         <input
           className={fieldClass}
@@ -28,11 +28,11 @@ export function ContactFields({ value, onChange }: { value?: ContactDetails; onC
           maxLength={160}
         />
       </label>
-      <label className="flex flex-col gap-[7px] font-serif text-sm text-[#1e2d4a]">
+      <label className="flex flex-col gap-[7px] font-display text-sm text-[#1e2d4a]">
         Email
         <input className={fieldClass} name="contact_email" type="email" {...(value ? { value: value.contact_email, onChange: (event) => update('contact_email', event.target.value) } : { defaultValue: user?.email })} required maxLength={254} />
       </label>
-      <label className="flex flex-col gap-[7px] font-serif text-sm text-[#1e2d4a]">
+      <label className="flex flex-col gap-[7px] font-display text-sm text-[#1e2d4a]">
         Phone number
         <input
           className={fieldClass}
@@ -48,7 +48,7 @@ export function ContactFields({ value, onChange }: { value?: ContactDetails; onC
           autoComplete="tel"
         />
       </label>
-      <label className="col-span-full flex flex-col gap-[7px] font-serif text-sm text-[#1e2d4a]">
+      <label className="col-span-full flex flex-col gap-[7px] font-display text-sm text-[#1e2d4a]">
         Special requests <span className="text-[#5a6578]">(optional)</span>
         <textarea className={`${fieldClass} min-h-24 resize-y`} name="special_requests" {...(value ? { value: value.special_requests, onChange: (event) => update('special_requests', event.target.value) } : {})} maxLength={2000} rows={3} placeholder="Requests" />
       </label>

@@ -50,7 +50,7 @@ function MonthGrid({ month, today, value, step, onChoose }: {
           return (
             <span
               className={`grid h-10 place-items-center ${inRange && isStart ? 'rounded-l-full' : ''} ${inRange && isEnd ? 'rounded-r-full' : ''}`}
-              style={inRange ? { backgroundColor: '#f3e7d7', borderTop: '1px solid #e5d3bd', borderBottom: '1px solid #e5d3bd' } : undefined}
+              style={inRange ? { backgroundColor: '#f4f1ec', borderTop: '1px solid #e5d3bd', borderBottom: '1px solid #e5d3bd' } : undefined}
               key={date}
             >
               <button
@@ -88,8 +88,8 @@ export function StayCalendar({ value, onChange }: { value: Stay; onChange: (valu
   }
 
   return (
-    <section className="@container rounded-2xl border border-[#e2d1bd] bg-[#faf9f7] p-4 text-[#1e2d4a] shadow-[0_12px_38px_rgba(84,34,14,.12)] sm:p-5" aria-label="Choose stay dates">
-      <div className="mb-5 grid grid-cols-2 gap-2 rounded-xl bg-[#f3e7d7] p-1">
+    <section className="@container rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] p-4 text-[#1e2d4a] shadow-[0_12px_38px_rgba(84,34,14,.12)] sm:p-5" aria-label="Choose stay dates">
+      <div className="mb-5 grid grid-cols-2 gap-2 rounded-xl bg-[#f4f1ec] p-1">
         <button
           type="button"
           className={`flex min-h-[58px] flex-col items-start justify-center rounded-lg border px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#b08d57] ${step === 'checkIn' ? 'border-[#d4c4b0] bg-[#faf9f7] shadow-sm' : 'border-transparent bg-transparent'}`}
@@ -132,7 +132,7 @@ export function StayCalendar({ value, onChange }: { value: Stay; onChange: (valu
         </div>
       </div>
 
-      <div className="mt-4 flex items-center justify-between border-t border-[#e3d6c7] pt-3 text-xs">
+      <div className="mt-4 flex items-center justify-between border-t border-[#e4dfd7] pt-3 text-xs">
         <span className="text-[#5a6578]">{value.checkOut ? `${nights(value.checkIn, value.checkOut)} ${nights(value.checkIn, value.checkOut) === 1 ? 'night' : 'nights'}` : 'Select a check-out date'}</span>
         <span className="flex items-center gap-3 text-[10px] text-[#5a6578]">
           <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#32744b]" aria-hidden="true" />Arrival</span>

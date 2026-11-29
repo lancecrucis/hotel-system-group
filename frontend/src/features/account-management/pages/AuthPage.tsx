@@ -108,7 +108,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
           alt="La Illustrada Hotel" />
 
           {register ? <h1 className="mt-1 font-display text-[19px] font-normal uppercase tracking-[.04em] text-[#1e2d4a]">Create your account</h1> : <>
-            <div className="mt-1 flex items-center justify-center gap-2 font-serif text-lg text-[#1e2d4a]"><i className="h-px w-12 bg-[#d4c4b0]" />HOTEL<i className="h-px w-12 bg-[#d4c4b0]" /></div>
+            <div className="mt-1 flex items-center justify-center gap-2 font-display text-lg text-[#1e2d4a]"><i className="h-px w-12 bg-[#d4c4b0]" />HOTEL<i className="h-px w-12 bg-[#d4c4b0]" /></div>
             <h1 className="mt-1 font-display text-[30px] font-normal leading-tight text-[#1e2d4a]">Welcome Back</h1>
             <p className="mt-2 font-sans text-xs text-[#7d746b]">Sign in to continue your stay and dining experience</p>
           </>}
@@ -121,18 +121,18 @@ export function AuthPage({ register = false }: { register?: boolean }) {
           <form onSubmit={submit} className={`flex flex-col ${register ? 'gap-1.5' : 'gap-4'}`}>
             {register && (
               <div className={`grid ${register ? 'grid-cols-2 gap-x-2 gap-y-1.5' : 'grid-cols-2 gap-[18px] max-[500px]:grid-cols-1'}`}>
-                <label className="flex flex-col gap-[7px] font-serif text-sm font-normal text-[#1e2d4a]">
+                <label className="flex flex-col gap-[7px] font-display text-sm font-normal text-[#1e2d4a]">
                   First name
-                  <input className={`${register ? '!min-h-[36px] !rounded-[9px] !border-[#d4c4b0] !bg-transparent' : '!min-h-[52px] !rounded-none !border-[#a87652] !bg-[#f5e4cd]'} !border !px-3 !py-1 !font-sans !font-normal !text-[#1e2d4a]`} name="first_name" required maxLength={80} autoComplete="given-name" placeholder={register ? 'First Name' : undefined} />
+                  <input className={`${register ? '!min-h-[36px] !rounded-[9px] !border-[#d4c4b0] !bg-transparent' : '!min-h-[52px] !rounded-none !border-[#b08d57] !bg-[#f4f1ec]'} !border !px-3 !py-1 !font-sans !font-normal !text-[#1e2d4a]`} name="first_name" required maxLength={80} autoComplete="given-name" placeholder={register ? 'First Name' : undefined} />
                 </label>
-                <label className="flex flex-col gap-[7px] font-serif text-sm font-normal text-[#1e2d4a]">
+                <label className="flex flex-col gap-[7px] font-display text-sm font-normal text-[#1e2d4a]">
                   Last name
-                  <input className={`${register ? '!min-h-[36px] !rounded-[9px] !border-[#d4c4b0] !bg-transparent' : '!min-h-[52px] !rounded-none !border-[#a87652] !bg-[#f5e4cd]'} !border !px-3 !py-1 !font-sans !font-normal !text-[#1e2d4a]`} name="last_name" required maxLength={80} autoComplete="family-name" placeholder={register ? 'Last Name' : undefined} />
+                  <input className={`${register ? '!min-h-[36px] !rounded-[9px] !border-[#d4c4b0] !bg-transparent' : '!min-h-[52px] !rounded-none !border-[#b08d57] !bg-[#f4f1ec]'} !border !px-3 !py-1 !font-sans !font-normal !text-[#1e2d4a]`} name="last_name" required maxLength={80} autoComplete="family-name" placeholder={register ? 'Last Name' : undefined} />
                 </label>
-                <label className="col-span-full flex flex-col gap-[7px] font-serif text-sm font-normal text-[#1e2d4a] max-[500px]:col-span-auto">
+                <label className="col-span-full flex flex-col gap-[7px] font-display text-sm font-normal text-[#1e2d4a] max-[500px]:col-span-auto">
                   Phone number
-                  <div className={`flex h-11 min-w-0 items-center overflow-hidden border ${register ? 'rounded-[10px] border-[#d4c4b0] bg-transparent' : 'border-[#a87652] bg-[#f5e4cd]'} text-[#1e2d4a]`}><span className="ml-[15px] shrink-0 select-none font-sans text-base text-[#7d746b]">+63</span><input
-                    className="min-w-0 flex-1 !w-auto !min-h-0 !border-0 !bg-transparent !p-[10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none [&:-webkit-autofill]:!bg-[#f5e4cd] [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#f5e4cd_inset]"
+                  <div className={`flex h-11 min-w-0 items-center overflow-hidden border ${register ? 'rounded-[10px] border-[#d4c4b0] bg-transparent' : 'border-[#b08d57] bg-[#f4f1ec]'} text-[#1e2d4a]`}><span className="ml-[15px] shrink-0 select-none font-sans text-base text-[#7d746b]">+63</span><input
+                    className="min-w-0 flex-1 !w-auto !min-h-0 !border-0 !bg-transparent !p-[10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none [&:-webkit-autofill]:!bg-[#f4f1ec] [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#f4f1ec_inset]"
                     name="phone_number"
                     type="tel"
                     required
@@ -147,11 +147,11 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                 </label>
               </div>
             )}
-            {register && <label className="flex flex-col gap-[7px] font-serif text-sm text-[#1e2d4a]">Date of birth<input className="!min-h-[44px] !rounded-[10px] !border !border-[#d4c4b0] !bg-transparent !px-4 !py-2 !font-sans !text-sm" type="date" name="date_of_birth" /></label>}
-            <label className={`flex flex-col ${register ? 'gap-[5px]' : 'gap-2'} font-serif ${register ? 'text-sm' : 'text-base'} font-normal text-[#1e2d4a]`}>
+            {register && <label className="flex flex-col gap-[7px] font-display text-sm text-[#1e2d4a]">Date of birth<input className="!min-h-[44px] !rounded-[10px] !border !border-[#d4c4b0] !bg-transparent !px-4 !py-2 !font-sans !text-sm" type="date" name="date_of_birth" /></label>}
+            <label className={`flex flex-col ${register ? 'gap-[5px]' : 'gap-2'} font-display ${register ? 'text-sm' : 'text-base'} font-normal text-[#1e2d4a]`}>
               Email address
               <div className={`flex ${register ? 'h-11' : 'h-12'} min-w-0 items-center overflow-hidden rounded-[10px] border border-[#d4c4b0] bg-transparent text-[#a52f0f]`}><Mail className="ml-3 shrink-0" size={18} /><input
-                className="min-w-0 flex-1 !w-auto !min-h-0 !border-0 !bg-transparent !p-[10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none [&:-webkit-autofill]:!bg-[#f5e4cd] [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#f5e4cd_inset]"
+                className="min-w-0 flex-1 !w-auto !min-h-0 !border-0 !bg-transparent !p-[10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none [&:-webkit-autofill]:!bg-[#f4f1ec] [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#f4f1ec_inset]"
                 type="email"
                 name="email"
                 required
@@ -161,7 +161,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                 autoComplete="email"
               /></div>
             </label>
-            <label className={`flex flex-col ${register ? 'gap-[5px]' : 'gap-2'} font-serif ${register ? 'text-sm' : 'text-base'} font-normal text-[#1e2d4a]`}>
+            <label className={`flex flex-col ${register ? 'gap-[5px]' : 'gap-2'} font-display ${register ? 'text-sm' : 'text-base'} font-normal text-[#1e2d4a]`}>
               Password
               <div className={`relative ${register ? 'h-11' : 'h-12'} w-full overflow-hidden rounded-[10px] border border-[#d4c4b0] bg-transparent`}>
                 {!register && <LockKeyhole className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a52f0f]" size={18} aria-hidden="true" />}
@@ -175,7 +175,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                   onChange={(e) => updatePassword(e.target.value)}
                   autoComplete={register ? 'new-password' : 'current-password'}
                   placeholder={register ? undefined : 'Password'}
-                  className={`!min-h-0 !w-full !border-0 !bg-transparent !p-[10px_42px_10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none ${register ? '' : '!pl-[44px]'} [&:-webkit-autofill]:!bg-[#f5e4cd] [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#f5e4cd_inset]`}
+                  className={`!min-h-0 !w-full !border-0 !bg-transparent !p-[10px_42px_10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none ${register ? '' : '!pl-[44px]'} [&:-webkit-autofill]:!bg-[#f4f1ec] [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#f4f1ec_inset]`}
                 />
                 <button
                   type="button"
@@ -190,12 +190,12 @@ export function AuthPage({ register = false }: { register?: boolean }) {
             {register && (
               <>
                 <PasswordStrength password={password} />
-                <label className="flex flex-col gap-[7px] font-serif text-sm font-normal text-[#1e2d4a]">
+                <label className="flex flex-col gap-[7px] font-display text-sm font-normal text-[#1e2d4a]">
                   Confirm password
-                  <div className={`relative h-11 w-full overflow-hidden border ${register ? 'rounded-[10px] border-[#d4c4b0] bg-transparent' : 'border-[#a87652] bg-[#f5e4cd]'}`}>
+                  <div className={`relative h-11 w-full overflow-hidden border ${register ? 'rounded-[10px] border-[#d4c4b0] bg-transparent' : 'border-[#b08d57] bg-[#f4f1ec]'}`}>
                     {!register && <LockKeyhole className="absolute left-[15px] top-[13px] text-[#a52f0f]" size={24} />}
                     <input
-                      className="!min-h-0 !w-full !border-0 !bg-transparent !p-[10px_42px_10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none [&:-webkit-autofill]:!bg-[#f5e4cd] [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#f5e4cd_inset]"
+                      className="!min-h-0 !w-full !border-0 !bg-transparent !p-[10px_42px_10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none [&:-webkit-autofill]:!bg-[#f4f1ec] [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#f4f1ec_inset]"
                       type={showPassword ? 'text' : 'password'}
                       name="confirm_password"
                       required
@@ -225,7 +225,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                 <Link className="text-xs text-[#b7471a] underline underline-offset-2" to="/forgot-password">Forgot password</Link>
               </div>
             )}
-            <button className="min-h-11 w-full rounded-[9px] border-0 bg-[#1e2d4a] px-4 py-2 font-['Crimson_Text'] text-xl font-bold text-[#fff8ed] hover:bg-[#1e2d4a]" type="submit" disabled={busy}>
+            <button className="min-h-11 w-full rounded-[9px] border-0 bg-[#1e2d4a] px-4 py-2 font-display text-xl font-bold text-[#fff8ed] hover:bg-[#1e2d4a]" type="submit" disabled={busy}>
               {busy ? (register ? 'Creating account…' : 'Logging in…') : register ? 'Create account' : 'Login'}
             </button>
           </form>
@@ -237,7 +237,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
               <button
                 key={role}
                 type="button"
-                className="min-h-7 rounded-none border border-[#a87652] bg-transparent px-2.5 py-1 font-sans text-xs font-medium text-[#1e2d4a] hover:bg-[#ead3b5]"
+                className="min-h-7 rounded-none border border-[#b08d57] bg-transparent px-2.5 py-1 font-sans text-xs font-medium text-[#1e2d4a] hover:bg-[#ead3b5]"
                 onClick={() => {
                   setEmail(`${role}@example.com`);
                   setPassword('Prototype123!');
@@ -249,7 +249,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
             ))}
           </div>
         )}
-        <p className="mt-3 text-center font-serif text-sm text-[#1e2d4a]">
+        <p className="mt-3 text-center font-display text-sm text-[#1e2d4a]">
           {success ? (
             <Link to="/login">Go to login</Link>
           ) : (

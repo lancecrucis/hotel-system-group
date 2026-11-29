@@ -22,7 +22,7 @@ export function MyReservationCards({ reservations }: { reservations: Reservation
             <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1e2d4a] px-5 py-2.5 text-sm font-semibold text-[#ffffff] no-underline hover:bg-[#1e2d4a]" to="/rooms">
               Browse rooms
             </Link>
-            <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#d4c4b0] bg-[#ffffff] px-5 py-2.5 text-sm font-semibold text-[#1e2d4a] no-underline hover:bg-[#f7ecdc]" to="/dining">
+            <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#d4c4b0] bg-[#ffffff] px-5 py-2.5 text-sm font-semibold text-[#1e2d4a] no-underline hover:bg-[#f4f1ec]" to="/dining">
               Reserve dining
             </Link>
           </div>
@@ -51,7 +51,7 @@ export function MyReservationCards({ reservations }: { reservations: Reservation
             : dateLabel(reservation.restaurant!.reservation_date);
 
           return (
-            <article key={reservation.id} className="group grid overflow-hidden rounded-2xl border border-[#e5d4bf] bg-[#faf9f7] shadow-[0_8px_24px_rgba(84,34,14,.045)] transition-[border-color,box-shadow] hover:border-[#d4c4b0] hover:shadow-[0_10px_28px_rgba(84,34,14,.08)] sm:grid-cols-[210px_minmax(0,1fr)]">
+            <article key={reservation.id} className="group grid overflow-hidden rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] shadow-[0_8px_24px_rgba(84,34,14,.045)] transition-[border-color,box-shadow] hover:border-[#d4c4b0] hover:shadow-[0_10px_28px_rgba(84,34,14,.08)] sm:grid-cols-[210px_minmax(0,1fr)]">
               <div className="relative min-h-[170px] overflow-hidden bg-[#eadbc8] sm:min-h-[205px]">
                 <img
                   className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.025]"
@@ -89,7 +89,7 @@ export function MyReservationCards({ reservations }: { reservations: Reservation
 
                 <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-[#5a6578]">
                   <span className="inline-flex items-center gap-2">
-                    <CalendarDays size={16} className="shrink-0 text-[#9b6a43]" aria-hidden="true" />
+                    <CalendarDays size={16} className="shrink-0 text-[#5a6578]" aria-hidden="true" />
                     <span>
                       <span className="mr-1.5 text-xs text-[#5a6578]">{hotel ? 'Stay' : 'Dining date'}</span>
                       {schedule}
@@ -97,17 +97,17 @@ export function MyReservationCards({ reservations }: { reservations: Reservation
                   </span>
                   {hotel ? (
                     <span className="inline-flex items-center gap-2">
-                      <UsersRound size={16} className="shrink-0 text-[#9b6a43]" aria-hidden="true" />
+                      <UsersRound size={16} className="shrink-0 text-[#5a6578]" aria-hidden="true" />
                       {reservation.hotel!.guest_count} {reservation.hotel!.guest_count === 1 ? 'guest' : 'guests'}
                     </span>
                   ) : (
                     <>
                       <span className="inline-flex items-center gap-2">
-                        <Clock3 size={16} className="shrink-0 text-[#9b6a43]" aria-hidden="true" />
+                        <Clock3 size={16} className="shrink-0 text-[#5a6578]" aria-hidden="true" />
                         {displayTime(reservation.restaurant!.start_time)}–{displayTime(reservation.restaurant!.end_time)}
                       </span>
                       <span className="inline-flex items-center gap-2">
-                        <UsersRound size={16} className="shrink-0 text-[#9b6a43]" aria-hidden="true" />
+                        <UsersRound size={16} className="shrink-0 text-[#5a6578]" aria-hidden="true" />
                         {reservation.restaurant!.guest_count} {reservation.restaurant!.guest_count === 1 ? 'guest' : 'guests'}
                       </span>
                     </>
@@ -115,7 +115,7 @@ export function MyReservationCards({ reservations }: { reservations: Reservation
                 </div>
 
                 <div className="mt-auto flex justify-end pt-5">
-                  <Link className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#d4c4b0] bg-[#ffffff] px-4 py-2 text-sm font-semibold text-[#1e2d4a] no-underline transition-colors hover:border-[#9b6a43] hover:bg-[#f7ecdc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]" to={`/reservations/${reservation.id}`}>
+                  <Link className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#d4c4b0] bg-[#ffffff] px-4 py-2 text-sm font-semibold text-[#1e2d4a] no-underline transition-colors hover:border-[#5a6578] hover:bg-[#f4f1ec] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]" to={`/reservations/${reservation.id}`}>
                     View details <ArrowRight size={15} aria-hidden="true" />
                   </Link>
                 </div>

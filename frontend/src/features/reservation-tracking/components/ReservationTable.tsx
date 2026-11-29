@@ -21,7 +21,7 @@ export function ReservationTable({ reservations }: { reservations: Reservation[]
         </thead>
         <tbody>
           {reservations.map((r) => (
-            <tr key={r.id} className="border-b border-[#eadfce] last:border-b-0">
+            <tr key={r.id} className="border-b border-[#e8edf5] last:border-b-0">
               <td className="align-top px-5 py-4 text-[#1e2d4a]">
                 <Link className="font-semibold tracking-[.3px] text-[#9d421c]" to={`/reservations/${r.id}`}>
                   {r.reservation_reference}
@@ -45,7 +45,7 @@ export function ReservationTable({ reservations }: { reservations: Reservation[]
               </td>
               <td className="align-top px-5 py-4 font-semibold text-[#1e2d4a]">{r.reservation_type === 'hotel' ? money(r.total_amount) : 'Dining'}</td>
               <td className="align-top px-5 py-4 text-right">
-                <Link className="inline-flex min-h-9 items-center justify-center rounded-lg border border-[#d4c4b0] bg-[#ffffff] px-3 py-2 text-xs font-semibold text-[#1e2d4a] transition-colors hover:border-[#9b6a43] hover:bg-[#f7ecdc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]" to={`/reservations/${r.id}`}>
+                <Link className="inline-flex min-h-9 items-center justify-center rounded-lg border border-[#d4c4b0] bg-[#ffffff] px-3 py-2 text-xs font-semibold text-[#1e2d4a] transition-colors hover:border-[#5a6578] hover:bg-[#f4f1ec] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]" to={`/reservations/${r.id}`}>
                   View
                 </Link>
               </td>

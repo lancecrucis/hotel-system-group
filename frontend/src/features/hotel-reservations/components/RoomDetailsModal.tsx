@@ -132,13 +132,13 @@ export function RoomDetailsModal({ room, initialStay, initialGuests, onClose }: 
         <div className="pt-5">
           <div className="mb-3 flex items-start justify-between gap-4">
             <div><p className="mb-1 text-[10px] font-semibold uppercase tracking-[.14em] text-[#5a6578]">La Illustrada Hotel</p><h3 className="m-0 font-display text-[25px] font-normal leading-tight text-[#1e2d4a]">{room.room_type}</h3></div>
-            <span className="shrink-0 rounded-full border border-[#e2d1bd] bg-[#faf9f7] px-3 py-1.5 text-[11px] font-semibold text-[#5a6578]">Room {room.room_number}</span>
+            <span className="shrink-0 rounded-full border border-[#e4dfd7] bg-[#faf9f7] px-3 py-1.5 text-[11px] font-semibold text-[#5a6578]">Room {room.room_number}</span>
           </div>
           <div className="mb-4 flex flex-wrap gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f3e7d7] px-3 py-2 text-xs text-[#5a6578]"><Users size={15} /> Up to {room.capacity}</span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f3e7d7] px-3 py-2 text-xs text-[#5a6578]"><BedDouble size={15} /> {room.bed_count} {room.bed_type}</span>
-            {room.has_wifi && <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f3e7d7] px-3 py-2 text-xs text-[#5a6578]"><Wifi size={15} /> Wi-Fi</span>}
-            {room.breakfast_included && <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f3e7d7] px-3 py-2 text-xs text-[#5a6578]"><Coffee size={15} /> Breakfast</span>}
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f4f1ec] px-3 py-2 text-xs text-[#5a6578]"><Users size={15} /> Up to {room.capacity}</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f4f1ec] px-3 py-2 text-xs text-[#5a6578]"><BedDouble size={15} /> {room.bed_count} {room.bed_type}</span>
+            {room.has_wifi && <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f4f1ec] px-3 py-2 text-xs text-[#5a6578]"><Wifi size={15} /> Wi-Fi</span>}
+            {room.breakfast_included && <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f4f1ec] px-3 py-2 text-xs text-[#5a6578]"><Coffee size={15} /> Breakfast</span>}
           </div>
           {room.description && <p className="mb-0 text-sm leading-relaxed text-[#705742]">{room.description}</p>}
           <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4" aria-label="Room details">
@@ -147,19 +147,19 @@ export function RoomDetailsModal({ room, initialStay, initialGuests, onClose }: 
               ['Bed setup', `${room.bed_count} ${room.bed_type}`],
               ['Internet', room.has_wifi ? 'Wi-Fi included' : 'Not included'],
               ['Breakfast', room.breakfast_included ? 'Included' : 'Not included'],
-            ].map(([name, value]) => <div className="rounded-xl border border-[#e2d1bd] bg-[#faf9f7] px-3 py-2.5" key={name}><p className="m-0 text-[10px] font-semibold uppercase tracking-[.08em] text-[#5a6578]">{name}</p><p className="m-0 mt-1 text-xs font-semibold text-[#1e2d4a]">{value}</p></div>)}
+            ].map(([name, value]) => <div className="rounded-xl border border-[#e4dfd7] bg-[#faf9f7] px-3 py-2.5" key={name}><p className="m-0 text-[10px] font-semibold uppercase tracking-[.08em] text-[#5a6578]">{name}</p><p className="m-0 mt-1 text-xs font-semibold text-[#1e2d4a]">{value}</p></div>)}
           </div>
-          {room.special_amenities && <div className="mt-3 rounded-xl border border-[#d4c4b0] bg-[#f3e7d7] p-3 text-sm leading-relaxed text-[#705742]"><strong className="font-semibold text-[#1e2d4a]">Included in this room</strong><p className="m-0 mt-0.5">{room.special_amenities}</p></div>}
-          <div className="mt-3 grid grid-cols-2 gap-2.5 rounded-xl border border-[#e2d1bd] bg-[#faf9f7] p-3 text-xs sm:grid-cols-3">
+          {room.special_amenities && <div className="mt-3 rounded-xl border border-[#d4c4b0] bg-[#f4f1ec] p-3 text-sm leading-relaxed text-[#705742]"><strong className="font-semibold text-[#1e2d4a]">Included in this room</strong><p className="m-0 mt-0.5">{room.special_amenities}</p></div>}
+          <div className="mt-3 grid grid-cols-2 gap-2.5 rounded-xl border border-[#e4dfd7] bg-[#faf9f7] p-3 text-xs sm:grid-cols-3">
             <div><p className="m-0 text-[#5a6578]">Check-in</p><strong>{timeLabel(settings?.check_in_time)}</strong></div>
             <div><p className="m-0 text-[#5a6578]">Check-out</p><strong>{timeLabel(settings?.check_out_time)}</strong></div>
             <div><p className="m-0 text-[#5a6578]">Cancellation</p><strong>{settings?.cancellation_notice_hours ?? 24}h notice</strong></div>
           </div>
         </div>
       </div>}
-      <div className={`self-start rounded-2xl border border-[#e2d1bd] bg-[#faf9f7] p-5 shadow-[0_8px_26px_rgba(84,34,14,.07)] max-[760px]:p-4 ${step > 1 ? 'mx-auto w-full max-w-[1020px] border-0 bg-transparent p-0 shadow-none' : ''}`}>
+      <div className={`self-start rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] p-5 shadow-[0_8px_26px_rgba(84,34,14,.07)] max-[760px]:p-4 ${step > 1 ? 'mx-auto w-full max-w-[1020px] border-0 bg-transparent p-0 shadow-none' : ''}`}>
         {!created && <ol className="mb-6 grid list-none grid-cols-4 gap-0 p-0" aria-label="Booking progress">
-          {['Booking', 'Guest', 'Payment', 'Confirmation'].map((name, index) => <li key={name} className={`flex flex-col items-center gap-2 text-center text-[#5a6578] ${step >= index + 1 ? 'text-[#1e2d4a]' : ''}`}><span className={`grid h-8 w-8 place-items-center rounded-full border text-xs font-bold ${step > index ? 'border-[#1e2d4a] bg-[#1e2d4a] text-[#ffffff]' : step === index + 1 ? 'border-[#1e2d4a] bg-[#f3e7d7] text-[#1e2d4a]' : 'border-[#d4c4b0] bg-transparent'}`}>{step > index + 1 ? <Check size={13} /> : index + 1}</span><small className="text-[10px] font-semibold text-inherit">{name}</small></li>)}
+          {['Booking', 'Guest', 'Payment', 'Confirmation'].map((name, index) => <li key={name} className={`flex flex-col items-center gap-2 text-center text-[#5a6578] ${step >= index + 1 ? 'text-[#1e2d4a]' : ''}`}><span className={`grid h-8 w-8 place-items-center rounded-full border text-xs font-bold ${step > index ? 'border-[#1e2d4a] bg-[#1e2d4a] text-[#ffffff]' : step === index + 1 ? 'border-[#1e2d4a] bg-[#f4f1ec] text-[#1e2d4a]' : 'border-[#d4c4b0] bg-transparent'}`}>{step > index + 1 ? <Check size={13} /> : index + 1}</span><small className="text-[10px] font-semibold text-inherit">{name}</small></li>)}
         </ol>}
         {created ? <div className="flex flex-col items-center gap-3 text-center" role="status"><span className="grid h-14 w-14 place-items-center border border-[#1e2d4a] bg-[#1e2d4a] text-[#ffffff]"><Check size={28} /></span><h3>Room reservation confirmed</h3><p>Reservation {created.reservation_reference} is confirmed. Open its details to view your stay and follow its progress.</p><Link className="inline-flex min-h-11 items-center justify-center border border-[#1e2d4a] bg-[#1e2d4a] px-[21px] py-[11px] font-semibold text-[#ffffff] no-underline hover:bg-[#1e2d4a]" to={`/reservations/${created.id}`}>View my reservation</Link></div> : user ? <form className="flex flex-col gap-2.5" onSubmit={book}>
           {step === 1 && <>
@@ -177,27 +177,27 @@ export function RoomDetailsModal({ room, initialStay, initialGuests, onClose }: 
               {!hasCompleteStay ? 'Choose a check-out date to check availability' : availability.loading ? 'Checking availability…' : availability.error ? 'Could not check availability' : available ? <><Check size={16} /> Available for these dates</> : 'Unavailable for these dates'}
             </div>
             <ErrorBox message={availability.error} />
-            <div className="mt-2 flex justify-between gap-2.5 border-t border-[#e3d6c7] pt-3 text-sm"><span className="text-[#5a6578]">Room subtotal · {money(room.price_per_night)} × {nightCount}</span><strong className="text-[#1e2d4a]">{money(subtotal)}</strong></div>
+            <div className="mt-2 flex justify-between gap-2.5 border-t border-[#e4dfd7] pt-3 text-sm"><span className="text-[#5a6578]">Room subtotal · {money(room.price_per_night)} × {nightCount}</span><strong className="text-[#1e2d4a]">{money(subtotal)}</strong></div>
             <p className="m-0 text-[11px] text-[#5a6578]">Estimated total with {taxRate}% VAT/room tax and {serviceFeeRate}% hotel service charge: <strong className="text-[#1e2d4a]">{money(total)}</strong></p>
             <p className="my-0 text-[11px] text-[#5a6578]">{dateLabel(stay.checkIn)} – {checkOutLabel}</p>
             <button type="button" className="mt-2 w-full rounded-xl" disabled={!hasCompleteStay || availability.loading || !available} onClick={() => setStep(2)}>Continue</button>
           </>}
           {step === 2 && <>
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(260px,.72fr)] items-start gap-5 max-[760px]:grid-cols-1">
-              <section className="rounded-2xl border border-[#e2d1bd] bg-[#faf9f7] p-5 max-[500px]:p-4" aria-labelledby="guest-info-title">
+              <section className="rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] p-5 max-[500px]:p-4" aria-labelledby="guest-info-title">
                 <h3 id="guest-info-title" className="m-0 font-display text-[23px] font-normal text-[#1e2d4a]">Who’s checking in?</h3>
                 <p className="mb-0 mt-1 text-sm text-[#5a6578]">Add the best contact details for this reservation.</p>
                 <div className="mt-4 grid grid-cols-2 gap-3 max-[500px]:grid-cols-1 [&_label]:text-xs [&_label]:font-semibold [&_label]:text-[#5a6578] [&_input]:rounded-xl [&_textarea]:rounded-xl [&_textarea]:border-[#d4c4b0]">
                   <ContactFields value={contact} onChange={setContact} />
                 </div>
-                 <div className="mt-5 border-t border-[#e3d6c7] pt-5" aria-labelledby="guest-rules-title">
+                 <div className="mt-5 border-t border-[#e4dfd7] pt-5" aria-labelledby="guest-rules-title">
                    <div><h4 id="guest-rules-title" className="m-0 text-sm font-semibold text-[#1e2d4a]">Guest rules and consent</h4><p className="mb-0 mt-1 text-xs leading-relaxed text-[#5a6578]">A few important reminders for stays in the Philippines.</p></div>
                    <div className="mt-3 flex flex-col gap-2.5">
-                     <label className="flex items-start gap-2.5 rounded-xl border border-[#e2d1bd] bg-[#f8f1e7] p-3 text-xs font-normal leading-relaxed text-[#5a6578]">
+                     <label className="flex items-start gap-2.5 rounded-xl border border-[#e4dfd7] bg-[#f8f1e7] p-3 text-xs font-normal leading-relaxed text-[#5a6578]">
                        <input className="mt-0.5 h-4 w-4 shrink-0 accent-[#1e2d4a]" type="checkbox" checked={agreements.houseRules} onChange={(event) => setAgreements((current) => ({ ...current, houseRules: event.target.checked }))} />
                        <span>I understand that all adult guests may be asked to present a valid government-issued photo ID at check-in. The guest count and names provided must be accurate and within the room capacity.</span>
                      </label>
-                     <label className="flex items-start gap-2.5 rounded-xl border border-[#e2d1bd] bg-[#f8f1e7] p-3 text-xs font-normal leading-relaxed text-[#5a6578]">
+                     <label className="flex items-start gap-2.5 rounded-xl border border-[#e4dfd7] bg-[#f8f1e7] p-3 text-xs font-normal leading-relaxed text-[#5a6578]">
                        <input className="mt-0.5 h-4 w-4 shrink-0 accent-[#1e2d4a]" type="checkbox" checked={agreements.privacy} onChange={(event) => setAgreements((current) => ({ ...current, privacy: event.target.checked }))} />
                        <span>I agree to the hotel rules, including no smoking or parties in the room, and accept responsibility for damage or extra charges. I consent to my information being used to manage this reservation under the Philippine Data Privacy Act of 2012.</span>
                      </label>
@@ -205,42 +205,42 @@ export function RoomDetailsModal({ room, initialStay, initialGuests, onClose }: 
                  </div>
                  <ErrorBox message={error} />
               </section>
-              <aside className="rounded-2xl border border-[#e2d1bd] bg-[#faf9f7] p-4" aria-label="Stay summary">
+              <aside className="rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] p-4" aria-label="Stay summary">
                 <div className="flex items-center gap-3">
                   <img className="h-[68px] w-[78px] shrink-0 rounded-xl object-cover" src={room.image_url || roomImage(room)} alt="" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = roomImage(room); }} />
                   <div className="min-w-0"><p className="mb-0 text-[10px] font-semibold uppercase tracking-[.1em] text-[#5a6578]">Your room</p><h3 className="mb-0 mt-1 truncate font-sans text-sm font-semibold text-[#1e2d4a]">{room.room_type}</h3><p className="mb-0 mt-1 text-xs text-[#5a6578]">Room {room.room_number}</p></div>
                 </div>
-                <div className="my-4 border-t border-[#e3d6c7]" />
+                <div className="my-4 border-t border-[#e4dfd7]" />
                 <dl className="m-0 flex flex-col gap-3 text-xs">
                   <div className="flex justify-between gap-3"><dt className="text-[#5a6578]">Check-in</dt><dd className="m-0 font-semibold text-[#1e2d4a]">{dateLabel(stay.checkIn)}</dd></div>
                   <div className="flex justify-between gap-3"><dt className="text-[#5a6578]">Check-out</dt><dd className="m-0 font-semibold text-[#1e2d4a]">{checkOutLabel}</dd></div>
                   <div className="flex justify-between gap-3"><dt className="text-[#5a6578]">Guests</dt><dd className="m-0 font-semibold text-[#1e2d4a]">{guests} {guests === 1 ? 'guest' : 'guests'}</dd></div>
                   <div className="flex justify-between gap-3"><dt className="text-[#5a6578]">Nights</dt><dd className="m-0 font-semibold text-[#1e2d4a]">{nightCount}</dd></div>
                 </dl>
-                <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-[#e3d6c7] pt-3"><span className="text-xs text-[#5a6578]">Stay total</span><strong className="font-display text-xl font-normal text-[#1e2d4a]">{money(total)}</strong></div>
+                <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-[#e4dfd7] pt-3"><span className="text-xs text-[#5a6578]">Stay total</span><strong className="font-display text-xl font-normal text-[#1e2d4a]">{money(total)}</strong></div>
               </aside>
             </div>
             <div className="mt-5 flex justify-end gap-3 max-[500px]:grid max-[500px]:grid-cols-2">
-              <button type="button" className="min-h-11 rounded-xl border border-[#d4c4b0] bg-[#faf9f7] px-5 py-2.5 text-sm font-semibold text-[#1e2d4a] hover:bg-[#f3e7d7]" onClick={() => setStep(1)}>Back</button>
+              <button type="button" className="min-h-11 rounded-xl border border-[#d4c4b0] bg-[#faf9f7] px-5 py-2.5 text-sm font-semibold text-[#1e2d4a] hover:bg-[#f4f1ec]" onClick={() => setStep(1)}>Back</button>
               <button className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-2.5 text-sm text-[#ffffff] hover:bg-[#1e2d4a]" type="submit">Continue to payment <ArrowRight size={16} /></button>
             </div>
           </>}
           {step === 3 && <>
             <div className="mb-5"><p className="mb-1 text-[10px] font-semibold uppercase tracking-[.14em] text-[#5a6578]">Payment plan</p><h3 className="m-0 font-display text-[25px] font-normal text-[#1e2d4a]">Review your stay</h3><p className="mb-0 mt-1 text-sm text-[#5a6578]">Choose how you want to settle the reservation.</p></div>
             <div className="grid grid-cols-[.9fr_1.1fr] gap-4 max-[760px]:grid-cols-1">
-              <section className="rounded-2xl border border-[#e2d1bd] bg-[#faf9f7] p-5" aria-labelledby="stay-summary-title">
+              <section className="rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] p-5" aria-labelledby="stay-summary-title">
                 <div className="mb-3 flex items-center justify-between gap-4"><h4 id="stay-summary-title" className="m-0 text-base font-semibold">Stay summary</h4><button type="button" className="min-h-0 border-0 bg-transparent p-1 text-xs font-semibold text-[#1e2d4a] underline" onClick={() => setStep(1)}>Edit dates</button></div>
-                <div className="mb-4 flex gap-3 rounded-xl bg-[#f3e7d7] p-3"><img className="h-16 w-20 shrink-0 rounded-lg object-cover" src={room.image_url || roomImage(room)} alt="" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = roomImage(room); }} /><div className="min-w-0"><strong className="block truncate text-sm">{room.room_type}</strong><span className="text-xs text-[#5a6578]">Room {room.room_number} · {guests} {guests === 1 ? 'guest' : 'guests'}</span></div></div>
+                <div className="mb-4 flex gap-3 rounded-xl bg-[#f4f1ec] p-3"><img className="h-16 w-20 shrink-0 rounded-lg object-cover" src={room.image_url || roomImage(room)} alt="" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = roomImage(room); }} /><div className="min-w-0"><strong className="block truncate text-sm">{room.room_type}</strong><span className="text-xs text-[#5a6578]">Room {room.room_number} · {guests} {guests === 1 ? 'guest' : 'guests'}</span></div></div>
                 <dl className="m-0 flex flex-col gap-3 text-xs">
                   <div className="flex items-start justify-between gap-3"><dt className="text-[#5a6578]">Check-in</dt><dd className="m-0 text-right font-semibold">{dateLabel(stay.checkIn)}</dd></div>
                   <div className="flex items-start justify-between gap-3"><dt className="text-[#5a6578]">Check-out</dt><dd className="m-0 text-right font-semibold">{checkOutLabel}</dd></div>
                   <div className="flex items-start justify-between gap-3"><dt className="text-[#5a6578]">Length of stay</dt><dd className="m-0 text-right font-semibold">{nightCount} {nightCount === 1 ? 'night' : 'nights'}</dd></div>
                 </dl>
               </section>
-              <section className="rounded-2xl border border-[#e2d1bd] bg-[#faf9f7] p-5" aria-labelledby="payment-title">
+              <section className="rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] p-5" aria-labelledby="payment-title">
                 <h4 id="payment-title" className="m-0 text-base font-semibold">Choose a payment method</h4>
                 <div className="mt-3 flex flex-col gap-2.5">
-                  <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-xs transition-colors ${paymentMethod === 'property' ? 'border-[#1e2d4a] bg-[#f3e7d7]' : 'border-[#d4c4b0] bg-[#faf9f7] hover:bg-[#f8f1e7]'}`}>
+                  <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-xs transition-colors ${paymentMethod === 'property' ? 'border-[#1e2d4a] bg-[#f4f1ec]' : 'border-[#d4c4b0] bg-[#faf9f7] hover:bg-[#f8f1e7]'}`}>
                     <input className="mt-0.5 h-4 w-4 shrink-0 accent-[#1e2d4a]" type="radio" name="payment_method" value="property" checked={paymentMethod === 'property'} onChange={() => setPaymentMethod('property')} />
                     <span><strong className="block text-[#1e2d4a]">Pay at the property</strong><span className="mt-0.5 block leading-relaxed text-[#5a6578]">Settle by cash, card, or bank transfer at check-in. Nothing is charged online.</span></span>
                   </label>
@@ -248,11 +248,11 @@ export function RoomDetailsModal({ room, initialStay, initialGuests, onClose }: 
                     <strong className="text-[#5a6578]">Pay online</strong>
                     <p className="mb-2 mt-1 leading-relaxed">Choose a method to preview the payment experience. This prototype does not charge or store payment details.</p>
                     <div className="grid grid-cols-3 gap-2" aria-label="Online payment methods">
-                      {(['card', 'gcash', 'maya'] as const).map((method) => <label className={`flex min-h-9 cursor-pointer items-center justify-center rounded-lg border px-2 text-[11px] font-semibold transition-colors ${paymentMethod === method ? 'border-[#1e2d4a] bg-[#f4f1ec] text-[#1e2d4a]' : 'border-[#d4c4b0] bg-[#faf9f7] text-[#5a6578] hover:bg-[#f3e7d7]'}`} key={method}><input className="sr-only" type="radio" name="online_payment_method" value={method} checked={paymentMethod === method} onChange={() => setPaymentMethod(method)} />{paymentMethodLabels[method]}</label>)}
+                      {(['card', 'gcash', 'maya'] as const).map((method) => <label className={`flex min-h-9 cursor-pointer items-center justify-center rounded-lg border px-2 text-[11px] font-semibold transition-colors ${paymentMethod === method ? 'border-[#1e2d4a] bg-[#f4f1ec] text-[#1e2d4a]' : 'border-[#d4c4b0] bg-[#faf9f7] text-[#5a6578] hover:bg-[#f4f1ec]'}`} key={method}><input className="sr-only" type="radio" name="online_payment_method" value={method} checked={paymentMethod === method} onChange={() => setPaymentMethod(method)} />{paymentMethodLabels[method]}</label>)}
                     </div>
                   </div>
                 </div>
-                <div className="mb-4 mt-4 rounded-xl border border-[#d4c4b0] bg-[#f3e7d7] p-3 text-xs"><p className="m-0 leading-relaxed"><strong className="text-[#1e2d4a]">Demo payment only.</strong><br />The selected method is saved for this booking preview; no payment is captured or sent to a provider.</p></div>
+                <div className="mb-4 mt-4 rounded-xl border border-[#d4c4b0] bg-[#f4f1ec] p-3 text-xs"><p className="m-0 leading-relaxed"><strong className="text-[#1e2d4a]">Demo payment only.</strong><br />The selected method is saved for this booking preview; no payment is captured or sent to a provider.</p></div>
                 <dl className="m-0 flex flex-col gap-2.5 text-xs">
                   <div className="flex justify-between gap-3"><dt className="text-[#5a6578]">Room rate × {nightCount} {nightCount === 1 ? 'night' : 'nights'}</dt><dd className="m-0 font-semibold">{money(subtotal)}</dd></div>
                   <div className="flex justify-between gap-3"><dt className="text-[#5a6578]">VAT / room tax ({taxRate}%)</dt><dd className="m-0 font-semibold">{money(tax)}</dd></div>
@@ -266,9 +266,9 @@ export function RoomDetailsModal({ room, initialStay, initialGuests, onClose }: 
           {step === 4 && <>
             <div className="mb-5"><p className="mb-1 text-[10px] font-semibold uppercase tracking-[.14em] text-[#5a6578]">Final review</p><h3 className="m-0 font-display text-[27px] font-normal text-[#1e2d4a]">Confirm your booking</h3><p className="mb-0 mt-1 text-sm text-[#5a6578]">Check the details below before we reserve the room.</p></div>
             <div className="grid grid-cols-[1.1fr_.9fr] gap-4 max-[760px]:grid-cols-1">
-              <section className="rounded-2xl border border-[#e2d1bd] bg-[#faf9f7] p-5" aria-labelledby="confirmation-details-title">
+              <section className="rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] p-5" aria-labelledby="confirmation-details-title">
                 <div className="mb-4 flex gap-3"><img className="h-20 w-24 shrink-0 rounded-xl object-cover" src={room.image_url || roomImage(room)} alt="" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = roomImage(room); }} /><div className="min-w-0"><p className="m-0 text-[10px] font-semibold uppercase tracking-[.1em] text-[#5a6578]">La Illustrada Hotel</p><h4 id="confirmation-details-title" className="m-0 mt-1 truncate text-base font-semibold text-[#1e2d4a]">{room.room_type}</h4><p className="m-0 mt-1 text-xs text-[#5a6578]">Room {room.room_number}</p></div></div>
-                <dl className="m-0 flex flex-col gap-3 border-t border-[#e3d6c7] pt-4 text-xs">
+                <dl className="m-0 flex flex-col gap-3 border-t border-[#e4dfd7] pt-4 text-xs">
                   <div className="flex items-start justify-between gap-4"><dt className="text-[#5a6578]">Stay</dt><dd className="m-0 text-right font-semibold">{dateLabel(stay.checkIn)} – {checkOutLabel}<small className="block mt-0.5 font-normal text-[#5a6578]">{nightCount} {nightCount === 1 ? 'night' : 'nights'} · {guests} {guests === 1 ? 'guest' : 'guests'}</small></dd></div>
                   <div className="flex items-start justify-between gap-4"><dt className="text-[#5a6578]">Guest contact</dt><dd className="m-0 text-right font-semibold">{contact.contact_name}<small className="block mt-0.5 font-normal text-[#5a6578]">{contact.contact_email}<br />{contact.contact_phone}</small></dd></div>
                   <div className="flex items-start justify-between gap-4"><dt className="text-[#5a6578]">Payment</dt><dd className="m-0 text-right font-semibold">{paymentMethodLabels[paymentMethod]}<small className="block mt-0.5 font-normal text-[#5a6578]">Demo selection · no charge</small></dd></div>

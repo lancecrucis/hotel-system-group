@@ -50,7 +50,7 @@ export function Notifications() {
       ) : notifications.length ? (
         <div className="overflow-hidden rounded-2xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_8px_24px_rgba(84,34,14,.08)]">
           {notifications.map((n) => (
-            <article key={n.id} className={`relative flex gap-4 border-b border-[#eadfce] p-5 last:border-b-0 max-[500px]:p-4 ${n.is_read ? 'bg-[#faf9f7]' : 'bg-[#f4f1ec] before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-[#b7471a]'}`}>
+            <article key={n.id} className={`relative flex gap-4 border-b border-[#e8edf5] p-5 last:border-b-0 max-[500px]:p-4 ${n.is_read ? 'bg-[#faf9f7]' : 'bg-[#f4f1ec] before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-[#b7471a]'}`}>
               <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${n.is_read ? 'bg-[#f4f1ec] text-[#5a6578]' : 'bg-[#ead3b5] text-[#b08d57]'}`}>
                 <Bell size={19} aria-hidden="true" />
               </span>

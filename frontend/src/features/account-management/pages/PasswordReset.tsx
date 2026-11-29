@@ -109,7 +109,7 @@ export function ResetPassword() {
         {done ? (
           <>
             {message && <p className="text-[#5a6578]">{message}</p>}
-            <Link className="inline-flex min-h-11 items-center justify-center border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-3 font-serif font-bold text-[#ffffff] no-underline hover:bg-[#1e2d4a]" to="/login">Log in</Link>
+            <Link className="inline-flex min-h-11 items-center justify-center border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-3 font-display font-bold text-[#ffffff] no-underline hover:bg-[#1e2d4a]" to="/login">Log in</Link>
           </>
         ) : (
           <form className="flex flex-col gap-[18px]" onSubmit={submit}>
@@ -207,7 +207,7 @@ export function VerifyEmail() {
         {message && (
           <div className="flex flex-col gap-[18px]">
             <div className="mb-5 border border-[#d4c4b0] bg-[#f4f1ec] px-[15px] py-[13px] text-[13px]"><span>{message}</span></div>
-            <Link className="inline-flex min-h-11 items-center justify-center border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-3 font-serif font-bold text-[#ffffff] no-underline hover:bg-[#1e2d4a]" to="/login">Log in</Link>
+            <Link className="inline-flex min-h-11 items-center justify-center border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-3 font-display font-bold text-[#ffffff] no-underline hover:bg-[#1e2d4a]" to="/login">Log in</Link>
           </div>
         )}
         {resendMessage && <p className="text-[#5a6578]">{resendMessage}</p>}

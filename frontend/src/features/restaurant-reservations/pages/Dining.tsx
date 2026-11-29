@@ -440,17 +440,17 @@ export function Dining() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-160px)] bg-[#f9f3e7]">
+    <div className="min-h-[calc(100vh-160px)] bg-[#f4f1ec]">
       <div className="mb-6 h-[190px] overflow-hidden border border-[#d4c4b0] bg-[#e8edf5] max-[500px]:h-[140px]">
         <img className="block h-full w-full object-cover object-[center_53%]" src="/images/dining-food.png" alt="Plated dish being served in the restaurant" />
       </div>
       <div className="mx-auto mb-5 flex max-w-[820px] items-baseline justify-between gap-4 max-[500px]:items-start max-[500px]:flex-col">
         <h1 className="m-0 font-display text-[32px] font-normal leading-[1.15] tracking-[-.5px] text-[#1e2d4a]">Reserve a table</h1>
-        <span className="font-serif text-sm text-[#5a6578]">1-hour dining · 30-minute table reset</span>
+        <span className="font-display text-sm text-[#5a6578]">1-hour dining · 30-minute table reset</span>
       </div>
       <form className="mx-auto max-w-[820px] border border-[#d4c4b0] bg-[#ffffff] p-[26px] max-[500px]:p-[19px]" onSubmit={book}>
         <div className="grid grid-cols-3 gap-[18px] max-[700px]:grid-cols-2 max-[500px]:grid-cols-1">
-          <label className="flex flex-col gap-[7px] font-serif text-sm text-[#1e2d4a]">
+          <label className="flex flex-col gap-[7px] font-display text-sm text-[#1e2d4a]">
             Dining date
             <input
               className="!min-h-[44px] !rounded-[10px] !border !border-[#d4c4b0] !bg-transparent !px-4 !py-2 !font-sans !text-sm text-[#1e2d4a] focus:!border-[#1e2d4a] focus:!outline-none focus:!ring-2 focus:!ring-[#1e2d4a]/20"
@@ -465,7 +465,7 @@ export function Dining() {
               }}
             />
           </label>
-          <label className="flex flex-col gap-[7px] font-serif text-sm text-[#1e2d4a]">
+          <label className="flex flex-col gap-[7px] font-display text-sm text-[#1e2d4a]">
             Guests
             <input
               className="!min-h-[44px] !rounded-[10px] !border !border-[#d4c4b0] !bg-transparent !px-4 !py-2 !font-sans !text-sm text-[#1e2d4a] focus:!border-[#1e2d4a] focus:!outline-none focus:!ring-2 focus:!ring-[#1e2d4a]/20"
@@ -494,7 +494,7 @@ export function Dining() {
               </span>
             )}
           </label>
-          <label className="flex flex-col gap-[7px] font-serif text-sm text-[#1e2d4a] max-[700px]:col-span-full">
+          <label className="flex flex-col gap-[7px] font-display text-sm text-[#1e2d4a] max-[700px]:col-span-full">
             Preferred time
             <TimeWheel
               value={time}
@@ -522,7 +522,7 @@ export function Dining() {
         {restaurantSettings.error && <ErrorBox message={restaurantSettings.error} />}
         <button
           type="button"
-          className="mt-5 min-h-11 w-full rounded-[9px] border-0 bg-[#1e2d4a] px-4 py-2 font-['Crimson_Text'] text-xl font-bold text-[#fff8ed] hover:bg-[#1e2d4a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1e2d4a] disabled:cursor-not-allowed disabled:bg-[#d4c4b0] disabled:text-[#8a7561] disabled:hover:bg-[#d4c4b0]"
+          className="mt-5 min-h-11 w-full rounded-[9px] border-0 bg-[#1e2d4a] px-4 py-2 font-display text-xl font-bold text-[#fff8ed] hover:bg-[#1e2d4a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1e2d4a] disabled:cursor-not-allowed disabled:bg-[#d4c4b0] disabled:text-[#8a7561] disabled:hover:bg-[#d4c4b0]"
           onClick={() => void checkAvailability()}
           disabled={checking || busy || restaurantSettings.loading || !date || !guests || !time}
         >
@@ -552,14 +552,14 @@ export function Dining() {
             </div>
             <div className="mt-6 flex flex-col items-stretch gap-3">
               <span className="text-xs text-[#5a6578]">Your table is confirmed as soon as you reserve. Pay at the restaurant when you arrive.</span>
-              <button className="min-h-11 w-full rounded-[9px] border-0 bg-[#1e2d4a] px-4 py-2 font-['Crimson_Text'] text-xl font-bold text-[#fff8ed] hover:bg-[#1e2d4a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1e2d4a] disabled:cursor-not-allowed disabled:bg-[#bba896]" disabled={busy || !slot?.available || !date || !guests}>
+              <button className="min-h-11 w-full rounded-[9px] border-0 bg-[#1e2d4a] px-4 py-2 font-display text-xl font-bold text-[#fff8ed] hover:bg-[#1e2d4a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1e2d4a] disabled:cursor-not-allowed disabled:bg-[#bba896]" disabled={busy || !slot?.available || !date || !guests}>
                 {busy ? 'Booking your table…' : 'Reserve table'}
               </button>
             </div>
           </>
         ) : !user && slot?.available ? (
           <div className="mt-6 flex items-center justify-between gap-4">
-            <Link className="inline-flex min-h-11 items-center justify-center border border-[#1e2d4a] bg-[#1e2d4a] px-[21px] py-[11px] font-serif font-bold text-[#ffffff] no-underline hover:bg-[#1e2d4a]" to="/login" state={{ from: '/dining' }}>
+            <Link className="inline-flex min-h-11 items-center justify-center border border-[#1e2d4a] bg-[#1e2d4a] px-[21px] py-[11px] font-display font-bold text-[#ffffff] no-underline hover:bg-[#1e2d4a]" to="/login" state={{ from: '/dining' }}>
               Sign in to reserve
             </Link>
           </div>
@@ -567,18 +567,18 @@ export function Dining() {
       </form>
       <div className="mx-auto mt-5 max-w-[820px] border border-[#d4c4b0] bg-[#ffffff] p-[26px] max-[500px]:p-[19px]">
         <h2 className="m-0 mb-1 font-display text-[22px] font-normal text-[#1e2d4a]">Restaurant hours</h2>
-        <p className="mb-[14px] font-serif text-sm text-[#5a6578]">Kitchen closes 60 minutes before last seating</p>
+        <p className="mb-[14px] font-display text-sm text-[#5a6578]">Kitchen closes 60 minutes before last seating</p>
         <div className="grid grid-cols-3 gap-[12px] max-[500px]:grid-cols-1">
           <div className="rounded-[8px] border border-[#e0c9a8] bg-[#f3e6d4] px-4 py-3 text-center">
-            <div className="font-['Crimson_Text'] text-base font-bold text-[#1e2d4a]">Lunch</div>
+            <div className="font-display text-base font-bold text-[#1e2d4a]">Lunch</div>
             <div className="mt-0.5 font-sans text-sm text-[#7d746b]">11:30 AM – 2:30 PM</div>
           </div>
           <div className="rounded-[8px] border border-[#e0c9a8] bg-[#f3e6d4] px-4 py-3 text-center">
-            <div className="font-['Crimson_Text'] text-base font-bold text-[#1e2d4a]">Dinner</div>
+            <div className="font-display text-base font-bold text-[#1e2d4a]">Dinner</div>
             <div className="mt-0.5 font-sans text-sm text-[#7d746b]">5:30 PM – 9:00 PM</div>
           </div>
           <div className="rounded-[8px] border border-[#e0c9a8] bg-[#f3e6d4] px-4 py-3 text-center">
-            <div className="font-['Crimson_Text'] text-base font-bold text-[#1e2d4a]">Last seating</div>
+            <div className="font-display text-base font-bold text-[#1e2d4a]">Last seating</div>
             <div className="mt-0.5 font-sans text-sm text-[#7d746b]">8:00 PM daily</div>
           </div>
         </div>

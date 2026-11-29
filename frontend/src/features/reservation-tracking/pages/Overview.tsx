@@ -63,11 +63,11 @@ export function Overview() {
               <>
                 <span className="block max-w-[150px] text-xs font-semibold leading-snug text-[#5a6578]">{c.name}</span>
                 <strong className="mt-3 block font-display text-[30px] font-normal tracking-[-.4px] text-[#1e2d4a] max-[500px]:mt-2 max-[500px]:text-[25px]">{c.value ?? '—'}</strong>
-                <span className="mt-1 block text-[11px] font-medium text-[#9b6a43]">{c.to ? 'View housekeeping →' : ''}</span>
+                <span className="mt-1 block text-[11px] font-medium text-[#5a6578]">{c.to ? 'View housekeeping →' : ''}</span>
               </>
             );
             const inner = (
-              <span className="flex min-h-[122px] w-full items-start justify-between gap-3 rounded-2xl border border-[#e5d4bf] bg-[#faf9f7] p-5 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:min-h-[112px] max-[500px]:p-4">
+              <span className="flex min-h-[122px] w-full items-start justify-between gap-3 rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] p-5 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:min-h-[112px] max-[500px]:p-4">
                 <span className="min-w-0">{body}</span>
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#f4f1ec] text-[#b08d57]">
                   <c.icon size={20} aria-hidden="true" />
