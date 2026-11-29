@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, CalendarDays, Clock3, UsersRound } from 'lucide-react';
+import { ArrowRight, CalendarDays, Clock3, Star, UsersRound } from 'lucide-react';
 import type { Reservation } from '../../../types/models';
 import { Badge, Empty } from '../../../components/ui/common';
 import { dateLabel, money } from '../../../utils/format';
+import type { HistoryStageId } from './ReservationStatusHistory';
 
 function displayTime(value: string) {
   const [hours, minutes] = value.split(':').map(Number);
@@ -10,33 +11,69 @@ function displayTime(value: string) {
   return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${period}`;
 }
 
-export function MyReservationCards({ reservations }: { reservations: Reservation[] }) {
-  if (!reservations.length)
+const emptyCopy: Record<HistoryStageId, { title: string; body: string }> = {
+  all: {
+    title: 'No reservations yet',
+    body: 'Your hotel stays and restaurant bookings will appear here once you reserve.',
+  },
+  booked: {
+    title: 'Nothing booked yet',
+    body: 'Upcoming reservations will show here after you book a room or table.',
+  },
+  progress: {
+    title: 'No stays in progress',
+    body: 'When you check in or dine, active reservations appear in this stage.',
+  },
+  completed: {
+    title: 'No completed visits yet',
+    body: 'Finished stays and dining visits will collect here as your history.',
+  },
+  cancelled: {
+    title: 'No cancelled reservations',
+    body: 'Cancelled or expired bookings will appear in this stage.',
+  },
+};
+
+export function MyReservationCards({
+  reservations,
+  stage = 'all',
+}: {
+  reservations: Reservation[];
+  stage?: HistoryStageId;
+}) {
+  if (!reservations.length) {
+    const copy = emptyCopy[stage];
     return (
-      <div className="overflow-hidden rounded-xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_8px_24px_rgba(84,34,14,.06)]">
-        <Empty title="No reservations yet">
-          <p className="mx-auto mb-5 mt-2 max-w-[390px] text-sm leading-relaxed text-[#5a6578]">
-            Your hotel stays and restaurant bookings will appear here once you reserve.
-          </p>
+      <div className="overflow-hidden rounded-xl border border-border-soft bg-surface shadow-sm">
+        <Empty title={copy.title}>
+          <p className="mx-auto mb-5 mt-2 max-w-[390px] text-sm leading-relaxed text-muted">{copy.body}</p>
           <div className="flex flex-wrap justify-center gap-2.5">
-            <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#1e2d4a] px-5 py-2.5 text-sm font-semibold text-[#ffffff] no-underline hover:bg-[#1e2d4a]" to="/rooms">
+            <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white no-underline hover:bg-navy-deep" to="/rooms">
               Browse rooms
             </Link>
-            <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#d4c4b0] bg-[#ffffff] px-5 py-2.5 text-sm font-semibold text-[#1e2d4a] no-underline hover:bg-[#f4f1ec]" to="/dining">
+            <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-white px-5 py-2.5 text-sm font-semibold text-navy no-underline hover:bg-cream" to="/dining">
               Reserve dining
             </Link>
           </div>
         </Empty>
       </div>
     );
+  }
+
+  const showRateHint = stage === 'completed' || stage === 'all';
 
   return (
     <section aria-label="Your reservations">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <p className="m-0 text-sm text-[#5a6578]">
+        <p className="m-0 text-sm text-muted">
           {reservations.length} {reservations.length === 1 ? 'reservation' : 'reservations'}
         </p>
-        <span className="text-xs text-[#5a6578]">Hotel and dining bookings</span>
+        {showRateHint && (
+          <span className="inline-flex items-center gap-1.5 text-xs text-muted">
+            <Star size={13} className="text-gold" />
+            Completed stays can be rated from the detail page
+          </span>
+        )}
       </div>
       <div className="grid gap-4">
         {reservations.map((reservation) => {
@@ -51,8 +88,8 @@ export function MyReservationCards({ reservations }: { reservations: Reservation
             : dateLabel(reservation.restaurant!.reservation_date);
 
           return (
-            <article key={reservation.id} className="group grid overflow-hidden rounded-xl border border-[#e4dfd7] bg-[#faf9f7] shadow-[0_8px_24px_rgba(84,34,14,.045)] transition-[border-color,box-shadow] hover:border-[#d4c4b0] hover:shadow-[0_10px_28px_rgba(84,34,14,.08)] sm:grid-cols-[210px_minmax(0,1fr)]">
-              <div className="relative min-h-[170px] overflow-hidden bg-[#eadbc8] sm:min-h-[205px]">
+            <article key={reservation.id} className="group grid overflow-hidden rounded-xl border border-border-soft bg-white shadow-sm transition-[border-color,box-shadow] hover:border-border hover:shadow-md sm:grid-cols-[210px_minmax(0,1fr)]">
+              <div className="relative min-h-[170px] overflow-hidden bg-surface sm:min-h-[205px]">
                 <img
                   className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.025]"
                   src={image}
@@ -62,60 +99,63 @@ export function MyReservationCards({ reservations }: { reservations: Reservation
                     event.currentTarget.src = fallbackImage;
                   }}
                 />
-                <span className="absolute left-3 top-3 rounded-full border border-white/70 bg-[#faf9f7]/95 px-3 py-1.5 text-xs font-semibold text-[#1e2d4a] shadow-sm">
+                <span className="absolute left-3 top-3 rounded-full border border-white/70 bg-white/95 px-3 py-1.5 text-xs font-semibold text-navy shadow-sm">
                   {hotel ? 'Hotel stay' : 'Dining'}
                 </span>
               </div>
 
               <div className="flex min-w-0 flex-col p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-medium tracking-[.04em] text-[#5a6578]">{reservation.reservation_reference}</span>
+                  <span className="text-xs font-medium tracking-wide text-muted">{reservation.reservation_reference}</span>
                   <Badge status={reservation.status} />
                 </div>
 
                 <div className="mt-3 flex items-start justify-between gap-4">
                   <div className="min-w-0">
-                    <h2 className="m-0 font-sans text-[25px] font-normal leading-tight text-[#1e2d4a]">
-                      {title}
-                    </h2>
-                    <p className="mb-0 mt-1.5 text-sm text-[#5a6578]">
+                    <h2 className="m-0 text-2xl font-semibold leading-tight text-navy">{title}</h2>
+                    <p className="mb-0 mt-1.5 text-sm text-muted">
                       {hotel
                         ? `Room ${reservation.hotel!.room_number}`
                         : `For ${reservation.restaurant!.guest_count} ${reservation.restaurant!.guest_count === 1 ? 'guest' : 'guests'}`}
                     </p>
                   </div>
-                  {hotel && <strong className="shrink-0 font-sans text-lg font-normal text-[#1e2d4a]">{money(reservation.total_amount)}</strong>}
+                  {hotel && <strong className="shrink-0 text-lg font-semibold text-navy">{money(reservation.total_amount)}</strong>}
                 </div>
 
-                <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-[#5a6578]">
+                <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
                   <span className="inline-flex items-center gap-2">
-                    <CalendarDays size={16} className="shrink-0 text-[#5a6578]" aria-hidden="true" />
+                    <CalendarDays size={16} className="shrink-0 text-gold" aria-hidden="true" />
                     <span>
-                      <span className="mr-1.5 text-xs text-[#5a6578]">{hotel ? 'Stay' : 'Dining date'}</span>
+                      <span className="mr-1.5 text-xs text-muted">{hotel ? 'Stay' : 'Dining date'}</span>
                       {schedule}
                     </span>
                   </span>
                   {hotel ? (
                     <span className="inline-flex items-center gap-2">
-                      <UsersRound size={16} className="shrink-0 text-[#5a6578]" aria-hidden="true" />
+                      <UsersRound size={16} className="shrink-0 text-gold" aria-hidden="true" />
                       {reservation.hotel!.guest_count} {reservation.hotel!.guest_count === 1 ? 'guest' : 'guests'}
                     </span>
                   ) : (
                     <>
                       <span className="inline-flex items-center gap-2">
-                        <Clock3 size={16} className="shrink-0 text-[#5a6578]" aria-hidden="true" />
+                        <Clock3 size={16} className="shrink-0 text-gold" aria-hidden="true" />
                         {displayTime(reservation.restaurant!.start_time)}–{displayTime(reservation.restaurant!.end_time)}
                       </span>
                       <span className="inline-flex items-center gap-2">
-                        <UsersRound size={16} className="shrink-0 text-[#5a6578]" aria-hidden="true" />
+                        <UsersRound size={16} className="shrink-0 text-gold" aria-hidden="true" />
                         {reservation.restaurant!.guest_count} {reservation.restaurant!.guest_count === 1 ? 'guest' : 'guests'}
                       </span>
                     </>
                   )}
                 </div>
 
-                <div className="mt-auto flex justify-end pt-5">
-                  <Link className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#d4c4b0] bg-[#ffffff] px-4 py-2 text-sm font-semibold text-[#1e2d4a] no-underline transition-colors hover:border-[#5a6578] hover:bg-[#f4f1ec] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]" to={`/reservations/${reservation.id}`}>
+                <div className="mt-auto flex items-center justify-end gap-3 pt-5">
+                  {['completed', 'checked_out'].includes(reservation.status) && (
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-gold">
+                      <Star size={13} className="fill-gold" /> Rate stay
+                    </span>
+                  )}
+                  <Link className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-white px-4 py-2 text-sm font-semibold text-navy no-underline transition-colors hover:border-navy/40 hover:bg-cream" to={`/reservations/${reservation.id}`}>
                     View details <ArrowRight size={15} aria-hidden="true" />
                   </Link>
                 </div>
