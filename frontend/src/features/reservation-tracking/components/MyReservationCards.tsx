@@ -88,8 +88,8 @@ export function MyReservationCards({
           const title = hotel ? reservation.hotel?.room_type ?? 'Hotel stay' : 'Restaurant reservation';
           const image = hotel
             ? reservation.hotel?.image_url || '/images/landing/hero-800.webp'
-            : '/images/restaurant.webp';
-          const fallbackImage = hotel ? '/images/landing/hero-800.webp' : '/images/restaurant.webp';
+            : '/images/dining-table.jpg';
+          const fallbackImage = hotel ? '/images/landing/hero-800.webp' : '/images/dining-table.jpg';
           const schedule = hotel
             ? `${dateLabel(reservation.hotel!.check_in)} – ${dateLabel(reservation.hotel!.check_out)}`
             : dateLabel(reservation.restaurant!.reservation_date);
