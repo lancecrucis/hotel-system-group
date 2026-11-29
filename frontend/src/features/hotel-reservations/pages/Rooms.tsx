@@ -229,7 +229,7 @@ export function Rooms() {
           onSubmit={searchRooms}
           aria-label="Search rooms"
         >
-          <div className="flex min-h-[72px] flex-col justify-center gap-1 rounded-xl border border-white/15 bg-white px-4">
+          <div className="flex min-h-[76px] flex-col justify-center gap-1.5 rounded-xl border-2 border-white/20 bg-white px-5 shadow-sm">
             <Label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
               <KeyRound size={13} /> Room type
             </Label>
@@ -253,7 +253,7 @@ export function Rooms() {
             <PopoverTrigger asChild>
               <button
                 type="button"
-                className="flex min-h-[72px] flex-col items-start justify-center gap-1 rounded-xl border border-white/15 bg-white px-4 text-left"
+                className="flex min-h-[76px] flex-col items-start justify-center gap-1.5 rounded-xl border-2 border-white/20 bg-white px-5 text-left shadow-sm"
               >
                 <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
                   <CalendarRange size={13} /> Check-in
@@ -280,7 +280,7 @@ export function Rooms() {
             <PopoverTrigger asChild>
               <button
                 type="button"
-                className="flex min-h-[72px] flex-col items-start justify-center gap-1 rounded-xl border border-white/15 bg-white px-4 text-left"
+                className="flex min-h-[76px] flex-col items-start justify-center gap-1.5 rounded-xl border-2 border-white/20 bg-white px-5 text-left shadow-sm"
               >
                 <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
                   <CalendarRange size={13} /> Check-out
@@ -302,7 +302,7 @@ export function Rooms() {
             </PopoverContent>
           </Popover>
 
-          <Button type="submit" size="lg" className="min-h-[72px] rounded-xl bg-gold px-7 text-base text-white hover:bg-gold-hover" disabled={query.loading || !filtersReady}>
+          <Button type="submit" size="lg" className="min-h-[76px] rounded-xl bg-gold px-7 text-base text-white hover:bg-gold-hover" disabled={query.loading || !filtersReady}>
             <Search size={18} />
             Find a room
           </Button>

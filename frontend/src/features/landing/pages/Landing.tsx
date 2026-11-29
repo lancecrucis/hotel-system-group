@@ -166,14 +166,14 @@ function HeroSearch() {
             <button
               type="button"
               className={cn(
-                "flex min-h-[64px] flex-col items-start justify-center gap-1 rounded-xl border border-border/80 px-4 text-left transition hover:border-navy/30",
+                "flex min-h-[76px] flex-col items-start justify-center gap-1.5 rounded-xl border-2 border-border px-5 text-left shadow-sm transition hover:border-navy/30",
                 !checkIn && "text-muted",
               )}
             >
-              <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
+              <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted">
                 <CalendarDays size={13} /> Check-in
               </span>
-              <span className="text-sm font-semibold text-navy">
+              <span className="text-[15px] font-semibold text-navy">
                 {checkIn ? format(checkIn, 'EEE, MMM d') : 'Pick a date'}
               </span>
             </button>
@@ -193,14 +193,14 @@ function HeroSearch() {
             <button
               type="button"
               className={cn(
-                "flex min-h-[64px] flex-col items-start justify-center gap-1 rounded-xl border border-border/80 px-4 text-left transition hover:border-navy/30",
+                "flex min-h-[76px] flex-col items-start justify-center gap-1.5 rounded-xl border-2 border-border px-5 text-left shadow-sm transition hover:border-navy/30",
                 !checkOut && "text-muted",
               )}
             >
-              <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
+              <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted">
                 <CalendarDays size={13} /> Check-out
               </span>
-              <span className="text-sm font-semibold text-navy">
+              <span className="text-[15px] font-semibold text-navy">
                 {checkOut ? format(checkOut, 'EEE, MMM d') : 'Pick a date'}
               </span>
             </button>
@@ -216,7 +216,7 @@ function HeroSearch() {
         </Popover>
 
         <div className="flex min-h-[64px] flex-col justify-center gap-1 rounded-xl border border-border/80 px-4">
-          <Label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
+          <Label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted">
             <Users size={13} /> Guests
           </Label>
           <Select value={guests} onValueChange={setGuests}>
@@ -414,7 +414,7 @@ export function Landing() {
                     <item.icon size={18} />
                   </span>
                   <div>
-                    <p className="text-sm font-semibold text-navy">{item.title}</p>
+                    <p className="text-[15px] font-semibold text-navy">{item.title}</p>
                     <p className="mt-0.5 text-sm text-muted">{item.text}</p>
                   </div>
                 </li>
