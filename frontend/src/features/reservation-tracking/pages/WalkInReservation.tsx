@@ -102,7 +102,7 @@ export function WalkInReservation() {
           <h1 className="m-0 font-display text-[34px] font-normal leading-tight tracking-[-.03em] text-[#1e2d4a] max-[650px]:text-[29px]">New walk-in reservation</h1>
           <p className="mb-0 mt-2 max-w-[540px] text-sm leading-relaxed text-[#5a6578]">Enter the guest’s details and confirm their reservation at the front desk.</p>
         </div>
-        <div className="flex gap-1 rounded-xl border border-[#d4c4b0] bg-[#f4f1ec] p-1 max-[650px]:w-full" role="group" aria-label="Reservation type">
+        <div className="flex gap-1 rounded-lg border border-[#d4c4b0] bg-[#f4f1ec] p-1 max-[650px]:w-full" role="group" aria-label="Reservation type">
           <button
             type="button"
             className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg border-0 bg-transparent px-4 py-2 text-sm font-semibold text-[#5a6578] transition-colors ${type === 'hotel' ? 'bg-[#1e2d4a] text-white shadow-sm' : 'hover:bg-[#e8edf5]'}`}
@@ -124,7 +124,7 @@ export function WalkInReservation() {
 
       <form className="grid grid-cols-[minmax(0,1fr)_330px] items-start gap-[22px] max-[900px]:grid-cols-1" onSubmit={create}>
         <div className="flex flex-col gap-4">
-          <section className="rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] p-6 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:p-4">
+          <section className="rounded-xl border border-[#e4dfd7] bg-[#faf9f7] p-6 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:p-4">
             <div className="mb-5 flex items-start gap-[13px]">
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#f4f1ec] text-sm font-semibold text-[#1e2d4a]">1</span>
               <div>
@@ -135,16 +135,16 @@ export function WalkInReservation() {
             <div className="grid grid-cols-2 gap-[18px] max-[650px]:grid-cols-1">
               <label className="col-span-full gap-1.5 text-sm font-semibold text-[#5a6578] max-[650px]:col-span-auto">
                 Guest name
-                <input className="!rounded-[10px] !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" name="contact_name" required minLength={2} placeholder="Full name" disabled={busy} />
+                <input className="!rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" name="contact_name" required minLength={2} placeholder="Full name" disabled={busy} />
               </label>
               <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
                 Email
-                <input className="!rounded-[10px] !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" name="contact_email" type="email" required placeholder="guest@example.com" disabled={busy} />
+                <input className="!rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" name="contact_email" type="email" required placeholder="guest@example.com" disabled={busy} />
               </label>
               <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
                 Philippine contact number
                 <input
-                  className="!rounded-[10px] !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15"
+                  className="!rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15"
                   name="contact_phone"
                   required
                   pattern="\+63[0-9 ]{9,14}"
@@ -157,7 +157,7 @@ export function WalkInReservation() {
             </div>
           </section>
 
-          <section className="rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] p-6 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:p-4">
+          <section className="rounded-xl border border-[#e4dfd7] bg-[#faf9f7] p-6 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:p-4">
             <div className="mb-5 flex items-start gap-[13px]">
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#f4f1ec] text-sm font-semibold text-[#1e2d4a]">2</span>
               <div>
@@ -170,15 +170,15 @@ export function WalkInReservation() {
                 <div className="grid grid-cols-[1fr_1fr_.7fr] gap-3 mb-[18px] max-[650px]:grid-cols-1">
                   <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
                     Check-in
-                    <input className="!rounded-[10px] !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" type="date" min={day()} value={checkIn} onChange={(e) => { setCheckIn(e.target.value); setRoomId(''); }} disabled={busy} />
+                    <input className="!rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" type="date" min={day()} value={checkIn} onChange={(e) => { setCheckIn(e.target.value); setRoomId(''); }} disabled={busy} />
                   </label>
                   <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
                     Check-out
-                    <input className="!rounded-[10px] !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" type="date" min={day(1)} value={checkOut} onChange={(e) => { setCheckOut(e.target.value); setRoomId(''); }} disabled={busy} />
+                    <input className="!rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" type="date" min={day(1)} value={checkOut} onChange={(e) => { setCheckOut(e.target.value); setRoomId(''); }} disabled={busy} />
                   </label>
                   <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
                     Guests
-                    <select className="!rounded-[10px] !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" value={guests} onChange={(e) => { setGuests(e.target.value); setRoomId(''); }} disabled={busy}>
+                    <select className="!rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" value={guests} onChange={(e) => { setGuests(e.target.value); setRoomId(''); }} disabled={busy}>
                       {Array.from({ length: 6 }, (_, index) => index + 1).map((count) => <option key={count} value={count}>{count} {count === 1 ? 'guest' : 'guests'}</option>)}
                     </select>
                   </label>
@@ -187,7 +187,7 @@ export function WalkInReservation() {
                 {!rooms.loading && !rooms.error && (
                   <div className="grid grid-cols-3 gap-3 max-[900px]:grid-cols-2 max-[500px]:grid-cols-1" role="radiogroup" aria-label="Available rooms">
                     {availableRooms.map((room) => (
-                      <label className={`flex min-h-[190px] cursor-pointer flex-col rounded-2xl border p-4 transition-colors ${roomId === room.id ? 'border-[#1e2d4a] bg-[#f1dfc8] shadow-[inset_0_0_0_1px_#1e2d4a]' : 'border-[#d4c4b0] bg-[#fffdf8] hover:border-[#d4c4b0]'}`} key={room.id}>
+                      <label className={`flex min-h-[190px] cursor-pointer flex-col rounded-xl border p-4 transition-colors ${roomId === room.id ? 'border-[#1e2d4a] bg-[#f1dfc8] shadow-[inset_0_0_0_1px_#1e2d4a]' : 'border-[#d4c4b0] bg-[#fffdf8] hover:border-[#d4c4b0]'}`} key={room.id}>
                         <div className="flex items-start justify-between gap-3">
                           <span className="grid h-10 min-w-11 place-items-center rounded-lg bg-[#e8edf5] px-2 text-xs font-bold text-[#1e2d4a]">{room.room_number}</span>
                           <input className="mt-1 accent-[#1e2d4a]" type="radio" name="selected-room" value={room.id} checked={roomId === room.id} onChange={() => setRoomId(room.id)} />
@@ -205,11 +205,11 @@ export function WalkInReservation() {
                 <div className="mb-[18px] grid max-w-[520px] grid-cols-2 gap-3 max-[650px]:max-w-none max-[650px]:grid-cols-1">
                   <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
                     Dining date
-                    <input className="!rounded-[10px] !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" type="date" min={day()} value={diningDate} onChange={(e) => { setDiningDate(e.target.value); setTime(''); }} disabled={busy} />
+                    <input className="!rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" type="date" min={day()} value={diningDate} onChange={(e) => { setDiningDate(e.target.value); setTime(''); }} disabled={busy} />
                   </label>
                   <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
                     Guests
-                    <select className="!rounded-[10px] !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" value={guests} onChange={(e) => { setGuests(e.target.value); setTime(''); }} disabled={busy}>
+                    <select className="!rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" value={guests} onChange={(e) => { setGuests(e.target.value); setTime(''); }} disabled={busy}>
                       {Array.from({ length: maximumDiningGuests }, (_, index) => index + 1).map((count) => <option key={count} value={count}>{count} {count === 1 ? 'guest' : 'guests'}</option>)}
                     </select>
                   </label>
@@ -218,7 +218,7 @@ export function WalkInReservation() {
                 {!dining.loading && !dining.error && (
                   <div className="grid grid-cols-4 gap-2 max-[650px]:grid-cols-2" role="radiogroup" aria-label="Available dining times">
                     {availableSlots.map((slot) => (
-                      <label className={`flex cursor-pointer flex-col items-center gap-0.5 rounded-xl border px-2 py-3 text-center transition-colors ${time === slot.start_time ? 'border-[#1e2d4a] bg-[#1e2d4a] text-white' : 'border-[#d4c4b0] bg-[#fffdf8] text-[#5a6578] hover:border-[#d4c4b0]'}`} key={slot.start_time}>
+                      <label className={`flex cursor-pointer flex-col items-center gap-0.5 rounded-lg border px-2 py-3 text-center transition-colors ${time === slot.start_time ? 'border-[#1e2d4a] bg-[#1e2d4a] text-white' : 'border-[#d4c4b0] bg-[#fffdf8] text-[#5a6578] hover:border-[#d4c4b0]'}`} key={slot.start_time}>
                         <input className="accent-[#1e2d4a]" type="radio" name="selected-time" value={slot.start_time} checked={time === slot.start_time} onChange={() => setTime(slot.start_time)} />
                         <Clock3 size={16} aria-hidden="true" />
                         <strong>{slot.start_time.slice(0, 5)}</strong>
@@ -232,7 +232,7 @@ export function WalkInReservation() {
             )}
           </section>
 
-          <section className="rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] p-6 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:p-4">
+          <section className="rounded-xl border border-[#e4dfd7] bg-[#faf9f7] p-6 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:p-4">
             <div className="mb-5 flex items-start gap-[13px]">
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#f4f1ec] text-sm font-semibold text-[#1e2d4a]">3</span>
               <div>
@@ -242,15 +242,15 @@ export function WalkInReservation() {
             </div>
             <label>
               <span className="sr-only">Special requests</span>
-              <textarea className="!min-h-24 !rounded-[10px] !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" name="special_requests" rows={3} placeholder="Accessibility needs, arrival notes, dietary requests…" disabled={busy} />
+              <textarea className="!min-h-24 !rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" name="special_requests" rows={3} placeholder="Accessibility needs, arrival notes, dietary requests…" disabled={busy} />
             </label>
           </section>
         </div>
 
-        <aside className="sticky top-[168px] rounded-2xl border border-[#d4c4b0] bg-[#faf9f7] p-6 shadow-[0_12px_32px_rgba(84,34,14,.08)] max-[900px]:static max-[500px]:p-4">
+        <aside className="sticky top-[168px] rounded-xl border border-[#d4c4b0] bg-[#faf9f7] p-6 shadow-[0_12px_32px_rgba(84,34,14,.08)] max-[900px]:static max-[500px]:p-4">
           <p className="mb-1 text-sm font-medium text-[#5a6578]">Ready to confirm</p>
           <h2 className="m-0 !font-sans text-xl !font-semibold text-[#1e2d4a]">Reservation summary</h2>
-          <div className="mt-5 flex items-center gap-2.5 rounded-xl bg-[#1e2d4a] p-3.5 text-[#ffffff]">
+          <div className="mt-5 flex items-center gap-2.5 rounded-lg bg-[#1e2d4a] p-3.5 text-[#ffffff]">
             {type === 'hotel' ? <BedDouble size={20} aria-hidden="true" /> : <UtensilsCrossed size={20} aria-hidden="true" />}
             <strong>{type === 'hotel' ? 'Hotel stay' : 'Restaurant table'}</strong>
           </div>
@@ -271,9 +271,9 @@ export function WalkInReservation() {
               </>
             )}
           </dl>
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-dashed border-[#b08d57] bg-[#f4f1ec] p-3 text-xs text-[#1e2d4a]"><Check size={16} aria-hidden="true" /><span>This walk-in will be confirmed immediately.</span></div>
+          <div className="mb-4 flex items-center gap-2 rounded-lg border border-dashed border-[#b08d57] bg-[#f4f1ec] p-3 text-xs text-[#1e2d4a]"><Check size={16} aria-hidden="true" /><span>This walk-in will be confirmed immediately.</span></div>
           <ErrorBox message={error} />
-          <button className="w-full rounded-xl border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-3 font-sans text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy || (type === 'hotel' ? !selectedRoom : !selectedTime)}>
+          <button className="w-full rounded-lg border border-navy bg-navy px-5 py-3 font-sans text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy || (type === 'hotel' ? !selectedRoom : !selectedTime)}>
             {busy ? 'Creating reservation…' : 'Create confirmed reservation'}
           </button>
           <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-[#5a6578]"><Users size={14} aria-hidden="true" /> Your staff account will be recorded as the creator.</p>

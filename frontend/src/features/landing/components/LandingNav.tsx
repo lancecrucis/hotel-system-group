@@ -29,25 +29,25 @@ export function LandingNav() {
 
   return (
     <>
-      <header className="sticky top-0 z-50 h-[93px] bg-[url('/images/login%20elements/navbar%20bg.png')] bg-[length:auto_100%] bg-center bg-no-repeat text-[#f4f1ec]">
+      <header className="site-nav sticky top-0 z-50 h-[93px] border-b border-white/10 text-[#f4f1ec] shadow-[0_4px_18px_rgba(30,45,74,.18)]">
         <div className="mx-auto flex h-full max-w-[1210px] items-center justify-between gap-[clamp(1rem,3vw,2rem)] px-[clamp(1rem,3vw,2rem)]">
           <Brand />
           <nav className="flex items-center gap-[clamp(1rem,3.2vw,3.25rem)] max-[1000px]:hidden" aria-label="Landing navigation">
             {links.map((link) => (
-              <Link key={link.label} className="whitespace-nowrap font-display text-[17px] font-bold uppercase text-[#f4f1ec] transition hover:text-white" to={`${link.to}${link.hash}`}>
+              <Link key={link.label} className="whitespace-nowrap text-[15px] font-medium text-[#f4f1ec]/90 transition hover:text-white" to={`${link.to}${link.hash}`}>
                 {link.label}
               </Link>
             ))}
           </nav>
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-3 max-[1000px]:hidden">
-              <Link className="rounded-full bg-gold px-5 py-[11px] font-display text-[17px] font-bold uppercase text-[#ffffff] no-underline transition hover:bg-[#9a7848]" to="/rooms">
+              <Link className="rounded-lg bg-gold px-4 py-2.5 text-[15px] font-semibold text-white no-underline transition hover:bg-gold-hover" to="/rooms">
                 Book Now
               </Link>
-              <Link className="font-display text-[17px] font-bold uppercase text-[#f4f1ec] no-underline transition hover:text-white" to="/login">
+              <Link className="rounded-lg border border-white/25 px-3.5 py-2.5 text-[15px] font-medium text-[#f4f1ec] no-underline transition hover:bg-white/10" to="/login">
                 Login
               </Link>
-              <Link className="font-display text-[17px] font-bold uppercase text-[#f4f1ec] no-underline transition hover:text-white" to="/register">
+              <Link className="rounded-lg border border-white/25 px-3.5 py-2.5 text-[15px] font-medium text-[#f4f1ec] no-underline transition hover:bg-white/10" to="/register">
                 Sign Up
               </Link>
             </div>
@@ -64,22 +64,22 @@ export function LandingNav() {
         </div>
       </header>
 
-      <div className="fixed inset-x-0 top-[93px] z-40 max-h-[calc(100vh-93px)] overflow-y-auto border-t border-white/15 bg-[#1e2d4a] px-[clamp(1rem,5vw,2rem)] pb-7 pt-3 shadow-[0_20px_40px_rgba(27,26,23,.22)]" hidden={!open}>
+      <div className="site-nav fixed inset-x-0 top-[93px] z-40 max-h-[calc(100vh-93px)] overflow-y-auto border-t border-white/15 px-[clamp(1rem,5vw,2rem)] pb-7 pt-3 shadow-[0_20px_40px_rgba(18,26,44,.28)]" hidden={!open}>
         <nav className="mb-[22px] grid" aria-label="Mobile navigation">
           {links.map((link) => (
-          <Link className="border-b border-white/20 py-[17px] font-display text-[17px] font-bold uppercase text-[#f4f1ec] no-underline" key={link.label} to={`${link.to}${link.hash}`} onClick={() => setOpen(false)}>
+          <Link className="border-b border-white/20 py-[17px] text-[15px] font-medium text-[#f4f1ec] no-underline" key={link.label} to={`${link.to}${link.hash}`} onClick={() => setOpen(false)}>
               {link.label}
             </Link>
           ))}
         </nav>
         <div className="grid gap-2.5">
-          <Link className="w-full rounded-full bg-gold px-5 py-3.5 text-center font-display text-[17px] font-bold uppercase text-white no-underline" to="/rooms" onClick={() => setOpen(false)}>
+          <Link className="w-full rounded-lg bg-gold px-5 py-3.5 text-center text-[15px] font-semibold text-white no-underline" to="/rooms" onClick={() => setOpen(false)}>
             Book Now
           </Link>
-          <Link className="w-full border border-white/40 px-5 py-3.5 text-center font-display text-[17px] font-bold uppercase text-[#f4f1ec] no-underline hover:bg-white/10" to="/login" onClick={() => setOpen(false)}>
+          <Link className="w-full rounded-lg border border-white/40 px-5 py-3.5 text-center text-[15px] font-medium text-[#f4f1ec] no-underline hover:bg-white/10" to="/login" onClick={() => setOpen(false)}>
             Login
           </Link>
-          <Link className="w-full border border-white/40 px-5 py-3.5 text-center font-display text-[17px] font-bold uppercase text-[#f4f1ec] no-underline hover:bg-white/10" to="/register" onClick={() => setOpen(false)}>
+          <Link className="w-full rounded-lg border border-white/40 px-5 py-3.5 text-center text-[15px] font-medium text-[#f4f1ec] no-underline hover:bg-white/10" to="/register" onClick={() => setOpen(false)}>
             Sign Up
           </Link>
         </div>

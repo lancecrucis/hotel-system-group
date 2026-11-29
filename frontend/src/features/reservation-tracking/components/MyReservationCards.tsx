@@ -13,16 +13,16 @@ function displayTime(value: string) {
 export function MyReservationCards({ reservations }: { reservations: Reservation[] }) {
   if (!reservations.length)
     return (
-      <div className="overflow-hidden rounded-2xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_8px_24px_rgba(84,34,14,.06)]">
+      <div className="overflow-hidden rounded-xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_8px_24px_rgba(84,34,14,.06)]">
         <Empty title="No reservations yet">
           <p className="mx-auto mb-5 mt-2 max-w-[390px] text-sm leading-relaxed text-[#5a6578]">
             Your hotel stays and restaurant bookings will appear here once you reserve.
           </p>
           <div className="flex flex-wrap justify-center gap-2.5">
-            <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1e2d4a] px-5 py-2.5 text-sm font-semibold text-[#ffffff] no-underline hover:bg-[#1e2d4a]" to="/rooms">
+            <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#1e2d4a] px-5 py-2.5 text-sm font-semibold text-[#ffffff] no-underline hover:bg-[#1e2d4a]" to="/rooms">
               Browse rooms
             </Link>
-            <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#d4c4b0] bg-[#ffffff] px-5 py-2.5 text-sm font-semibold text-[#1e2d4a] no-underline hover:bg-[#f4f1ec]" to="/dining">
+            <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#d4c4b0] bg-[#ffffff] px-5 py-2.5 text-sm font-semibold text-[#1e2d4a] no-underline hover:bg-[#f4f1ec]" to="/dining">
               Reserve dining
             </Link>
           </div>
@@ -51,7 +51,7 @@ export function MyReservationCards({ reservations }: { reservations: Reservation
             : dateLabel(reservation.restaurant!.reservation_date);
 
           return (
-            <article key={reservation.id} className="group grid overflow-hidden rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] shadow-[0_8px_24px_rgba(84,34,14,.045)] transition-[border-color,box-shadow] hover:border-[#d4c4b0] hover:shadow-[0_10px_28px_rgba(84,34,14,.08)] sm:grid-cols-[210px_minmax(0,1fr)]">
+            <article key={reservation.id} className="group grid overflow-hidden rounded-xl border border-[#e4dfd7] bg-[#faf9f7] shadow-[0_8px_24px_rgba(84,34,14,.045)] transition-[border-color,box-shadow] hover:border-[#d4c4b0] hover:shadow-[0_10px_28px_rgba(84,34,14,.08)] sm:grid-cols-[210px_minmax(0,1fr)]">
               <div className="relative min-h-[170px] overflow-hidden bg-[#eadbc8] sm:min-h-[205px]">
                 <img
                   className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.025]"

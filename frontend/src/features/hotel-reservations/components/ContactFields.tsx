@@ -13,7 +13,7 @@ function phone(value = '') {
 
 export function ContactFields({ value, onChange }: { value?: ContactDetails; onChange?: (value: ContactDetails) => void } = {}) {
   const { user } = useAuth();
-  const fieldClass = '!min-h-[44px] !rounded-[10px] !border !border-[#d4c4b0] !bg-transparent !px-4 !py-2 !font-sans !text-sm !text-[#1e2d4a] focus:!border-[#1e2d4a] focus:!outline-none focus:!ring-2 focus:!ring-[#1e2d4a]/20';
+  const fieldClass = '!min-h-[44px] !rounded-lg !border !border-[#d4c4b0] !bg-transparent !px-4 !py-2 !font-sans !text-sm !text-[#1e2d4a] focus:!border-[#1e2d4a] focus:!outline-none focus:!ring-2 focus:!ring-[#1e2d4a]/20';
   const update = (field: keyof ContactDetails, next: string) => value && onChange?.({ ...value, [field]: next });
   return (
     <>

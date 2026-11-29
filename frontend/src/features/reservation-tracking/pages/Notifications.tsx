@@ -29,7 +29,7 @@ export function Notifications() {
         title="Notifications"
         action={
           <button
-            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] border border-[#d4c4b0] bg-[#faf9f7] px-4 py-2 font-sans text-xs font-semibold text-[#1e2d4a] transition-colors hover:border-[#b08d57] hover:bg-[#f4f1ec] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[#d4c4b0] bg-[#faf9f7] px-4 py-2 font-sans text-xs font-semibold text-[#1e2d4a] transition-colors hover:border-[#b08d57] hover:bg-[#f4f1ec] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed disabled:opacity-50"
             disabled={busy || unreadCount === 0}
             onClick={() => {
               void read();
@@ -48,7 +48,7 @@ export function Notifications() {
       {query.loading && !query.data ? (
         <Loading />
       ) : notifications.length ? (
-        <div className="overflow-hidden rounded-2xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_8px_24px_rgba(84,34,14,.08)]">
+        <div className="overflow-hidden rounded-xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_8px_24px_rgba(84,34,14,.08)]">
           {notifications.map((n) => (
             <article key={n.id} className={`relative flex gap-4 border-b border-[#e8edf5] p-5 last:border-b-0 max-[500px]:p-4 ${n.is_read ? 'bg-[#faf9f7]' : 'bg-[#f4f1ec] before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-[#b7471a]'}`}>
               <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${n.is_read ? 'bg-[#f4f1ec] text-[#5a6578]' : 'bg-[#ead3b5] text-[#b08d57]'}`}>

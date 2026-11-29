@@ -42,7 +42,7 @@ export function Overview() {
       <PageHeader
         title="Operations dashboard"
         action={
-          <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-2.5 text-sm font-semibold text-[#ffffff] no-underline transition-colors hover:bg-[#1e2d4a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]" to="/walk-in">
+          <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-navy bg-navy px-5 py-2.5 text-sm font-semibold text-[#ffffff] no-underline transition-colors hover:bg-[#1e2d4a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]" to="/walk-in">
             <Plus size={17} aria-hidden="true" />
             New walk-in booking
           </Link>
@@ -67,7 +67,7 @@ export function Overview() {
               </>
             );
             const inner = (
-              <span className="flex min-h-[122px] w-full items-start justify-between gap-3 rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] p-5 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:min-h-[112px] max-[500px]:p-4">
+              <span className="flex min-h-[122px] w-full items-start justify-between gap-3 rounded-xl border border-[#e4dfd7] bg-[#faf9f7] p-5 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:min-h-[112px] max-[500px]:p-4">
                 <span className="min-w-0">{body}</span>
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#f4f1ec] text-[#b08d57]">
                   <c.icon size={20} aria-hidden="true" />
@@ -92,7 +92,7 @@ export function Overview() {
           </div>
           <Link className="pb-1 text-sm font-semibold text-[#8b3b24] underline decoration-[#c1844c] underline-offset-4 hover:text-[#1e2d4a]" to="/reservations">View all reservations</Link>
         </div>
-        <div className="overflow-hidden rounded-2xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_10px_28px_rgba(84,34,14,.06)]">
+        <div className="overflow-hidden rounded-xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_10px_28px_rgba(84,34,14,.06)]">
           {bookings.loading && !bookings.data ? <Loading /> : <ReservationTable reservations={today} />}
         </div>
       </section>
@@ -101,7 +101,7 @@ export function Overview() {
           <p className="mb-1 text-sm font-medium text-[#5a6578]">Latest activity</p>
           <h2 id="recent-bookings-heading" className="m-0 !font-sans text-xl !font-semibold tracking-[-.025em] text-[#1e2d4a]">Recent reservations</h2>
         </div>
-        <div className="overflow-hidden rounded-2xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_10px_28px_rgba(84,34,14,.06)]">
+        <div className="overflow-hidden rounded-xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_10px_28px_rgba(84,34,14,.06)]">
           <ReservationTable reservations={bookings.data?.reservations.slice(0, 6) ?? []} />
         </div>
       </section>

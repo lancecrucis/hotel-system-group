@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Outfit", ui-serif, Georgia, serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Inter", ui-sans-serif, system-ui, sans-serif;
 
   --color-navy: #1e2d4a;
   --color-navy-deep: #121a2c;
@@ -55,10 +55,11 @@ h4,
 h5,
 h6 {
   font-family: var(--font-display);
-  letter-spacing: -0.02em;
+  font-weight: 600;
+  letter-spacing: -0.025em;
 }
 
-/* Modern form controls used across the app shell */
+/* App-like form controls — modest radius, navy focus */
 .app-forms input:not([type="checkbox"]):not([type="radio"]),
 .app-forms select,
 .app-forms textarea {
@@ -67,10 +68,11 @@ h6 {
   min-width: 0;
   border: 1px solid var(--color-border);
   background: var(--color-white-soft);
-  border-radius: 10px;
+  border-radius: 8px;
   padding: 0.55rem 0.85rem;
   color: var(--color-ink);
   font-family: var(--font-sans);
+  font-size: 0.9375rem;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -78,8 +80,8 @@ h6 {
 .app-forms select:focus,
 .app-forms textarea:focus {
   outline: none;
-  border-color: var(--color-gold);
-  box-shadow: 0 0 0 3px rgba(176, 141, 87, 0.22);
+  border-color: var(--color-navy);
+  box-shadow: 0 0 0 3px rgba(30, 45, 74, 0.14);
 }
 
 .app-forms textarea {
@@ -89,12 +91,13 @@ h6 {
 
 .app-forms button:not([class*="bg-"]):not([class*="border-0"]) {
   min-height: 2.75rem;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1px solid var(--color-navy);
   background: var(--color-navy);
   color: #fff;
   padding: 0.55rem 1.15rem;
   font-family: var(--font-sans);
+  font-size: 0.9375rem;
   font-weight: 600;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
@@ -102,4 +105,10 @@ h6 {
 .app-forms button:not([class*="bg-"]):not([class*="border-0"]):hover {
   background: var(--color-navy-deep);
   border-color: var(--color-navy-deep);
+}
+
+/* Solid navy chrome for every navbar variant */
+.site-nav {
+  background-color: var(--color-navy) !important;
+  background-image: none !important;
 }

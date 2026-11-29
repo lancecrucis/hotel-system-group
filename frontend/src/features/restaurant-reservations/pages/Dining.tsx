@@ -253,7 +253,7 @@ function TimeWheel({
     if (snapped !== null) onChange(toClock(snapped, minute, nextPeriod));
   }
 
-  const fieldClass = `flex !min-h-[44px] w-full items-center justify-between gap-2 !rounded-[10px] !border !px-4 !py-2 !font-sans !text-sm text-left focus:!outline-none focus:!ring-2 disabled:cursor-not-allowed ${
+  const fieldClass = `flex !min-h-[44px] w-full items-center justify-between gap-2 !rounded-lg !border !px-4 !py-2 !font-sans !text-sm text-left focus:!outline-none focus:!ring-2 disabled:cursor-not-allowed ${
     unavailable
       ? '!border-[#b42318] !bg-[#fff1f0] !text-[#8f1d14] focus:!border-[#b42318] focus:!ring-[#b42318]/20'
       : '!border-[#d4c4b0] !bg-transparent !text-[#1e2d4a] focus:!border-[#1e2d4a] focus:!ring-[#1e2d4a]/20'
@@ -279,7 +279,7 @@ function TimeWheel({
         />
       </button>
       {open && !disabled && (
-        <div className="absolute left-0 right-0 top-[calc(100%+4px)] z-30 overflow-hidden rounded-[10px] border border-[#d4c4b0] bg-[#ffffff] shadow-[0_10px_24px_rgba(84,34,14,0.18)]">
+        <div className="absolute left-0 right-0 top-[calc(100%+4px)] z-30 overflow-hidden rounded-lg border border-[#d4c4b0] bg-[#ffffff] shadow-[0_10px_24px_rgba(84,34,14,0.18)]">
           <div className="relative">
             <div
               aria-hidden="true"
@@ -453,7 +453,7 @@ export function Dining() {
           <label className="flex flex-col gap-[7px] font-display text-sm text-[#1e2d4a]">
             Dining date
             <input
-              className="!min-h-[44px] !rounded-[10px] !border !border-[#d4c4b0] !bg-transparent !px-4 !py-2 !font-sans !text-sm text-[#1e2d4a] focus:!border-[#1e2d4a] focus:!outline-none focus:!ring-2 focus:!ring-[#1e2d4a]/20"
+              className="!min-h-[44px] !rounded-lg !border !border-[#d4c4b0] !bg-transparent !px-4 !py-2 !font-sans !text-sm text-[#1e2d4a] focus:!border-[#1e2d4a] focus:!outline-none focus:!ring-2 focus:!ring-[#1e2d4a]/20"
               type="date"
               required
               min={day()}
@@ -468,7 +468,7 @@ export function Dining() {
           <label className="flex flex-col gap-[7px] font-display text-sm text-[#1e2d4a]">
             Guests
             <input
-              className="!min-h-[44px] !rounded-[10px] !border !border-[#d4c4b0] !bg-transparent !px-4 !py-2 !font-sans !text-sm text-[#1e2d4a] focus:!border-[#1e2d4a] focus:!outline-none focus:!ring-2 focus:!ring-[#1e2d4a]/20"
+              className="!min-h-[44px] !rounded-lg !border !border-[#d4c4b0] !bg-transparent !px-4 !py-2 !font-sans !text-sm text-[#1e2d4a] focus:!border-[#1e2d4a] focus:!outline-none focus:!ring-2 focus:!ring-[#1e2d4a]/20"
               type="number"
               required
               min={1}
@@ -522,7 +522,7 @@ export function Dining() {
         {restaurantSettings.error && <ErrorBox message={restaurantSettings.error} />}
         <button
           type="button"
-          className="mt-5 min-h-11 w-full rounded-[9px] border-0 bg-[#1e2d4a] px-4 py-2 font-display text-xl font-bold text-[#fff8ed] hover:bg-[#1e2d4a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1e2d4a] disabled:cursor-not-allowed disabled:bg-[#d4c4b0] disabled:text-[#8a7561] disabled:hover:bg-[#d4c4b0]"
+          className="mt-5 min-h-11 w-full rounded-lg border-0 bg-[#1e2d4a] px-4 py-2 font-display text-xl font-bold text-[#fff8ed] hover:bg-[#1e2d4a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1e2d4a] disabled:cursor-not-allowed disabled:bg-[#d4c4b0] disabled:text-[#8a7561] disabled:hover:bg-[#d4c4b0]"
           onClick={() => void checkAvailability()}
           disabled={checking || busy || restaurantSettings.loading || !date || !guests || !time}
         >
@@ -530,7 +530,7 @@ export function Dining() {
         </button>
         {searchError && <ErrorBox message={searchError} />}
         {searched && availability && slot?.available && (
-          <div className="mt-5 rounded-xl border border-[#c9d9ca] bg-[#f2f8f2] p-4" role="status" aria-live="polite">
+          <div className="mt-5 rounded-lg border border-[#c9d9ca] bg-[#f2f8f2] p-4" role="status" aria-live="polite">
             <p className="m-0 font-sans text-sm font-semibold text-[#315d3a]">A table is available</p>
             <p className="mb-0 mt-1 font-sans text-sm text-[#425748]">
               {slot.tables.filter((table) => table.available && table.capacity >= guestCount).length} suitable tables for {guestCount} {guestCount === 1 ? 'guest' : 'guests'} on {new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} at {displayTime(time)} ({time}). Dining ends at {displayTime(slot.end_time)} ({slot.end_time.slice(0, 5)}).
@@ -538,7 +538,7 @@ export function Dining() {
           </div>
         )}
         {searched && availability && !slot?.available && (
-          <div className="mt-5 rounded-xl border border-[#e6aaa5] bg-[#fff1f0] p-4 text-sm text-[#8f1d14]" role="alert" aria-live="polite">
+          <div className="mt-5 rounded-lg border border-[#e6aaa5] bg-[#fff1f0] p-4 text-sm text-[#8f1d14]" role="alert" aria-live="polite">
             {slot ? `No table is available for ${guestCount} ${guestCount === 1 ? 'guest' : 'guests'} at ${displayTime(time)} (${time}). You can’t reserve this time; choose another time and check again.` : 'That time is not an available reservation slot. Choose a time on the hour or half-hour during opening hours.'}
           </div>
         )}
@@ -552,7 +552,7 @@ export function Dining() {
             </div>
             <div className="mt-6 flex flex-col items-stretch gap-3">
               <span className="text-xs text-[#5a6578]">Your table is confirmed as soon as you reserve. Pay at the restaurant when you arrive.</span>
-              <button className="min-h-11 w-full rounded-[9px] border-0 bg-[#1e2d4a] px-4 py-2 font-display text-xl font-bold text-[#fff8ed] hover:bg-[#1e2d4a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1e2d4a] disabled:cursor-not-allowed disabled:bg-[#bba896]" disabled={busy || !slot?.available || !date || !guests}>
+              <button className="min-h-11 w-full rounded-lg border-0 bg-[#1e2d4a] px-4 py-2 font-display text-xl font-bold text-[#fff8ed] hover:bg-[#1e2d4a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1e2d4a] disabled:cursor-not-allowed disabled:bg-[#bba896]" disabled={busy || !slot?.available || !date || !guests}>
                 {busy ? 'Booking your table…' : 'Reserve table'}
               </button>
             </div>

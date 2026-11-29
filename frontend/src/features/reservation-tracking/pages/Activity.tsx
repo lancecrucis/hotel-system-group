@@ -23,7 +23,7 @@ export function Activity() {
         {query.data && <span className="pb-1 text-sm text-[#5a6578]">{query.data.logs.length} recent {query.data.logs.length === 1 ? 'event' : 'events'}</span>}
       </header>
       <ErrorBox message={query.error} />
-      <div className="overflow-hidden rounded-2xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_10px_28px_rgba(84,34,14,.06)]">
+      <div className="overflow-hidden rounded-xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_10px_28px_rgba(84,34,14,.06)]">
         {query.loading && !query.data ? (
           <Loading />
         ) : query.data?.logs.length ? (

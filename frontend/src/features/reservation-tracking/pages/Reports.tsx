@@ -103,7 +103,7 @@ export function Reports() {
         action={
           <button
             type="button"
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-2.5 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-navy bg-navy px-5 py-2.5 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] disabled:cursor-not-allowed disabled:opacity-50"
             disabled={!summary || loading}
             onClick={() => {
               downloadCsv(`status-summary-${applied.from}-to-${applied.to}.csv`, statusRows);
@@ -119,7 +119,7 @@ export function Reports() {
       </p>
 
       <form
-        className="flex flex-wrap items-end gap-3 rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] p-4 shadow-[0_8px_24px_rgba(84,34,14,.055)]"
+        className="flex flex-wrap items-end gap-3 rounded-xl border border-[#e4dfd7] bg-[#faf9f7] p-4 shadow-[0_8px_24px_rgba(84,34,14,.055)]"
         onSubmit={(e) => {
           e.preventDefault();
           if (from > to) return;
@@ -130,7 +130,7 @@ export function Reports() {
           From
           <input
             type="date"
-            className="mt-1 min-h-11 rounded-xl border border-[#d4c4b0] bg-[#ffffff] px-3 py-2 text-sm text-[#1e2d4a]"
+            className="mt-1 min-h-11 rounded-lg border border-[#d4c4b0] bg-[#ffffff] px-3 py-2 text-sm text-[#1e2d4a]"
             value={from}
             max={to}
             onChange={(e) => setFrom(e.target.value)}
@@ -141,14 +141,14 @@ export function Reports() {
           To
           <input
             type="date"
-            className="mt-1 min-h-11 rounded-xl border border-[#d4c4b0] bg-[#ffffff] px-3 py-2 text-sm text-[#1e2d4a]"
+            className="mt-1 min-h-11 rounded-lg border border-[#d4c4b0] bg-[#ffffff] px-3 py-2 text-sm text-[#1e2d4a]"
             value={to}
             min={from}
             onChange={(e) => setTo(e.target.value)}
             required
           />
         </label>
-        <button className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-2.5 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a]">
+        <button className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-navy bg-navy px-5 py-2.5 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a]">
           Apply range
         </button>
         <span className="pb-1 text-xs text-[#5a6578]">
@@ -170,7 +170,7 @@ export function Reports() {
               { name: 'Refunds recorded', value: money(summary.hotel_totals.refunded) },
               { name: 'Net collected', value: money(summary.hotel_totals.net) },
             ].map((card) => (
-              <div key={card.name} className="min-h-[110px] rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] p-5 shadow-[0_8px_24px_rgba(84,34,14,.055)]">
+              <div key={card.name} className="min-h-[110px] rounded-xl border border-[#e4dfd7] bg-[#faf9f7] p-5 shadow-[0_8px_24px_rgba(84,34,14,.055)]">
                 <span className="block max-w-[160px] text-xs font-semibold leading-snug text-[#5a6578]">{card.name}</span>
                 <strong className="mt-3 block font-display text-[26px] font-normal tracking-[-.3px] text-[#1e2d4a]">
                   {typeof card.value === 'number' ? card.value : card.value}
@@ -188,14 +188,14 @@ export function Reports() {
               { name: 'Cancelled', value: summary.restaurant_totals.cancelled },
               { name: 'Payment records', value: payments.length },
             ].map((card) => (
-              <div key={card.name} className="min-h-[110px] rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] p-5 shadow-[0_8px_24px_rgba(84,34,14,.055)]">
+              <div key={card.name} className="min-h-[110px] rounded-xl border border-[#e4dfd7] bg-[#faf9f7] p-5 shadow-[0_8px_24px_rgba(84,34,14,.055)]">
                 <span className="block max-w-[160px] text-xs font-semibold leading-snug text-[#5a6578]">{card.name}</span>
                 <strong className="mt-3 block font-display text-[26px] font-normal tracking-[-.3px] text-[#1e2d4a]">{card.value}</strong>
               </div>
             ))}
           </section>
 
-          <section className="overflow-hidden rounded-2xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_8px_24px_rgba(84,34,14,.06)]">
+          <section className="overflow-hidden rounded-xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_8px_24px_rgba(84,34,14,.06)]">
             <div className="flex items-center justify-between gap-3 border-b border-[#e8edf5] p-5">
               <div>
                 <p className="mb-1 text-sm font-medium text-[#5a6578]">Breakdown</p>
@@ -226,7 +226,7 @@ export function Reports() {
         </>
       )}
 
-      <section className="overflow-hidden rounded-2xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_8px_24px_rgba(84,34,14,.06)]">
+      <section className="overflow-hidden rounded-xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_8px_24px_rgba(84,34,14,.06)]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e8edf5] p-5">
           <div>
             <p className="mb-1 text-sm font-medium text-[#5a6578]">Range detail</p>
@@ -299,7 +299,7 @@ export function Reports() {
         )}
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_8px_24px_rgba(84,34,14,.06)]">
+      <section className="overflow-hidden rounded-xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_8px_24px_rgba(84,34,14,.06)]">
         <div className="border-b border-[#e8edf5] p-5">
           <p className="mb-1 text-sm font-medium text-[#5a6578]">Money</p>
           <h2 className="m-0 !font-sans text-lg !font-semibold text-[#1e2d4a]">Payments in range</h2>

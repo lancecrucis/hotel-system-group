@@ -47,7 +47,7 @@ export function Users() {
           const count = users.filter((u) => u.role === card.role).length;
           const Icon = card.icon;
           return (
-            <article className="rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] p-5 shadow-[0_8px_24px_rgba(84,34,14,.055)]" key={card.role}>
+            <article className="rounded-xl border border-[#e4dfd7] bg-[#faf9f7] p-5 shadow-[0_8px_24px_rgba(84,34,14,.055)]" key={card.role}>
               <div className="flex items-start justify-between gap-3">
                 <span className="grid h-10 w-10 place-items-center rounded-full bg-[#f4f1ec] text-[#b08d57]"><Icon size={20} aria-hidden="true" /></span>
                 <strong className="font-display text-3xl font-normal text-[#1e2d4a]">{count}</strong>
@@ -58,7 +58,7 @@ export function Users() {
           );
         })}
       </section>
-      <section className="overflow-hidden rounded-2xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_10px_28px_rgba(84,34,14,.06)]" aria-labelledby="people-and-roles-heading">
+      <section className="overflow-hidden rounded-xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_10px_28px_rgba(84,34,14,.06)]" aria-labelledby="people-and-roles-heading">
         <div className="border-b border-[#e8edf5] p-5 sm:p-6">
           <div className="flex items-start gap-3">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#f4f1ec] text-[#b08d57]"><ShieldCheck size={18} aria-hidden="true" /></span>
@@ -67,7 +67,7 @@ export function Users() {
               <p className="mb-0 mt-1 text-sm leading-relaxed text-[#5a6578]">Assign the minimum access each person needs to do their work.</p>
             </div>
           </div>
-          <p className="mb-0 mt-4 rounded-xl bg-[#f4f1ec] p-3 text-xs leading-relaxed text-[#5a6578]">Changing a role signs that user out. Their new access level will be applied the next time they sign in.</p>
+          <p className="mb-0 mt-4 rounded-lg bg-[#f4f1ec] p-3 text-xs leading-relaxed text-[#5a6578]">Changing a role signs that user out. Their new access level will be applied the next time they sign in.</p>
         </div>
         {query.loading && !query.data ? (
           <Loading />

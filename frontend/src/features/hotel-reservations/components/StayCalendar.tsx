@@ -88,8 +88,8 @@ export function StayCalendar({ value, onChange }: { value: Stay; onChange: (valu
   }
 
   return (
-    <section className="@container rounded-2xl border border-[#e4dfd7] bg-[#faf9f7] p-4 text-[#1e2d4a] shadow-[0_12px_38px_rgba(84,34,14,.12)] sm:p-5" aria-label="Choose stay dates">
-      <div className="mb-5 grid grid-cols-2 gap-2 rounded-xl bg-[#f4f1ec] p-1">
+    <section className="@container rounded-xl border border-[#e4dfd7] bg-[#faf9f7] p-4 text-[#1e2d4a] shadow-[0_12px_38px_rgba(84,34,14,.12)] sm:p-5" aria-label="Choose stay dates">
+      <div className="mb-5 grid grid-cols-2 gap-2 rounded-lg bg-[#f4f1ec] p-1">
         <button
           type="button"
           className={`flex min-h-[58px] flex-col items-start justify-center rounded-lg border px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#b08d57] ${step === 'checkIn' ? 'border-[#d4c4b0] bg-[#faf9f7] shadow-sm' : 'border-transparent bg-transparent'}`}

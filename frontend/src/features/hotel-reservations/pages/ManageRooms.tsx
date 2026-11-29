@@ -83,7 +83,7 @@ export function ManageRooms() {
         title="Room inventory"
         action={
           <button
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-2.5 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-navy bg-navy px-5 py-2.5 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]"
             onClick={() => {
               setEditing('new');
               setError('');
@@ -97,24 +97,24 @@ export function ManageRooms() {
       <ErrorBox message={query.error} />
       <Success message={message} />
       {settingsQuery.data && (
-        <section className="mb-6 rounded-2xl border border-[#d4c4b0] bg-[#faf9f7] p-6 shadow-[0_10px_28px_rgba(84,34,14,.06)]">
+        <section className="mb-6 rounded-xl border border-[#d4c4b0] bg-[#faf9f7] p-6 shadow-[0_10px_28px_rgba(84,34,14,.06)]">
           <div className="mb-5 border-b border-[#e8edf5] pb-4">
             <p className="mb-1 text-sm font-medium text-[#5a6578]">Front desk rules</p>
             <h2 className="m-0 !font-sans text-xl !font-semibold text-[#1e2d4a]">Hotel policies and room billing</h2>
             <p className="mb-0 mt-1.5 max-w-[650px] text-sm leading-relaxed text-[#5a6578]">These rates apply to new room reservations and are recalculated when a stay is rescheduled.</p>
           </div>
-          <form className="grid grid-cols-3 gap-[18px] max-[700px]:grid-cols-2 max-[500px]:grid-cols-1 [&_input]:!rounded-[10px] [&_input]:!border-[#d4c4b0] [&_input]:!bg-[#ffffff]" onSubmit={saveSettings}>
+          <form className="grid grid-cols-3 gap-[18px] max-[700px]:grid-cols-2 max-[500px]:grid-cols-1 [&_input]:!rounded-lg [&_input]:!border-[#d4c4b0] [&_input]:!bg-[#ffffff]" onSubmit={saveSettings}>
             <label>Check-in time<input name="check_in_time" type="time" required defaultValue={settingsQuery.data.settings.check_in_time.slice(0, 5)} /></label>
             <label>Check-out time<input name="check_out_time" type="time" required defaultValue={settingsQuery.data.settings.check_out_time.slice(0, 5)} /></label>
             <label>Cancellation notice (hours)<input name="cancellation_notice_hours" type="number" min={0} max={168} required defaultValue={settingsQuery.data.settings.cancellation_notice_hours} /></label>
             <label>No-show grace (minutes)<input name="no_show_grace_minutes" type="number" min={0} max={1440} required defaultValue={settingsQuery.data.settings.no_show_grace_minutes} /></label>
             <label>Room tax (%)<input name="tax_rate" type="number" min={0} max={100} step="0.01" required defaultValue={settingsQuery.data.settings.tax_rate} /></label>
             <label>Hotel service charge (%)<input name="service_fee_rate" type="number" min={0} max={100} step="0.01" required defaultValue={settingsQuery.data.settings.service_fee_rate} /></label>
-            <div className="col-span-full max-[500px]:col-span-auto"><button className="w-full rounded-xl border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-3 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy}>{busy ? 'Saving…' : 'Save policies and rates'}</button></div>
+            <div className="col-span-full max-[500px]:col-span-auto"><button className="w-full rounded-lg border border-navy bg-navy px-5 py-3 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy}>{busy ? 'Saving…' : 'Save policies and rates'}</button></div>
           </form>
         </section>
       )}
-      <div className="overflow-hidden rounded-2xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_10px_28px_rgba(84,34,14,.06)]">
+      <div className="overflow-hidden rounded-xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_10px_28px_rgba(84,34,14,.06)]">
         {query.loading ? (
           <Loading />
         ) : (
@@ -180,7 +180,7 @@ export function ManageRooms() {
           }}
         >
           <ErrorBox message={error} />
-          <form className="grid grid-cols-2 gap-[18px] max-[500px]:grid-cols-1 [&_input:not([type=checkbox])]:!rounded-[10px] [&_input:not([type=checkbox])]:!border-[#d4c4b0] [&_input:not([type=checkbox])]:!bg-[#ffffff] [&_select]:!rounded-[10px] [&_select]:!border-[#d4c4b0] [&_select]:!bg-[#ffffff] [&_textarea]:!rounded-[10px] [&_textarea]:!border-[#d4c4b0] [&_textarea]:!bg-[#ffffff]" onSubmit={save}>
+          <form className="grid grid-cols-2 gap-[18px] max-[500px]:grid-cols-1 [&_input:not([type=checkbox])]:!rounded-lg [&_input:not([type=checkbox])]:!border-[#d4c4b0] [&_input:not([type=checkbox])]:!bg-[#ffffff] [&_select]:!rounded-lg [&_select]:!border-[#d4c4b0] [&_select]:!bg-[#ffffff] [&_textarea]:!rounded-lg [&_textarea]:!border-[#d4c4b0] [&_textarea]:!bg-[#ffffff]" onSubmit={save}>
             <label>
               Room number
               <input name="room_number" defaultValue={room?.room_number} required maxLength={20} />
@@ -284,7 +284,7 @@ export function ManageRooms() {
               />
             </label>
             <div className="col-span-full max-[500px]:col-span-auto">
-              <button className="w-full rounded-xl border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-3 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy}>{busy ? 'Saving…' : 'Save room'}</button>
+              <button className="w-full rounded-lg border border-navy bg-navy px-5 py-3 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy}>{busy ? 'Saving…' : 'Save room'}</button>
             </div>
           </form>
         </Modal>
@@ -292,7 +292,7 @@ export function ManageRooms() {
       {housekeeping && (
         <Modal title={`Room condition · ${housekeeping.room_number}`} onClose={() => { if (!busy) setHousekeeping(null); }}>
           <ErrorBox message={error} />
-          <form className="flex flex-col gap-4 [&_select]:!rounded-[10px] [&_select]:!border-[#d4c4b0] [&_select]:!bg-[#ffffff] [&_textarea]:!rounded-[10px] [&_textarea]:!border-[#d4c4b0] [&_textarea]:!bg-[#ffffff]" onSubmit={saveHousekeeping}>
+          <form className="flex flex-col gap-4 [&_select]:!rounded-lg [&_select]:!border-[#d4c4b0] [&_select]:!bg-[#ffffff] [&_textarea]:!rounded-lg [&_textarea]:!border-[#d4c4b0] [&_textarea]:!bg-[#ffffff]" onSubmit={saveHousekeeping}>
             <p className="mb-1 text-sm leading-relaxed text-[#5a6578]">Mark the room’s turnover state so the front desk only assigns rooms that are ready.</p>
             <label>
               Housekeeping status
@@ -308,7 +308,7 @@ export function ManageRooms() {
               Housekeeping note
               <textarea name="housekeeping_notes" defaultValue={housekeeping.housekeeping_notes} maxLength={1000} rows={3} placeholder="Turnover notes, maintenance detail, or inspection note" />
             </label>
-            <button className="w-full rounded-xl border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-3 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy}>{busy ? 'Saving…' : 'Save room condition'}</button>
+            <button className="w-full rounded-lg border border-navy bg-navy px-5 py-3 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy}>{busy ? 'Saving…' : 'Save room condition'}</button>
           </form>
         </Modal>
       )}

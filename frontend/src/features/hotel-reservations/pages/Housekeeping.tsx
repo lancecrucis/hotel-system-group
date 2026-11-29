@@ -114,7 +114,7 @@ export function Housekeeping() {
       <PageHeader
         title="Housekeeping"
         action={
-          <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-2.5 text-sm font-semibold text-[#ffffff] no-underline transition-colors hover:bg-[#1e2d4a]" to="/manage/rooms">
+          <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-navy bg-navy px-5 py-2.5 text-sm font-semibold text-[#ffffff] no-underline transition-colors hover:bg-[#1e2d4a]" to="/manage/rooms">
             Room inventory <ArrowRight size={16} />
           </Link>
         }
@@ -131,7 +131,7 @@ export function Housekeeping() {
             key={card.name}
             type="button"
             onClick={() => setFilter(card.filter)}
-            className={`min-h-[110px] rounded-2xl border p-5 text-left shadow-[0_8px_24px_rgba(84,34,14,.055)] transition-colors ${filter === card.filter ? 'border-[#1e2d4a] bg-[#f4f1ec]' : 'border-[#e4dfd7] bg-[#faf9f7] hover:border-[#d4c4b0]'}`}
+            className={`min-h-[110px] rounded-xl border p-5 text-left shadow-[0_8px_24px_rgba(84,34,14,.055)] transition-colors ${filter === card.filter ? 'border-[#1e2d4a] bg-[#f4f1ec]' : 'border-[#e4dfd7] bg-[#faf9f7] hover:border-[#d4c4b0]'}`}
           >
             <span className="block text-xs font-semibold leading-snug text-[#5a6578]">{card.name}</span>
             <strong className="mt-3 block font-display text-[30px] font-normal tracking-[-.4px] text-[#1e2d4a]">{card.value}</strong>
@@ -150,7 +150,7 @@ export function Housekeeping() {
           <label className="text-xs font-semibold text-[#5a6578]">
             Filter
             <select
-              className="mt-1 min-h-10 rounded-xl border border-[#d4c4b0] bg-[#ffffff] px-3 py-2 text-sm text-[#1e2d4a]"
+              className="mt-1 min-h-10 rounded-lg border border-[#d4c4b0] bg-[#ffffff] px-3 py-2 text-sm text-[#1e2d4a]"
               value={filter}
               onChange={(e) => setFilter(e.target.value as HkFilter)}
             >
@@ -172,7 +172,7 @@ export function Housekeeping() {
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {filtered.map((room) => (
-              <article key={room.id} className="rounded-2xl border border-[#d4c4b0] bg-[#faf9f7] p-5 shadow-[0_8px_24px_rgba(84,34,14,.055)]">
+              <article key={room.id} className="rounded-xl border border-[#d4c4b0] bg-[#faf9f7] p-5 shadow-[0_8px_24px_rgba(84,34,14,.055)]">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <span className="inline-grid h-9 min-w-11 place-items-center rounded-lg bg-[#e8edf5] px-2 text-xs font-bold text-[#1e2d4a]">
@@ -225,7 +225,7 @@ export function Housekeeping() {
       {editing && (
         <Modal title={`Room condition · ${editing.room_number}`} onClose={() => { if (!busy) setEditing(null); }}>
           <ErrorBox message={error} />
-          <form className="flex flex-col gap-4 [&_select]:!rounded-[10px] [&_select]:!border-[#d4c4b0] [&_select]:!bg-[#ffffff] [&_textarea]:!rounded-[10px] [&_textarea]:!border-[#d4c4b0] [&_textarea]:!bg-[#ffffff]" onSubmit={submitNotes}>
+          <form className="flex flex-col gap-4 [&_select]:!rounded-lg [&_select]:!border-[#d4c4b0] [&_select]:!bg-[#ffffff] [&_textarea]:!rounded-lg [&_textarea]:!border-[#d4c4b0] [&_textarea]:!bg-[#ffffff]" onSubmit={submitNotes}>
             <label>
               Housekeeping status
               <select name="housekeeping_status" defaultValue={editing.housekeeping_status}>
@@ -247,7 +247,7 @@ export function Housekeeping() {
               />
             </label>
             <button
-              className="w-full rounded-xl border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-3 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] disabled:cursor-not-allowed disabled:opacity-50"
+              className="w-full rounded-lg border border-navy bg-navy px-5 py-3 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] disabled:cursor-not-allowed disabled:opacity-50"
               disabled={busy}
             >
               {busy ? 'Saving…' : 'Save room condition'}

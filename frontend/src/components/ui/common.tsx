@@ -10,11 +10,11 @@ export function Badge({ status }: { status: string }) {
       : ['cancelled', 'no_show', 'maintenance', 'expired'].includes(status)
         ? 'border-danger/30 bg-danger-bg text-danger'
         : 'border-border bg-cream text-navy';
-  return <span className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-[5px] text-[10px] font-semibold leading-[1.3] ${tone}`}>{label(status)}</span>;
+  return <span className={`inline-flex whitespace-nowrap rounded-md border px-2.5 py-[5px] text-[10px] font-semibold leading-[1.3] ${tone}`}>{label(status)}</span>;
 }
 export function ErrorBox({ message }: { message: string }) {
   return message ? (
-    <div className="mb-5 flex items-start gap-2.5 overflow-wrap-anywhere rounded-xl border border-danger/30 bg-danger-bg px-[15px] py-[13px] text-[13px] text-danger" role="alert">
+    <div className="mb-5 flex items-start gap-2.5 overflow-wrap-anywhere rounded-lg border border-danger/30 bg-danger-bg px-[15px] py-[13px] text-[13px] text-danger" role="alert">
       <AlertCircle size={18} />
       <span>{message}</span>
     </div>
@@ -22,7 +22,7 @@ export function ErrorBox({ message }: { message: string }) {
 }
 export function Success({ message }: { message: string }) {
   return message ? (
-    <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-success/30 bg-success-bg px-[15px] py-[13px] text-[13px] text-success" role="status">
+    <div className="mb-5 flex items-start gap-2.5 rounded-lg border border-success/30 bg-success-bg px-[15px] py-[13px] text-[13px] text-success" role="status">
       <CheckCircle2 size={18} />
       {message}
     </div>
@@ -30,7 +30,7 @@ export function Success({ message }: { message: string }) {
 }
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-dashed border-border bg-surface px-6 py-[50px] text-center text-muted">
+    <div className="rounded-xl border border-dashed border-border bg-surface px-6 py-[50px] text-center text-muted">
       <Inbox size={30} className="mx-auto mb-2 text-gold" />
       <h3 className="mb-2 font-display text-[22px] font-medium leading-[1.3] text-navy">{title}</h3>
       {children}
@@ -79,7 +79,7 @@ export function Modal({
     return () => el?.close();
   }, []);
   return (
-    <dialog ref={ref} className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[600px] overflow-y-auto rounded-2xl border border-border bg-white p-6 text-navy shadow-[0_22px_70px_rgba(30,45,74,.18)] backdrop:bg-[rgba(18,26,44,.55)] ${className ?? ''}`} onCancel={onClose} aria-labelledby={id}>
+    <dialog ref={ref} className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[600px] overflow-y-auto rounded-xl border border-border bg-white p-6 text-navy shadow-[0_22px_70px_rgba(30,45,74,.18)] backdrop:bg-[rgba(18,26,44,.55)] ${className ?? ''}`} onCancel={onClose} aria-labelledby={id}>
       <div className="mb-[22px] flex items-center justify-between gap-[15px]">
         <h2 className="m-0 font-display text-xl font-semibold text-navy" id={id}>{title}</h2>
         <button className="min-h-9 rounded-lg border-0 bg-transparent p-2 text-muted hover:bg-cream hover:text-navy" onClick={onClose} aria-label="Close dialog">
