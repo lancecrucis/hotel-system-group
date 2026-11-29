@@ -384,7 +384,7 @@ export function Landing() {
           </div>
 
           <div className="relative overflow-hidden rounded-3xl">
-            <img className="aspect-[4/5] h-full w-full object-cover max-[980px]:aspect-[16/10]" src="/images/landing/dining-1280.webp" alt="Restaurant set with white linen beside garden windows" loading="lazy" />
+            <img className="aspect-[4/5] h-full w-full object-cover max-[980px]:aspect-[16/10]" src="/images/landing/dining-1280.jpg" alt="Restaurant set with white linen beside garden windows" loading="lazy" />
             <div className="absolute bottom-4 left-4 right-4 rounded-2xl bg-navy-deep/80 p-4 backdrop-blur-sm">
               <p className="text-sm font-semibold text-white">Tonight’s seating still open</p>
               <p className="mt-1 text-xs text-cream/80">Open daily · Walk-ins welcome · Smart casual</p>
