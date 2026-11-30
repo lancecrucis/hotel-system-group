@@ -34,7 +34,7 @@ export function ForgotPassword() {
 
   return (
     <div className="max-w-[720px]">
-      <PageHeader title="Forgot password" />
+      <PageHeader title="Forgot Password?" />
       <div className="border border-[#c8a783] bg-[#fff8ee] p-[26px] max-[500px]:p-[22px]">
         <ErrorBox message={error} />
         {message && <p className="text-[#70462c]">{message}</p>}
