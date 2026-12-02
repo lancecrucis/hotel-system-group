@@ -18,21 +18,38 @@ export interface ImageExpansionItem {
   ratingCount: number;
 }
 
+function getCardsPerPage() {
+  if (typeof window === 'undefined') return 1;
+  if (window.innerWidth >= 1024) return 3;
+  if (window.innerWidth >= 640) return 2;
+  return 1;
+}
+
 export function ImageExpansionSlider({ items }: { items: ImageExpansionItem[] }) {
   const sliderRef = useRef<HTMLDivElement>(null);
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [cardsPerPage, setCardsPerPage] = useState(() => getCardsPerPage());
+  const [currentPage, setCurrentPage] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
-  const scrollToIndex = (index: number) => {
+  const pageCount = Math.ceil(items.length / cardsPerPage);
+
+  const scrollToPage = (page: number) => {
     const slider = sliderRef.current;
-    const card = slider?.children[index] as HTMLElement | undefined;
+    const cardIndex = Math.min(page * cardsPerPage, Math.max(items.length - cardsPerPage, 0));
+    const card = slider?.children[cardIndex] as HTMLElement | undefined;
     if (!slider || !card) return;
     slider.scrollTo({ left: card.offsetLeft, behavior: 'smooth' });
-    setCurrentIndex(index);
+    setCurrentPage(page);
   };
 
-  const handleNext = () => scrollToIndex((currentIndex + 1) % items.length);
-  const handlePrevious = () => scrollToIndex((currentIndex - 1 + items.length) % items.length);
+  const handleNext = () => scrollToPage((currentPage + 1) % pageCount);
+  const handlePrevious = () => scrollToPage((currentPage - 1 + pageCount) % pageCount);
+
+  useEffect(() => {
+    const onResize = () => setCardsPerPage(getCardsPerPage());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -54,13 +71,14 @@ export function ImageExpansionSlider({ items }: { items: ImageExpansionItem[] })
           const slider = event.currentTarget;
           const card = slider.children[0] as HTMLElement | undefined;
           if (!card) return;
-          setCurrentIndex(Math.round(slider.scrollLeft / (card.offsetWidth + 28)));
+          const cardIndex = Math.round(slider.scrollLeft / (card.offsetWidth + 28));
+          setCurrentPage(Math.min(Math.round(cardIndex / cardsPerPage), pageCount - 1));
         }}
       >
         {items.map((item, index) => (
           <Card
             key={item.id}
-            className="group min-w-[calc(100%-2rem)] snap-start overflow-hidden transition hover:shadow-[0_18px_40px_rgba(30,45,74,0.1)] sm:min-w-[calc(50%-1rem)] lg:min-w-[calc(33.333%-1.25rem)]"
+            className="group min-w-[calc(100%-2rem)] snap-start overflow-hidden transition hover:shadow-[0_18px_40px_rgba(30,45,74,0.1)] sm:min-w-[48%] lg:min-w-[31.8%]"
           >
             <button
               type="button"
@@ -103,14 +121,14 @@ export function ImageExpansionSlider({ items }: { items: ImageExpansionItem[] })
 
       <div className="mt-5 flex items-center justify-between gap-4">
         <div className="flex items-center gap-1.5" aria-label="Room slider position">
-          {items.map((item, index) => (
+          {Array.from({ length: pageCount }).map((_, page) => (
             <button
-              key={item.id}
+              key={page}
               type="button"
-              onClick={() => scrollToIndex(index)}
-              className={`h-1.5 rounded-full transition-all duration-300 ${currentIndex === index ? 'w-8 bg-navy' : 'w-2 bg-border hover:bg-navy/40'}`}
-              aria-label={`Show room ${index + 1}`}
-              aria-current={currentIndex === index ? 'true' : undefined}
+              onClick={() => scrollToPage(page)}
+              className={`h-1.5 rounded-full transition-all duration-300 ${currentPage === page ? 'w-8 bg-navy' : 'w-2 bg-border hover:bg-navy/40'}`}
+              aria-label={`Show room group ${page + 1}`}
+              aria-current={currentPage === page ? 'true' : undefined}
             />
           ))}
         </div>
