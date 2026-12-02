@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, Link } from 'react-router-dom';
+import { MotionConfig } from 'framer-motion';
 import { AuthProvider } from './app/providers/Auth';
 import { useAuth } from './app/providers/AuthContext';
 import { Layout } from './components/layout/Layout';
@@ -104,10 +105,12 @@ export default function App() {
 
 function AppShell() {
   return (
+    <MotionConfig reducedMotion="user">
       <div className="min-h-screen bg-cream font-sans text-sm leading-[1.55] text-navy antialiased">
         <AuthProvider>
           <AppRoutes />
         </AuthProvider>
       </div>
+    </MotionConfig>
   );
 }
