@@ -12,6 +12,15 @@ export function Notifications() {
     [busy, setBusy] = useState(false);
   const notifications = query.data?.notifications ?? [];
   const unreadCount = notifications.filter((notification) => !notification.is_read).length;
+  async function readOne(id: string) {
+  try {
+    await api(`/notifications/${id}/read`, send('PATCH'));
+    query.reload();
+    window.dispatchEvent(new Event('notifications-updated'));
+  } catch (e) {
+    setError((e as Error).message);
+  }
+  }
   async function read() {
     setBusy(true);
     try {
@@ -60,7 +69,17 @@ export function Notifications() {
                   <small className="shrink-0 pt-0.5 text-xs text-[#806348]">{timestamp(n.created_at)}</small>
                 </div>
                 <p className="mb-0 mt-2 text-sm leading-relaxed text-[#70462c]">{n.message}</p>
-                {n.reservation_id && <Link className="mt-3 inline-block text-xs font-semibold text-[#8b3b24] underline decoration-[#c1844c] underline-offset-4 hover:text-[#54220e]" to={`/reservations/${n.reservation_id}`}>View reservation</Link>}
+                {n.reservation_id && (
+                <Link
+                  className="mt-3 inline-block text-xs font-semibold text-[#8b3b24] underline decoration-[#c1844c] underline-offset-4 hover:text-[#54220e]"
+                  to={`/reservations/${n.reservation_id}`}
+                  onClick={() => {
+                  if (!n.is_read) void readOne(n.id);
+               }}
+                  >
+                    View reservation
+                  </Link>
+                )}
               </div>
             </article>
           ))}

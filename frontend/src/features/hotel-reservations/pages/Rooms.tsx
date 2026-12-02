@@ -102,7 +102,9 @@ export function Rooms() {
   const [filters, setFilters] = useState(initial),
     [search, setSearch] = useState(initial),
     [selected, setSelected] = useState<Room | null>(null),
-    [dateOpen, setDateOpen] = useState(false);
+    [dateOpen, setDateOpen] = useState(false),
+    [roomTypeOpen, setRoomTypeOpen] = useState(false),
+    [guestsOpen, setGuestsOpen] = useState(false);
   const query = useQuery<{ rooms: Room[]; room_types: string[] }>(`/hotel/rooms?${new URLSearchParams({ ...search, include_unavailable: 'true' })}`);
   const bookings = useQuery<{ reservations: Reservation[] }>('/reservations?type=hotel', 30000);
   const today = day();
@@ -167,51 +169,109 @@ export function Rooms() {
           query.reload();
         }}
       >
-        <label className="flex min-h-[56px] min-w-0 flex-row items-center gap-2.5 rounded-xl border border-[#eadfce] bg-[#fffaf2] px-3.5 py-2 transition-colors focus-within:border-[#d18a4c] focus-within:ring-2 focus-within:ring-[#e7aa70]/30 max-[500px]:col-span-full">
-          <BedDouble className="shrink-0 text-[#70432b]" size={18} aria-hidden="true" />
-          <span className="relative flex min-w-0 flex-1 flex-col gap-1">
-            <span className="font-sans text-[10px] font-medium leading-tight text-[#806348]">Room type</span>
-            <select
-              className="!min-h-6 !border-0 !bg-transparent !p-0 !pr-5 font-sans text-[13px] font-medium !text-[#54220e] !shadow-none appearance-none focus:!border-0 focus:!outline-none focus:!ring-0 focus:!shadow-none"
-              value={filters.room_type}
-              onChange={(e) => setFilters({ ...filters, room_type: e.target.value })}
-            >
-              <option value="">All room types</option>
-              {query.data?.room_types.map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-              {filters.room_type && !query.data?.room_types.includes(filters.room_type) && (
-                <option value={filters.room_type}>{filters.room_type}</option>
-              )}
-            </select>
-            <ChevronDown className="pointer-events-none absolute bottom-1 right-0 text-[#806348]" size={15} aria-hidden="true" />
-          </span>
-        </label>
+        <div className="relative min-w-0 max-[500px]:col-span-full">
+  <button
+    type="button"
+    className="flex min-h-[56px] w-full min-w-0 items-center gap-2.5 rounded-xl border border-[#eadfce] bg-[#fffaf2] px-3.5 py-2 text-left transition-colors hover:border-[#d18a4c] focus-visible:outline-2 focus-visible:outline-[#8b4d28]"
+    aria-expanded={roomTypeOpen}
+    onClick={() => {
+      setRoomTypeOpen(!roomTypeOpen);
+      setGuestsOpen(false);
+      setDateOpen(false);
+    }}
+  >
+    <BedDouble className="shrink-0 text-[#70432b]" size={18} aria-hidden="true" />
+    <span className="flex min-w-0 flex-1 flex-col gap-1">
+      <span className="font-sans text-[10px] font-medium leading-tight text-[#806348]">
+        Room type
+      </span>
+      <span className="truncate font-sans text-[13px] font-medium text-[#54220e]">
+        {filters.room_type || 'All room types'}
+      </span>
+    </span>
+    <ChevronDown className="shrink-0 text-[#806348]" size={15} aria-hidden="true" />
+  </button>
+
+  {roomTypeOpen && (
+    <div className="absolute left-0 top-[calc(100%+10px)] z-40 max-h-72 w-full overflow-y-auto rounded-xl border border-[#c8a783] bg-[#fffaf2] p-1.5 shadow-[0_18px_50px_rgba(55,24,8,.18)]">
+      <button
+        type="button"
+        className={`w-full rounded-lg px-3 py-2 text-left text-sm text-[#54220e] hover:bg-[#f7e8d2] ${!filters.room_type ? 'bg-[#f3e1c7] font-semibold' : ''}`}
+        onClick={() => {
+          setFilters({ ...filters, room_type: '' });
+          setRoomTypeOpen(false);
+        }}
+      >
+        All room types
+      </button>
+
+      {Array.from(
+        new Set([
+          ...(query.data?.room_types ?? []),
+          ...(filters.room_type ? [filters.room_type] : []),
+        ]),
+      ).map((type) => (
+        <button
+          key={type}
+          type="button"
+          className={`w-full rounded-lg px-3 py-2 text-left text-sm text-[#54220e] hover:bg-[#f7e8d2] ${filters.room_type === type ? 'bg-[#f3e1c7] font-semibold' : ''}`}
+          onClick={() => {
+            setFilters({ ...filters, room_type: type });
+            setRoomTypeOpen(false);
+          }}
+        >
+          {type}
+        </button>
+      ))}
+    </div>
+  )}
+</div>
         <div className="relative flex min-h-[56px] min-w-0 items-center gap-2.5 rounded-xl border border-[#eadfce] bg-[#fffaf2] px-3.5 py-2 transition-colors focus-within:border-[#d18a4c] max-[500px]:col-span-full">
           <CalendarDays className="shrink-0 text-[#70432b]" size={18} aria-hidden="true" />
           <button type="button" className="flex min-h-10 min-w-0 flex-1 items-center justify-between gap-1 border-0 bg-transparent p-0 text-left font-sans text-[12px] font-medium text-[#54220e] focus-visible:outline-2 focus-visible:outline-[#8b4d28]" aria-expanded={dateOpen} aria-label={`Choose check-in ${dateLabel(filters.check_in)} and check-out ${filters.check_out ? dateLabel(filters.check_out) : 'date not selected'}`} onClick={() => setDateOpen(!dateOpen)}><span className="flex min-w-0 flex-col truncate"><span className="text-[9px] font-normal text-[#806348]">Check-in</span><span className="truncate">{dateLabel(filters.check_in)}</span></span><span className="px-1 text-[#a87652]" aria-hidden="true">→</span><span className="flex min-w-0 flex-col truncate"><span className="text-[9px] font-normal text-[#806348]">Check-out</span><span className="truncate">{filters.check_out ? dateLabel(filters.check_out) : 'Select date'}</span></span><ChevronDown className="shrink-0 text-[#806348]" size={15} /></button>
           {dateOpen && <div className="absolute left-0 top-[calc(100%+10px)] z-30 w-[min(100%,calc(100vw-2rem))] rounded-2xl border border-[#c8a783] bg-[#f3e1c7] p-2.5 shadow-[0_18px_50px_rgba(55,24,8,.18)]"><StayCalendar value={{ checkIn: filters.check_in, checkOut: filters.check_out }} onChange={(value) => setFilters((current) => ({ ...current, check_in: value.checkIn, check_out: value.checkOut }))} /><button type="button" className="mt-3 w-full rounded-xl disabled:cursor-not-allowed disabled:opacity-50" disabled={!filtersReady} onClick={() => setDateOpen(false)}>Done</button></div>}
         </div>
-        <label className="flex min-h-[56px] min-w-0 flex-row items-center gap-2.5 rounded-xl border border-[#eadfce] bg-[#fffaf2] px-3.5 py-2 transition-colors focus-within:border-[#d18a4c] focus-within:ring-2 focus-within:ring-[#e7aa70]/30">
-          <Users className="shrink-0 text-[#70432b]" size={18} aria-hidden="true" />
-          <span className="relative flex min-w-0 flex-1 flex-col gap-1">
-            <span className="font-sans text-[10px] font-medium leading-tight text-[#806348]">Guests</span>
-            <select
-              className="!min-h-6 !border-0 !bg-transparent !p-0 !pr-5 font-sans text-[13px] font-medium !text-[#54220e] !shadow-none appearance-none focus:!border-0 focus:!outline-none focus:!ring-0 focus:!shadow-none"
-              value={filters.guests}
-              onChange={(e) => setFilters({ ...filters, guests: e.target.value })}
-            >
-              {Array.from({ length: 6 }, (_, index) => index + 1).map((count) => (
-                <option key={count} value={count}>
-                  {count} {count === 1 ? 'guest' : 'guests'}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="pointer-events-none absolute bottom-1 right-0 text-[#806348]" size={15} aria-hidden="true" />
-          </span>
-        </label>
+        <div className="relative min-w-0">
+  <button
+    type="button"
+    className="flex min-h-[56px] w-full min-w-0 items-center gap-2.5 rounded-xl border border-[#eadfce] bg-[#fffaf2] px-3.5 py-2 text-left transition-colors hover:border-[#d18a4c] focus-visible:outline-2 focus-visible:outline-[#8b4d28]"
+    aria-expanded={guestsOpen}
+    onClick={() => {
+      setGuestsOpen(!guestsOpen);
+      setRoomTypeOpen(false);
+      setDateOpen(false);
+    }}
+  >
+    <Users className="shrink-0 text-[#70432b]" size={18} aria-hidden="true" />
+    <span className="flex min-w-0 flex-1 flex-col gap-1">
+      <span className="font-sans text-[10px] font-medium leading-tight text-[#806348]">
+        Guests
+      </span>
+      <span className="font-sans text-[13px] font-medium text-[#54220e]">
+        {filters.guests} {filters.guests === '1' ? 'guest' : 'guests'}
+      </span>
+    </span>
+    <ChevronDown className="shrink-0 text-[#806348]" size={15} aria-hidden="true" />
+  </button>
+
+  {guestsOpen && (
+    <div className="absolute left-0 top-[calc(100%+10px)] z-40 w-full rounded-xl border border-[#c8a783] bg-[#fffaf2] p-1.5 shadow-[0_18px_50px_rgba(55,24,8,.18)]">
+      {Array.from({ length: 6 }, (_, index) => index + 1).map((count) => (
+        <button
+          key={count}
+          type="button"
+          className={`w-full rounded-lg px-3 py-2 text-left text-sm text-[#54220e] hover:bg-[#f7e8d2] ${filters.guests === String(count) ? 'bg-[#f3e1c7] font-semibold' : ''}`}
+          onClick={() => {
+            setFilters({ ...filters, guests: String(count) });
+            setGuestsOpen(false);
+          }}
+        >
+          {count} {count === 1 ? 'guest' : 'guests'}
+        </button>
+      ))}
+    </div>
+  )}
+</div>
         <button className="flex min-h-[56px] items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#d18a4c] bg-[#d18a4c] px-5 font-sans text-[13px] font-semibold text-[#54220e] shadow-sm transition hover:border-[#e3a366] hover:bg-[#e3a366] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fff8ee] disabled:cursor-wait disabled:opacity-70" disabled={query.loading || !filtersReady}>
           <span>Find a room</span><Search size={17} aria-hidden="true" />
         </button>

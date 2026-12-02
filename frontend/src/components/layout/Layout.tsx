@@ -18,11 +18,17 @@ import {
 import { useAuth } from '../../app/providers/AuthContext';
 import { useQuery } from '../../hooks/useQuery';
 import type { Notice } from '../../types/models';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ErrorBox } from '../ui/common';
 
 function NotificationLink() {
-  const { data } = useQuery<{ notifications: Notice[] }>('/notifications', 30000);
+  const { data, reload } = useQuery<{ notifications: Notice[] }>('/notifications', 30000);
+
+  useEffect(() => {
+    const refresh = () => reload();
+    window.addEventListener('notifications-updated', refresh);
+    return () => window.removeEventListener('notifications-updated', refresh);
+  }, [reload]);
   const count = data?.notifications.filter((n) => !n.is_read).length ?? 0;
   return (
     <NavLink className="relative p-2 text-[#f3e1c7] transition-colors hover:text-white" to="/notifications" aria-label="Notifications" title="Notifications">

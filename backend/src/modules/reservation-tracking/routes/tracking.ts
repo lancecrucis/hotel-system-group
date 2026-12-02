@@ -539,6 +539,16 @@ trackingRouter.patch(
     res.json({ ok: true });
   }),
 );
+trackingRouter.patch(
+  '/notifications/:id/read',
+  route(async (req, res) => {
+    await pool.query(
+      'UPDATE notifications SET is_read=true WHERE id=$1 AND user_id=$2',
+      [req.params.id, req.user!.id],
+    );
+    res.json({ ok: true });
+  }),
+);
 trackingRouter.get(
   '/dashboard',
   requireStaff,
