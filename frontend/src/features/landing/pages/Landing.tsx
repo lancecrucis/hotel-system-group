@@ -13,9 +13,11 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import { useQuery } from '../../../hooks/useQuery';
+import { useAuth } from '../../../app/providers/AuthContext';
 import type { Room, Settings } from '../../../types/models';
 import { day, money } from '../../../utils/format';
 import { LandingNav } from '../components/LandingNav';
+import { ChatWidget } from '../components/ChatWidget';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import {
@@ -244,6 +246,7 @@ function HeroSearch() {
 export function Landing() {
   const rooms = useQuery<{ rooms: Room[] }>('/hotel/rooms?guests=1');
   const settings = useQuery<{ settings: Settings }>('/restaurant/settings');
+  const { user, loading } = useAuth();
   const { hash } = useLocation();
   useEffect(() => {
     if (!hash) return;
@@ -484,6 +487,12 @@ export function Landing() {
           © {new Date().getFullYear()} {HOTEL_NAME} Hotel & Restaurant · Tagaytay, Cavite
         </div>
       </footer>
+
+      {!loading && (user?.role === 'customer' ? (
+        <ChatWidget key="agent" mode="agent" />
+      ) : !user ? (
+        <ChatWidget key="guest" mode="guest" />
+      ) : null)}
     </div>
   );
 }
