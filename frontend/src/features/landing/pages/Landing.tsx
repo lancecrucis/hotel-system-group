@@ -294,7 +294,7 @@ export function Landing() {
         <div className="relative z-10 mx-auto w-full max-w-[1280px] px-8 pb-16 pt-28 max-[820px]:px-5 max-[820px]:pb-10 max-[820px]:pt-24">
           <Reveal trigger="mount" delay={0.05} y={16}>
             <p className="mb-4 text-xs font-semibold uppercase tracking-[0.16em] text-gold-soft">
-              Tagaytay · Boutique hotel & restaurant
+              Tagaytay hotel &amp; restaurant
             </p>
           </Reveal>
           <Reveal trigger="mount" delay={0.16} y={20}>
