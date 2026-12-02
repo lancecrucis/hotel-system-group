@@ -261,6 +261,11 @@ try {
        SELECT id FROM reservations WHERE reservation_reference LIKE 'DEMO-CROWD-%'
      )`,
   );
+  await c.query(
+    `DELETE FROM notifications WHERE reservation_id IN (
+       SELECT id FROM reservations WHERE reservation_reference LIKE 'DEMO-CROWD-%'
+     )`,
+  );
   await c.query(`DELETE FROM reservations WHERE reservation_reference LIKE 'DEMO-CROWD-%'`);
 
   async function seedCrowdBlock(
