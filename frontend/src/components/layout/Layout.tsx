@@ -136,7 +136,7 @@ export function Layout() {
                         <div className="flex h-7 w-7 items-center justify-center rounded-full border border-gold text-xs">
                       {user.first_name.charAt(0).toUpperCase()}
                         </div>
-                  )}
+                      )}
                       <span>{user.first_name}</span>
                     </Link>
                   )}
