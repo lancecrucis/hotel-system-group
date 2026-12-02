@@ -1,7 +1,19 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronDown } from 'lucide-react';
+import {
+  BadgeCheck,
+  CalendarClock,
+  CalendarDays,
+  ChevronDown,
+  Clock,
+  Contact,
+  LoaderCircle,
+  RefreshCw,
+  Timer,
+  UsersRound,
+  UtensilsCrossed,
+} from 'lucide-react';
 import { useQuery } from '../../../hooks/useQuery';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { api, send } from '../../../services/client';
@@ -9,6 +21,23 @@ import type { Settings, Reservation } from '../../../types/models';
 import { ErrorBox } from '../../../components/ui/common';
 import { ContactFields } from '../../hotel-reservations/components/ContactFields';
 import { day } from '../../../utils/format';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
+
+function toDate(value: string) {
+  return value ? new Date(`${value}T12:00:00`) : undefined;
+}
+
+function toISO(date: Date | undefined) {
+  return date ? format(date, 'yyyy-MM-dd') : '';
+}
 
 interface Slot {
   start_time: string;
@@ -141,7 +170,7 @@ function WheelColumn({
               active
                 ? 'font-semibold text-[#3a1503]'
                 : enabled
-                  ? 'text-[#8a6b53] hover:text-[#54220e]'
+                  ? 'text-[#8a6b53] hover:text-[#1e2d4a]'
                   : 'cursor-not-allowed text-[#d6c6b2]'
             }`}
             style={{ height: WHEEL_ITEM }}
@@ -253,10 +282,10 @@ function TimeWheel({
     if (snapped !== null) onChange(toClock(snapped, minute, nextPeriod));
   }
 
-  const fieldClass = `flex !min-h-[44px] w-full items-center justify-between gap-2 !rounded-[10px] !border !px-4 !py-2 !font-sans !text-sm text-left focus:!outline-none focus:!ring-2 disabled:cursor-not-allowed ${
+  const fieldClass = `flex !min-h-[44px] w-full items-center justify-between gap-2 !rounded-lg !border !px-4 !py-2 !font-sans !text-sm text-left focus:!outline-none focus:!ring-2 disabled:cursor-not-allowed ${
     unavailable
       ? '!border-[#b42318] !bg-[#fff1f0] !text-[#8f1d14] focus:!border-[#b42318] focus:!ring-[#b42318]/20'
-      : '!border-[#b99673] !bg-transparent !text-[#54220e] focus:!border-[#642c14] focus:!ring-[#642c14]/20'
+      : '!border-[#d4c4b0] !bg-transparent !text-[#1e2d4a] focus:!border-[#1e2d4a] focus:!ring-[#1e2d4a]/20'
   }`;
 
   return (
@@ -271,19 +300,19 @@ function TimeWheel({
         aria-describedby={unavailable ? 'dining-time-error' : 'dining-time-help'}
         onClick={() => setOpen((current) => !current)}
       >
-        <span className={value ? undefined : 'text-[#8a7561]'}>{value ? displayTime(value) : 'Choose a time'}</span>
+        <span className={value ? undefined : 'text-[#5a6578]'}>{value ? displayTime(value) : 'Choose a time'}</span>
         <ChevronDown
           aria-hidden="true"
           size={16}
-          className={`shrink-0 text-[#8a7561] transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`shrink-0 text-[#5a6578] transition-transform ${open ? 'rotate-180' : ''}`}
         />
       </button>
       {open && !disabled && (
-        <div className="absolute left-0 right-0 top-[calc(100%+4px)] z-30 overflow-hidden rounded-[10px] border border-[#b99673] bg-[#fff8ee] shadow-[0_10px_24px_rgba(84,34,14,0.18)]">
+        <div className="absolute left-0 right-0 top-[calc(100%+4px)] z-30 overflow-hidden rounded-lg border border-[#d4c4b0] bg-[#ffffff] shadow-[0_10px_24px_rgba(84,34,14,0.18)]">
           <div className="relative">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute left-2 right-2 top-1/2 -translate-y-1/2 rounded-[6px] border border-[#c8a783] bg-[#f2e4d0]"
+              className="pointer-events-none absolute left-2 right-2 top-1/2 -translate-y-1/2 rounded-[6px] border border-[#d4c4b0] bg-[#f2e4d0]"
               style={{ height: WHEEL_ITEM }}
             />
             <div className="relative flex items-center justify-center px-4">
@@ -440,147 +469,188 @@ export function Dining() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-160px)] bg-[#f9f3e7]">
-      <div className="mb-6 h-[190px] overflow-hidden border border-[#c8a783] bg-[#ead5b8] max-[500px]:h-[140px]">
-        <img className="block h-full w-full object-cover object-[center_53%]" src="/images/dining-food.png" alt="Plated dish being served in the restaurant" />
-      </div>
-      <div className="mx-auto mb-5 flex max-w-[820px] items-baseline justify-between gap-4 max-[500px]:items-start max-[500px]:flex-col">
-        <h1 className="m-0 font-['Gelasio'] text-[32px] font-normal leading-[1.15] tracking-[-.5px] text-[#441901]">Reserve a table</h1>
-        <span className="font-serif text-sm text-[#70462c]">1-hour dining · 30-minute table reset</span>
-      </div>
-      <form className="mx-auto max-w-[820px] border border-[#c8a783] bg-[#fff8ee] p-[26px] max-[500px]:p-[19px]" onSubmit={book}>
-        <div className="grid grid-cols-3 gap-[18px] max-[700px]:grid-cols-2 max-[500px]:grid-cols-1">
-          <label className="flex flex-col gap-[7px] font-serif text-sm text-[#54220e]">
-            Dining date
-            <input
-              className="!min-h-[44px] !rounded-[10px] !border !border-[#b99673] !bg-transparent !px-4 !py-2 !font-sans !text-sm text-[#54220e] focus:!border-[#642c14] focus:!outline-none focus:!ring-2 focus:!ring-[#642c14]/20"
-              type="date"
-              required
-              min={day()}
-              value={date}
-              disabled={busy || checking}
-              onChange={(e) => {
-                setDate(e.target.value);
-                clearAvailability();
-              }}
-            />
-          </label>
-          <label className="flex flex-col gap-[7px] font-serif text-sm text-[#54220e]">
-            Guests
-            <input
-              className="!min-h-[44px] !rounded-[10px] !border !border-[#b99673] !bg-transparent !px-4 !py-2 !font-sans !text-sm text-[#54220e] focus:!border-[#642c14] focus:!outline-none focus:!ring-2 focus:!ring-[#642c14]/20"
-              type="number"
-              required
-              min={1}
-              max={maxGuests}
-              value={guests}
-              disabled={busy || checking}
-              onChange={(e) => {
-                const next = e.target.value;
-                const capped = maxGuests != null && Number(next) > maxGuests ? String(maxGuests) : next;
-                setGuests(capped);
-                clearAvailability();
-              }}
-            />
-            {time && slotMax != null ? (
-              <span id="dining-guests-help" className="font-sans text-xs text-[#7d746b]">
-                {slotMax > 0
-                  ? `Max ${slotMax} guest${slotMax === 1 ? '' : 's'} at ${displayTime(time)}`
-                  : `No larger parties open at ${displayTime(time)}`}
-              </span>
-            ) : (
-              <span id="dining-guests-help" className="font-sans text-xs text-[#7d746b]">
-                {settingsMax} guests max · drops for busy times
-              </span>
-            )}
-          </label>
-          <label className="flex flex-col gap-[7px] font-serif text-sm text-[#54220e] max-[700px]:col-span-full">
-            Preferred time
-            <TimeWheel
-              value={time}
-              options={
-                restaurantSettings.data
-                  ? startTimes(restaurantSettings.data.settings.opening_time, restaurantSettings.data.settings.closing_time)
-                  : []
-              }
-              unavailable={timeUnavailable}
-              disabled={busy || checking || restaurantSettings.loading || !restaurantSettings.data}
-              onChange={(next) => {
-                setTime(next);
-                clearAvailability();
-              }}
-            />
-            {timeUnavailable ? (
-              <span id="dining-time-error" className="font-sans text-xs font-medium text-[#b42318]" role="alert">
-                Fully booked at {displayTime(time)} ({time}). Choose another time, then check again.
-              </span>
-            ) : (
-              <span id="dining-time-help" className="font-sans text-xs text-[#7d746b]">Times are offered every 30 minutes.</span>
-            )}
-          </label>
+    <div className="min-h-[calc(100vh-160px)] bg-cream">
+      <div className="mx-auto max-w-[820px] overflow-hidden rounded-3xl border border-border-soft bg-surface">
+        <div className="h-[200px] overflow-hidden max-[500px]:h-[140px]">
+          <img className="block h-full w-full object-cover object-[center_53%]" src="/images/dining-food.jpg" alt="Plated dish being served in the restaurant" />
         </div>
-        {restaurantSettings.error && <ErrorBox message={restaurantSettings.error} />}
-        <button
-          type="button"
-          className="mt-5 min-h-11 w-full rounded-[9px] border-0 bg-[#642c14] px-4 py-2 font-['Crimson_Text'] text-xl font-bold text-[#fff8ed] hover:bg-[#54220e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#642c14] disabled:cursor-not-allowed disabled:bg-[#d4c4b0] disabled:text-[#8a7561] disabled:hover:bg-[#d4c4b0]"
-          onClick={() => void checkAvailability()}
-          disabled={checking || busy || restaurantSettings.loading || !date || !guests || !time}
-        >
-          Show available times
-        </button>
-        {searchError && <ErrorBox message={searchError} />}
-        {searched && availability && slot?.available && (
-          <div className="mt-5 rounded-xl border border-[#c9d9ca] bg-[#f2f8f2] p-4" role="status" aria-live="polite">
-            <p className="m-0 font-sans text-sm font-semibold text-[#315d3a]">A table is available</p>
-            <p className="mb-0 mt-1 font-sans text-sm text-[#425748]">
-              {slot.tables.filter((table) => table.available && table.capacity >= guestCount).length} suitable tables for {guestCount} {guestCount === 1 ? 'guest' : 'guests'} on {new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} at {displayTime(time)} ({time}). Dining ends at {displayTime(slot.end_time)} ({slot.end_time.slice(0, 5)}).
-            </p>
-          </div>
-        )}
-        {searched && availability && !slot?.available && (
-          <div className="mt-5 rounded-xl border border-[#e6aaa5] bg-[#fff1f0] p-4 text-sm text-[#8f1d14]" role="alert" aria-live="polite">
-            {slot ? `No table is available for ${guestCount} ${guestCount === 1 ? 'guest' : 'guests'} at ${displayTime(time)} (${time}). You can’t reserve this time; choose another time and check again.` : 'That time is not an available reservation slot. Choose a time on the hour or half-hour during opening hours.'}
-          </div>
-        )}
-        <ErrorBox message={error} />
-        {user && slot?.available ? (
-          <>
-            <div className="my-7 border-t border-[#d8bfa0]" />
-            <h2 className="mb-[18px] font-['Gelasio'] text-[22px] font-normal text-[#441901]">Contact details</h2>
-            <div className="grid grid-cols-2 gap-[18px] max-[500px]:grid-cols-1">
-              <ContactFields />
+        <div className="p-8 max-[500px]:p-5">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="section-label">Restaurant</p>
+              <h1 className="mt-2 text-4xl leading-tight text-navy max-[640px]:text-3xl">Reserve a table</h1>
+              <p className="mt-2 flex flex-wrap items-center gap-3 text-sm text-muted">
+                <span className="inline-flex items-center gap-1.5"><Clock size={14} className="text-gold" /> 1-hour dining</span>
+                <span className="inline-flex items-center gap-1.5"><RefreshCw size={14} className="text-gold" /> 30-minute table reset</span>
+                <span className="inline-flex items-center gap-1.5"><UtensilsCrossed size={14} className="text-gold" /> Instant confirmation</span>
+              </p>
             </div>
-            <div className="mt-6 flex flex-col items-stretch gap-3">
-              <span className="text-xs text-[#70462c]">Your table is confirmed as soon as you reserve. Pay at the restaurant when you arrive.</span>
-              <button className="min-h-11 w-full rounded-[9px] border-0 bg-[#642c14] px-4 py-2 font-['Crimson_Text'] text-xl font-bold text-[#fff8ed] hover:bg-[#54220e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#642c14] disabled:cursor-not-allowed disabled:bg-[#bba896]" disabled={busy || !slot?.available || !date || !guests}>
-                {busy ? 'Booking your table…' : 'Reserve table'}
-              </button>
+            <Badge variant="gold">Walk-ins welcome</Badge>
+          </div>
+
+          <Card className="p-0">
+            <CardContent className="p-6">
+              <div className="grid grid-cols-3 gap-4 max-[700px]:grid-cols-2 max-[500px]:grid-cols-1">
+                <div className="flex flex-col gap-1.5">
+                  <Label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
+                    <CalendarDays size={13} /> Dining date
+                  </Label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <button
+                        type="button"
+                        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-border bg-white px-3.5 py-2 text-left text-sm text-navy transition hover:border-navy/30"
+                        disabled={busy || checking}
+                      >
+                        <span>{date ? new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : 'Pick a date'}</span>
+                        <CalendarDays size={16} className="text-muted" />
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={toDate(date)}
+                        onSelect={(selected) => {
+                          if (!selected) return;
+                          setDate(toISO(selected));
+                          clearAvailability();
+                        }}
+                        disabled={(d) => d < new Date(new Date().setHours(0, 0, 0, 0))}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <Label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
+                    <UsersRound size={13} /> Guests
+                  </Label>
+                  <Input
+                    type="number"
+                    required
+                    min={1}
+                    max={maxGuests}
+                    value={guests}
+                    disabled={busy || checking}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      const capped = maxGuests != null && Number(next) > maxGuests ? String(maxGuests) : next;
+                      setGuests(capped);
+                      clearAvailability();
+                    }}
+                  />
+                  <span className="text-xs text-muted">
+                    {time && slotMax != null
+                      ? slotMax > 0
+                        ? `Max ${slotMax} at ${displayTime(time)}`
+                        : `No larger parties at ${displayTime(time)}`
+                      : `${settingsMax} max · drops for busy times`}
+                  </span>
+                </div>
+
+                <div className="flex flex-col gap-1.5 max-[700px]:col-span-full">
+                  <Label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
+                    <Timer size={13} /> Preferred time
+                  </Label>
+                  <TimeWheel
+                    value={time}
+                    options={
+                      restaurantSettings.data
+                        ? startTimes(restaurantSettings.data.settings.opening_time, restaurantSettings.data.settings.closing_time)
+                        : []
+                    }
+                    unavailable={timeUnavailable}
+                    disabled={busy || checking || restaurantSettings.loading || !restaurantSettings.data}
+                    onChange={(next) => {
+                      setTime(next);
+                      clearAvailability();
+                    }}
+                  />
+                  <span className={cn('text-xs', timeUnavailable ? 'font-medium text-danger' : 'text-muted')}>
+                    {timeUnavailable
+                      ? `Fully booked at ${displayTime(time)}. Choose another time.`
+                      : 'Times every 30 minutes.'}
+                  </span>
+                </div>
+              </div>
+              {restaurantSettings.error && <ErrorBox message={restaurantSettings.error} />}
+
+              <Button
+                type="button"
+                className="mt-6 w-full bg-gold text-white hover:bg-gold-hover"
+                onClick={() => void checkAvailability()}
+                disabled={checking || busy || restaurantSettings.loading || !date || !guests || !time}
+              >
+                {checking ? <LoaderCircle className="animate-spin" size={16} /> : <CalendarClock size={16} />}
+                Show available times
+              </Button>
+
+              {searchError && <ErrorBox message={searchError} />}
+              {searched && availability && slot?.available && (
+                <div className="mt-5 rounded-xl border border-success/30 bg-success-bg p-4" role="status" aria-live="polite">
+                  <p className="m-0 flex items-center gap-2 text-sm font-semibold text-success">
+                    <BadgeCheck size={16} /> A table is available
+                  </p>
+                  <p className="mb-0 mt-1 text-sm text-muted">
+                    {slot.tables.filter((table) => table.available && table.capacity >= guestCount).length} suitable tables for {guestCount} {guestCount === 1 ? 'guest' : 'guests'} on {new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} at {displayTime(time)}. Dining ends at {displayTime(slot.end_time)}.
+                  </p>
+                </div>
+              )}
+              {searched && availability && !slot?.available && (
+                <div className="mt-5 rounded-xl border border-danger/30 bg-danger-bg p-4 text-sm text-danger" role="alert" aria-live="polite">
+                  {slot
+                    ? `No table for ${guestCount} at ${displayTime(time)}. Choose another time and check again.`
+                    : 'That time is not an available reservation slot. Choose a time on the hour or half-hour during opening hours.'}
+                </div>
+              )}
+              <ErrorBox message={error} />
+
+              {user && slot?.available ? (
+                <>
+                  <div className="my-7 border-t border-border-soft" />
+                  <h2 className="mb-4 flex items-center gap-2 text-2xl font-semibold text-navy">
+                    <Contact size={20} className="text-gold" /> Contact details
+                  </h2>
+                  <form onSubmit={book}>
+                    <div className="grid grid-cols-2 gap-4 max-[500px]:grid-cols-1">
+                      <ContactFields />
+                    </div>
+                    <div className="mt-6 flex flex-col items-stretch gap-3">
+                      <span className="text-xs text-muted">Your table is confirmed as soon as you reserve. Pay at the restaurant when you arrive.</span>
+                      <Button type="submit" className="w-full bg-gold text-white hover:bg-gold-hover" disabled={busy || !slot?.available || !date || !guests}>
+                        {busy ? 'Booking your table…' : 'Reserve table'}
+                      </Button>
+                    </div>
+                  </form>
+                </>
+              ) : !user && slot?.available ? (
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+                  <Link className="btn-navy no-underline" to="/login" state={{ from: '/dining' }}>
+                    Sign in to reserve
+                  </Link>
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <Card className="mt-5 p-6">
+            <h2 className="mb-1 flex items-center gap-2 text-xl font-semibold text-navy">
+              <Clock size={18} className="text-gold" /> Restaurant hours
+            </h2>
+            <p className="mb-4 text-sm text-muted">Kitchen closes 60 minutes before last seating</p>
+            <div className="grid grid-cols-3 gap-3 max-[500px]:grid-cols-1">
+              {[
+                { label: 'Lunch', value: '11:30 AM – 2:30 PM' },
+                { label: 'Dinner', value: '5:30 PM – 9:00 PM' },
+                { label: 'Last seating', value: '8:00 PM daily' },
+              ].map((row) => (
+                <div key={row.label} className="rounded-xl border border-border-soft bg-cream px-4 py-3 text-center">
+                  <div className="text-sm font-semibold text-navy">{row.label}</div>
+                  <div className="mt-0.5 text-sm text-muted">{row.value}</div>
+                </div>
+              ))}
             </div>
-          </>
-        ) : !user && slot?.available ? (
-          <div className="mt-6 flex items-center justify-between gap-4">
-            <Link className="inline-flex min-h-11 items-center justify-center border border-[#642c14] bg-[#642c14] px-[21px] py-[11px] font-serif font-bold text-[#fff8ee] no-underline hover:bg-[#54220e]" to="/login" state={{ from: '/dining' }}>
-              Sign in to reserve
-            </Link>
-          </div>
-        ) : null}
-      </form>
-      <div className="mx-auto mt-5 max-w-[820px] border border-[#c8a783] bg-[#fff8ee] p-[26px] max-[500px]:p-[19px]">
-        <h2 className="m-0 mb-1 font-['Gelasio'] text-[22px] font-normal text-[#441901]">Restaurant hours</h2>
-        <p className="mb-[14px] font-serif text-sm text-[#70462c]">Kitchen closes 60 minutes before last seating</p>
-        <div className="grid grid-cols-3 gap-[12px] max-[500px]:grid-cols-1">
-          <div className="rounded-[8px] border border-[#e0c9a8] bg-[#f3e6d4] px-4 py-3 text-center">
-            <div className="font-['Crimson_Text'] text-base font-bold text-[#642c14]">Lunch</div>
-            <div className="mt-0.5 font-sans text-sm text-[#7d746b]">11:30 AM – 2:30 PM</div>
-          </div>
-          <div className="rounded-[8px] border border-[#e0c9a8] bg-[#f3e6d4] px-4 py-3 text-center">
-            <div className="font-['Crimson_Text'] text-base font-bold text-[#642c14]">Dinner</div>
-            <div className="mt-0.5 font-sans text-sm text-[#7d746b]">5:30 PM – 9:00 PM</div>
-          </div>
-          <div className="rounded-[8px] border border-[#e0c9a8] bg-[#f3e6d4] px-4 py-3 text-center">
-            <div className="font-['Crimson_Text'] text-base font-bold text-[#642c14]">Last seating</div>
-            <div className="mt-0.5 font-sans text-sm text-[#7d746b]">8:00 PM daily</div>
-          </div>
+          </Card>
         </div>
       </div>
     </div>
