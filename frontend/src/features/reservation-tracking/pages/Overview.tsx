@@ -5,7 +5,6 @@ import { useQuery } from '../../../hooks/useQuery';
 import type { Reservation } from '../../../types/models';
 import { PageHeader, ErrorBox, Loading, Empty } from '../../../components/ui/common';
 import { ReservationTable } from '../components/ReservationTable';
-import { StaffIdentity } from '../components/StaffIdentity';
 import { RoomsBoard } from '../components/RoomsBoard';
 import { dateLabel, money } from '../../../utils/format';
 interface Summary {
@@ -75,7 +74,7 @@ function DeskSection({
           </Link>
         )}
       </div>
-      <div className="overflow-hidden rounded-xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_10px_28px_rgba(84,34,14,.06)]">
+      <div className="overflow-hidden rounded-xl border border-[#e4dfd7] bg-white shadow-[0_10px_28px_rgba(84,34,14,.06)]">
         {reservations.length ? (
           <ReservationTable reservations={reservations} onDone={onDone} />
         ) : (
@@ -89,7 +88,6 @@ function DeskSection({
 }
 /** Hotel desk Today: arrivals, departures, and in-house stays with one-tap actions. */
 function HotelToday() {
-  const { user } = useAuth();
   const stats = useQuery<{ summary: Summary }>('/dashboard', 30000),
     bookings = useQuery<{ reservations: Reservation[] }>('/reservations', 15000),
     s = stats.data?.summary;
@@ -115,13 +113,12 @@ function HotelToday() {
       <PageHeader
         title="Today"
         action={
-          <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-navy bg-navy px-5 py-2.5 text-sm font-semibold text-[#ffffff] no-underline transition-colors hover:bg-[#1e2d4a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]" to="/walk-in">
+          <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#1f7a4d] px-5 py-2.5 text-sm font-semibold text-white no-underline transition-colors hover:bg-[#18633e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]" to="/walk-in">
             <Plus size={17} aria-hidden="true" />
             New walk-in booking
           </Link>
         }
       />
-      {user && <StaffIdentity user={user} />}
       <ErrorBox message={stats.error || bookings.error} />
       <StatCards cards={cards} today={s?.today} />
       {(!stats.data || !bookings.data) && bookings.loading ? (
@@ -158,7 +155,6 @@ function HotelToday() {
 }
 /** Restaurant desk Today: dining reservations by service stage with one-tap actions. */
 function RestaurantToday() {
-  const { user } = useAuth();
   const stats = useQuery<{ summary: Summary }>('/dashboard', 15000),
     bookings = useQuery<{ reservations: Reservation[] }>('/reservations', 15000),
     s = stats.data?.summary;
@@ -188,13 +184,12 @@ function RestaurantToday() {
       <PageHeader
         title="Today"
         action={
-          <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-navy bg-navy px-5 py-2.5 text-sm font-semibold text-[#ffffff] no-underline transition-colors hover:bg-[#1e2d4a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]" to="/walk-in">
+          <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#1f7a4d] px-5 py-2.5 text-sm font-semibold text-white no-underline transition-colors hover:bg-[#18633e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]" to="/walk-in">
             <Plus size={17} aria-hidden="true" />
             New walk-in booking
           </Link>
         }
       />
-      {user && <StaffIdentity user={user} />}
       <ErrorBox message={stats.error || bookings.error} />
       <StatCards cards={cards} today={s?.today} />
       {(!stats.data || !bookings.data) && bookings.loading ? (
@@ -230,7 +225,6 @@ function RestaurantToday() {
 }
 /** Combined operations view for admins; the restaurant desk gets its own Today view. */
 function OperationsOverview() {
-  const { user } = useAuth();
   const stats = useQuery<{ summary: Summary }>('/dashboard', 30000),
     bookings = useQuery<{ reservations: Reservation[] }>('/reservations', 30000),
     s = stats.data?.summary;
@@ -261,13 +255,12 @@ function OperationsOverview() {
       <PageHeader
         title="Operations dashboard"
         action={
-          <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-navy bg-navy px-5 py-2.5 text-sm font-semibold text-[#ffffff] no-underline transition-colors hover:bg-[#1e2d4a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]" to="/walk-in">
+          <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#1f7a4d] px-5 py-2.5 text-sm font-semibold text-white no-underline transition-colors hover:bg-[#18633e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]" to="/walk-in">
             <Plus size={17} aria-hidden="true" />
             New walk-in booking
           </Link>
         }
       />
-      {user && <StaffIdentity user={user} />}
       <ErrorBox message={stats.error || bookings.error} />
       <StatCards cards={cards} today={s?.today} />
       <section aria-labelledby="today-service-heading">
@@ -278,7 +271,7 @@ function OperationsOverview() {
           </div>
           <Link className="pb-1 text-sm font-semibold text-[#8b3b24] underline decoration-[#c1844c] underline-offset-4 hover:text-[#1e2d4a]" to="/reservations">View all reservations</Link>
         </div>
-        <div className="overflow-hidden rounded-xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_10px_28px_rgba(84,34,14,.06)]">
+        <div className="overflow-hidden rounded-xl border border-[#e4dfd7] bg-white shadow-[0_10px_28px_rgba(84,34,14,.06)]">
           {bookings.loading && !bookings.data ? <Loading /> : <ReservationTable reservations={today} onDone={reload} />}
         </div>
       </section>
@@ -287,7 +280,7 @@ function OperationsOverview() {
           <p className="mb-1 text-sm font-medium text-[#5a6578]">Latest activity</p>
           <h2 id="recent-bookings-heading" className="m-0 !font-sans text-xl !font-semibold tracking-[-.025em] text-[#1e2d4a]">Recent reservations</h2>
         </div>
-        <div className="overflow-hidden rounded-xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_10px_28px_rgba(84,34,14,.06)]">
+        <div className="overflow-hidden rounded-xl border border-[#e4dfd7] bg-white shadow-[0_10px_28px_rgba(84,34,14,.06)]">
           <ReservationTable reservations={bookings.data?.reservations.slice(0, 6) ?? []} onDone={reload} />
         </div>
       </section>

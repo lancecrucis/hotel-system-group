@@ -69,7 +69,7 @@ export function ReservationStatusHistory({ reservations, active, onChange }: Pro
               className={[
                 'flex min-h-[100px] flex-col items-start justify-between rounded-xl border p-3.5 text-left transition',
                 selected
-                  ? 'border-navy bg-navy text-white shadow-[0_10px_28px_rgba(30,45,74,0.18)]'
+                  ? 'border-[#1f7a4d] bg-[#1f7a4d] text-white shadow-[0_10px_28px_rgba(31,122,77,0.18)]'
                   : 'border-border-soft bg-surface text-navy hover:border-gold hover:bg-cream',
               ].join(' ')}
             >

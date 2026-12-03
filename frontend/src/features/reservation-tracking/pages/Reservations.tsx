@@ -148,7 +148,7 @@ export function Reservations() {
 
             <button
               className={[
-                'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-navy px-5 text-sm font-semibold text-white transition-colors hover:bg-navy-deep',
+                'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#1f7a4d] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#18633e]',
                 isCustomer ? '' : 'max-[900px]:col-span-2 max-[500px]:col-span-1',
               ].join(' ')}
             >

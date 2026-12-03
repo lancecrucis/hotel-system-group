@@ -186,9 +186,55 @@ export function ReservationDetail() {
           </div>
         </div>
       )}
+      {staff && (
+        <div className="mb-5">
+          <OperationsActions
+            reservationType={r.reservation_type}
+            status={r.status}
+            role={user!.role}
+            busy={busy}
+            utilityActions={[
+              ...(canEdit
+                ? [{
+                    key: 'edit',
+                    title: 'Edit reservation details',
+                    description: 'Update guest information, party size, requests, or assignment.',
+                    onClick: () => { setError(''); setEditing(true); },
+                  }]
+                : []),
+              ...(canReschedule
+                ? [{
+                    key: 'reschedule',
+                    title: 'Reschedule reservation',
+                    description: 'Change the stay dates or dining time.',
+                    onClick: () => {
+                      setError('');
+                      setSchedule(
+                        r.hotel
+                          ? { check_in: r.hotel.check_in, check_out: r.hotel.check_out, reservation_date: '', start_time: '' }
+                          : {
+                              check_in: '',
+                              check_out: '',
+                              reservation_date: r.restaurant!.reservation_date,
+                              start_time: r.restaurant!.start_time.slice(0, 5),
+                            },
+                      );
+                      setRescheduling(true);
+                    },
+                  }]
+                : []),
+            ]}
+            onStatus={(next) => {
+              setError('');
+              setNote('');
+              setAction(next);
+            }}
+          />
+        </div>
+      )}
       <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(290px,.75fr)] items-start gap-[18px] max-[1200px]:grid-cols-1">
         <div className="flex flex-col gap-3">
-          <section className="border border-[#d4c4b0] bg-[#ffffff] p-[26px]">
+          <section className="border border-[#e4dfd7] bg-white p-[26px] shadow-[0_8px_24px_rgba(84,34,14,.04)]">
             <div className="flex items-center justify-between gap-4">
               <h2>Reservation details</h2>
               <Badge status={r.status} />
@@ -317,7 +363,7 @@ export function ReservationDetail() {
             <ol className="relative ml-1 list-none space-y-5 border-l-2 border-[#ddd] pl-7">
               {history.map((h) => (
                 <li key={h.id}>
-              <span className="absolute -left-[15px] grid h-7 w-7 place-items-center rounded-full border-2 border-[#1e2d4a] bg-[#1e2d4a] text-white">
+              <span className="absolute -left-[15px] grid h-7 w-7 place-items-center rounded-full border-2 border-[#1f7a4d] bg-[#1f7a4d] text-white">
                     <Check size={12} />
                   </span>
                   <div className="flex flex-wrap items-center justify-between gap-1">
@@ -338,7 +384,7 @@ export function ReservationDetail() {
               {stages.map((stage, index) => {
                 const current = !stopped && !stage.done && !stages.slice(index + 1).some((later) => later.done);
                 return <li key={stage.key} className="flex items-start gap-3" aria-current={current ? 'step' : undefined}>
-                  <span className={`relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 text-[11px] font-bold ${stage.done || current ? 'border-[#1e2d4a] bg-[#1e2d4a] text-white' : 'border-[#d4c4b0] bg-[#ffffff] text-[#5a6578]'}`}>{stage.done ? <Check size={15} /> : index + 1}</span>
+                  <span className={`relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 text-[11px] font-bold ${stage.done || current ? 'border-[#1f7a4d] bg-[#1f7a4d] text-white' : 'border-[#d4c4b0] bg-white text-[#5a6578]'}`}>{stage.done ? <Check size={15} /> : index + 1}</span>
                   <div className="flex flex-col"><strong className={stage.done || current ? 'text-[#1e2d4a]' : 'text-[#9b8064]'}>{stage.name}</strong>{stage.detail && <small className="font-semibold text-[#1e2d4a]">{stage.detail}</small>}{stage.event && <small>{timestamp(stage.event.changed_at)}</small>}{current && !stage.event && <small>Up next</small>}</div>
                 </li>;
               })}
@@ -398,7 +444,7 @@ export function ReservationDetail() {
               ['confirmed', 'checked_in'].includes(r.status) &&
               balance > 0 && (
                 <button
-                  className="print:hidden w-full border border-[#1e2d4a] bg-[#1e2d4a] px-4 py-2 text-xs font-semibold text-[#ffffff] hover:bg-[#1e2d4a]"
+                  className="print:hidden w-full border border-[#1f7a4d] bg-[#1f7a4d] px-4 py-2 text-xs font-semibold text-white hover:bg-[#18633e]"
                   onClick={() => {
                     setError('');
                     setPayAmount(balance.toFixed(2));
@@ -445,48 +491,6 @@ export function ReservationDetail() {
               </div>
             )}
           </section>
-          <OperationsActions
-            reservationType={r.reservation_type}
-            status={r.status}
-            role={user!.role}
-            busy={busy}
-            utilityActions={[
-              ...(canEdit
-                ? [{
-                    key: 'edit',
-                    title: 'Edit reservation details',
-                    description: 'Update guest information, party size, requests, or assignment.',
-                    onClick: () => { setError(''); setEditing(true); },
-                  }]
-                : []),
-              ...(canReschedule
-                ? [{
-                    key: 'reschedule',
-                    title: 'Reschedule reservation',
-                    description: 'Change the stay dates or dining time.',
-                    onClick: () => {
-                      setError('');
-                      setSchedule(
-                        r.hotel
-                          ? { check_in: r.hotel.check_in, check_out: r.hotel.check_out, reservation_date: '', start_time: '' }
-                          : {
-                              check_in: '',
-                              check_out: '',
-                              reservation_date: r.restaurant!.reservation_date,
-                              start_time: r.restaurant!.start_time.slice(0, 5),
-                            },
-                      );
-                      setRescheduling(true);
-                    },
-                  }]
-                : []),
-            ]}
-            onStatus={(next) => {
-              setError('');
-              setNote('');
-              setAction(next);
-            }}
-          />
         </div>
       </div>
       {rescheduling && (
@@ -530,7 +534,7 @@ export function ReservationDetail() {
                   : `Your dining reservation ${r.reservation_reference} was moved to ${schedule.reservation_date} at ${schedule.start_time}.`
               }
             />
-            <button className="w-full rounded-lg border border-navy bg-navy px-5 py-3 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy}>
+            <button className="w-full rounded-lg border border-[#1f7a4d] bg-[#1f7a4d] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#18633e] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy}>
               {busy ? 'Saving new schedule…' : 'Save new schedule'}
             </button>
           </form>
@@ -569,7 +573,7 @@ export function ReservationDetail() {
               title="Reservation details updated"
               message={`The front desk updated reservation ${r.reservation_reference}.`}
             />
-            <button className="w-full rounded-lg border border-navy bg-navy px-5 py-3 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy}>{busy ? 'Saving changes…' : 'Save reservation changes'}</button>
+            <button className="w-full rounded-lg border border-[#1f7a4d] bg-[#1f7a4d] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#18633e] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy}>{busy ? 'Saving changes…' : 'Save reservation changes'}</button>
           </form>
         </Modal>
       )}

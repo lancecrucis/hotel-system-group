@@ -3,13 +3,16 @@ import type { ReactNode } from 'react';
 import { X, AlertCircle, CheckCircle2, Inbox } from 'lucide-react';
 import { label } from '../../utils/format';
 export function Badge({ status }: { status: string }) {
-  const tone = ['checked_in', 'seated', 'admin', 'hotel_staff', 'restaurant_staff', 'confirmed', 'completed', 'paid'].includes(status)
-    ? 'border-navy bg-navy text-white'
-    : ['pending', 'arrived', 'refunded', 'partially_refunded'].includes(status)
-      ? 'border-gold/40 bg-gold/10 text-navy'
-      : ['cancelled', 'no_show', 'maintenance', 'expired'].includes(status)
+  // Status colors for hotel ops: green = good/active, amber = waiting, red = closed/bad.
+  const tone = ['confirmed', 'completed', 'checked_in', 'checked_out', 'seated', 'paid', 'inspected', 'clean'].includes(status)
+    ? 'border-[#1f7a4d]/35 bg-[#e8f6ee] text-[#1f7a4d]'
+    : ['pending', 'arrived', 'refunded', 'partially_refunded', 'cleaning', 'dirty'].includes(status)
+      ? 'border-[#b08d57]/40 bg-[#f8f1e4] text-[#7a5a2e]'
+      : ['cancelled', 'no_show', 'maintenance', 'expired', 'out_of_order'].includes(status)
         ? 'border-danger/30 bg-danger-bg text-danger'
-        : 'border-border bg-cream text-navy';
+        : status === 'admin' || status === 'hotel_staff' || status === 'restaurant_staff' || status === 'customer'
+          ? 'border-[#d4c4b0] bg-white text-[#1e2d4a]'
+          : 'border-border bg-cream text-navy';
   return <span className={`inline-flex whitespace-nowrap rounded-md border px-2.5 py-[5px] text-[10px] font-semibold leading-[1.3] ${tone}`}>{label(status)}</span>;
 }
 export function ErrorBox({ message }: { message: string }) {

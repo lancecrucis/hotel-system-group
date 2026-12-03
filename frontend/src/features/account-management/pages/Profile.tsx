@@ -109,56 +109,69 @@ export function Profile() {
   return (
     <>
       <PageHeader title="Profile" />
-      <div className="max-w-[720px] border border-[#d4c4b0] bg-[#ffffff] p-[26px] max-[500px]:p-[19px]">
+      <div className="max-w-[720px] rounded-xl border border-[#e4dfd7] bg-white p-[26px] shadow-[0_10px_28px_rgba(84,34,14,.06)] max-[500px]:p-[19px]">
         <ErrorBox message={error} />
         <Success message={message} />
-        <section className="mb-6 flex items-center gap-5 border-b border-[#e4cfb5] pb-6">
+        <section className="mb-6 flex items-center gap-5 border-b border-[#e8edf5] pb-6">
   {user!.profile_image ? (
     <img
-      className="h-24 w-24 shrink-0 rounded-full border border-[#d4c4b0] object-cover"
+      className="h-24 w-24 shrink-0 rounded-full border-2 border-[#b08d57] object-cover"
       src={user!.profile_image}
       alt="Your profile"
     />
   ) : (
-    <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border border-[#d4c4b0] bg-[#f4f1ec] font-sans text-3xl text-[#5a6578]">
+    <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-2 border-[#b08d57] bg-[#f4f1ec] font-sans text-3xl text-[#5a6578]">
       {user!.first_name.charAt(0).toUpperCase()}
     </div>
   )}
 
   <div>
-    <h2>Profile picture</h2>
-    <p>JPG, PNG, or WebP, up to 12 MB.</p>
-
-    <input
-      ref={photoInput}
-      className="sr-only"
-      type="file"
-      accept="image/jpeg,image/png,image/webp"
-      aria-label="Choose a profile picture"
-      onChange={(event) =>
-        void updatePhoto(event.currentTarget.files?.[0] ?? null)
-      }
-    />
-
-    <button
-      type="button"
-      disabled={photoBusy}
-      onClick={() => photoInput.current?.click()}
-    >
-      {photoBusy ? 'Saving…' : user!.profile_image ? 'Change photo' : 'Add photo'}
-    </button>
-
-    {user!.profile_image && (
-      <button
-        type="button"
-        disabled={photoBusy}
-        onClick={() => void updatePhoto(null)}
-      >
-        Remove
-      </button>
-    )}
+    <p className="m-0 text-xs font-semibold uppercase tracking-[.12em] text-[#b08d57]">
+      {user!.role === 'admin' ? 'Administrator' : user!.role === 'hotel_staff' ? 'Hotel front desk' : user!.role === 'restaurant_staff' ? 'Restaurant desk' : 'Guest account'}
+    </p>
+    <h2 className="mb-1 mt-1 font-sans text-2xl font-semibold text-[#1e2d4a]">
+      {user!.first_name} {user!.last_name}
+    </h2>
+    <p className="m-0 text-sm text-[#5a6578]">{user!.email}</p>
+    <p className="mb-0 mt-1 font-mono text-[11px] tracking-wide text-[#5a6578]">
+      Staff ID {user!.id.replace(/-/g, '').slice(0, 8).toUpperCase()}
+    </p>
   </div>
-  </section>
+</section>
+        <section className="mb-6 border-b border-[#e8edf5] pb-6">
+          <h2 className="mb-1 font-sans text-lg font-semibold text-[#1e2d4a]">Profile picture</h2>
+          <p className="mb-3 text-sm text-[#5a6578]">JPG, PNG, or WebP, up to 12 MB.</p>
+          <input
+            ref={photoInput}
+            className="sr-only"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            aria-label="Choose a profile picture"
+            onChange={(event) =>
+              void updatePhoto(event.currentTarget.files?.[0] ?? null)
+            }
+          />
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="rounded-lg border border-[#1f7a4d] bg-[#1f7a4d] px-4 py-2 text-sm font-semibold text-white hover:bg-[#18633e] disabled:opacity-50"
+              disabled={photoBusy}
+              onClick={() => photoInput.current?.click()}
+            >
+              {photoBusy ? 'Saving…' : user!.profile_image ? 'Change photo' : 'Add photo'}
+            </button>
+            {user!.profile_image && (
+              <button
+                type="button"
+                className="rounded-lg border border-[#d4c4b0] bg-white px-4 py-2 text-sm font-semibold text-[#1e2d4a] hover:bg-[#f4f1ec] disabled:opacity-50"
+                disabled={photoBusy}
+                onClick={() => void updatePhoto(null)}
+              >
+                Remove
+              </button>
+            )}
+          </div>
+        </section>
         <form className="grid grid-cols-2 gap-[18px] max-[500px]:grid-cols-1" onSubmit={submit}>
           <label>
             First name
@@ -191,7 +204,12 @@ export function Profile() {
             <input value={user!.email} disabled />
           </label>
           <div className="col-span-full max-[500px]:col-span-auto">
-            <button disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button>
+            <button
+              className="rounded-lg border border-[#1f7a4d] bg-[#1f7a4d] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#18633e] disabled:opacity-50"
+              disabled={busy}
+            >
+              {busy ? 'Saving…' : 'Save profile'}
+            </button>
           </div>
         </form>
       </div>

@@ -116,7 +116,7 @@ export function WalkInReservation() {
           {(!fixedType || fixedType === 'hotel') && (
             <button
               type="button"
-              className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg border-0 bg-transparent px-4 py-2 text-sm font-semibold text-[#5a6578] transition-colors ${type === 'hotel' ? 'bg-[#1e2d4a] text-white shadow-sm' : 'hover:bg-[#e8edf5]'}`}
+              className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg border-0 bg-transparent px-4 py-2 text-sm font-semibold text-[#5a6578] transition-colors ${type === 'hotel' ? 'bg-[#1f7a4d] text-white shadow-sm' : 'hover:bg-[#e8edf5]'}`}
               aria-pressed={type === 'hotel'}
               onClick={() => switchType('hotel')}
             >
@@ -126,7 +126,7 @@ export function WalkInReservation() {
           {(!fixedType || fixedType === 'restaurant') && (
             <button
               type="button"
-              className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg border-0 bg-transparent px-4 py-2 text-sm font-semibold text-[#5a6578] transition-colors ${type === 'restaurant' ? 'bg-[#1e2d4a] text-white shadow-sm' : 'hover:bg-[#e8edf5]'}`}
+              className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg border-0 bg-transparent px-4 py-2 text-sm font-semibold text-[#5a6578] transition-colors ${type === 'restaurant' ? 'bg-[#1f7a4d] text-white shadow-sm' : 'hover:bg-[#e8edf5]'}`}
               aria-pressed={type === 'restaurant'}
               onClick={() => switchType('restaurant')}
             >
@@ -232,7 +232,7 @@ export function WalkInReservation() {
                   {(['morning', 'lunch', 'dinner'] as ServicePeriod[]).map((period) => (
                     <label
                       key={period}
-                      className={`cursor-pointer rounded-lg border px-3 py-2 text-sm transition-colors ${servicePeriod === period ? 'border-[#1e2d4a] bg-[#1e2d4a] text-white' : 'border-[#d4c4b0] bg-[#ffffff] text-[#5a6578] hover:border-[#d4c4b0]'}`}
+                      className={`cursor-pointer rounded-lg border px-3 py-2 text-sm transition-colors ${servicePeriod === period ? 'border-[#1f7a4d] bg-[#1f7a4d] text-white' : 'border-[#d4c4b0] bg-white text-[#5a6578] hover:border-[#d4c4b0]'}`}
                     >
                       <input
                         className="sr-only"
@@ -251,7 +251,7 @@ export function WalkInReservation() {
                 {!dining.loading && !dining.error && (
                   <div className="grid grid-cols-4 gap-2 max-[650px]:grid-cols-2" role="radiogroup" aria-label="Available dining times">
                     {availableSlots.map((slot) => (
-                      <label className={`flex cursor-pointer flex-col items-center gap-0.5 rounded-lg border px-2 py-3 text-center transition-colors ${time === slot.start_time ? 'border-[#1e2d4a] bg-[#1e2d4a] text-white' : 'border-[#d4c4b0] bg-[#ffffff] text-[#5a6578] hover:border-[#d4c4b0]'}`} key={slot.start_time}>
+                      <label className={`flex cursor-pointer flex-col items-center gap-0.5 rounded-lg border px-2 py-3 text-center transition-colors ${time === slot.start_time ? 'border-[#1f7a4d] bg-[#1f7a4d] text-white' : 'border-[#d4c4b0] bg-white text-[#5a6578] hover:border-[#d4c4b0]'}`} key={slot.start_time}>
                         <input className="accent-[#1e2d4a]" type="radio" name="selected-time" value={slot.start_time} checked={time === slot.start_time} onChange={() => setTime(slot.start_time)} />
                         <Clock3 size={16} aria-hidden="true" />
                         <strong>{slot.start_time.slice(0, 5)}</strong>
@@ -283,7 +283,7 @@ export function WalkInReservation() {
         <aside className="sticky top-[168px] rounded-xl border border-[#d4c4b0] bg-[#faf9f7] p-6 shadow-[0_12px_32px_rgba(84,34,14,.08)] max-[900px]:static max-[500px]:p-4">
           <p className="mb-1 text-sm font-medium text-[#5a6578]">Ready to confirm</p>
           <h2 className="m-0 !font-sans text-xl !font-semibold text-[#1e2d4a]">Reservation summary</h2>
-          <div className="mt-5 flex items-center gap-2.5 rounded-lg bg-[#1e2d4a] p-3.5 text-[#ffffff]">
+          <div className="mt-5 flex items-center gap-2.5 rounded-lg border border-[#e4dfd7] bg-white p-3.5 text-[#1e2d4a]">
             {type === 'hotel' ? <BedDouble size={20} aria-hidden="true" /> : <UtensilsCrossed size={20} aria-hidden="true" />}
             <strong>{type === 'hotel' ? 'Hotel stay' : 'Restaurant table'}</strong>
           </div>
@@ -307,7 +307,7 @@ export function WalkInReservation() {
           </dl>
           <div className="mb-4 flex items-center gap-2 rounded-lg border border-dashed border-[#b08d57] bg-[#f4f1ec] p-3 text-xs text-[#1e2d4a]"><Check size={16} aria-hidden="true" /><span>This walk-in will be confirmed immediately.</span></div>
           <ErrorBox message={error} />
-          <button className="w-full rounded-lg border border-navy bg-navy px-5 py-3 font-sans text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#1e2d4a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy || (type === 'hotel' ? !selectedRoom : !selectedTime)}>
+          <button className="w-full rounded-lg border border-[#1f7a4d] bg-[#1f7a4d] px-5 py-3 font-sans text-sm font-semibold text-white transition-colors hover:bg-[#18633e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy || (type === 'hotel' ? !selectedRoom : !selectedTime)}>
             {busy ? 'Creating reservation…' : 'Create confirmed reservation'}
           </button>
           <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-[#5a6578]"><Users size={14} aria-hidden="true" /> Your staff account will be recorded as the creator.</p>

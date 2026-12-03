@@ -26,10 +26,10 @@ const FILTERS: Array<{ id: HousekeepingFilter; label: string }> = [
 const ATTENTION: HousekeepingStatus[] = ['dirty', 'cleaning', 'out_of_order'];
 
 function statusTone(status: string) {
-  if (status === 'inspected' || status === 'clean') return 'border-success/40 bg-success-bg text-success';
+  if (status === 'inspected' || status === 'clean') return 'border-[#1f7a4d]/35 bg-[#e8f6ee] text-[#1f7a4d]';
   if (status === 'out_of_order') return 'border-danger/40 bg-danger-bg text-danger';
-  if (status === 'cleaning') return 'border-gold/40 bg-gold/10 text-navy';
-  return 'border-gold/50 bg-[#fff7eb] text-[#8b3b24]';
+  if (status === 'cleaning') return 'border-[#b08d57]/40 bg-[#f8f1e4] text-[#7a5a2e]';
+  return 'border-[#b08d57]/50 bg-[#fff7eb] text-[#8b3b24]';
 }
 
 /**
@@ -92,8 +92,8 @@ export function RoomsBoard({ onChanged }: { onChanged?: () => void }) {
               aria-checked={filter === option.id}
               className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                 filter === option.id
-                  ? 'border-[#1e2d4a] bg-[#1e2d4a] text-white'
-                  : 'border-[#d4c4b0] bg-white text-[#5a6578] hover:border-[#1e2d4a]/40'
+                  ? 'border-[#1f7a4d] bg-[#1f7a4d] text-white'
+                  : 'border-[#d4c4b0] bg-white text-[#5a6578] hover:border-[#1f7a4d]/40'
               }`}
               onClick={() => setFilter(option.id)}
             >
@@ -122,7 +122,7 @@ export function RoomsBoard({ onChanged }: { onChanged?: () => void }) {
             return (
               <article
                 key={room.id}
-                className="flex flex-col rounded-xl border border-[#d4c4b0] bg-[#faf9f7] p-4 shadow-[0_8px_24px_rgba(84,34,14,.055)]"
+                className="flex flex-col rounded-xl border border-[#e4dfd7] bg-white p-4 shadow-[0_8px_24px_rgba(84,34,14,.055)]"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2.5">
@@ -166,10 +166,10 @@ export function RoomsBoard({ onChanged }: { onChanged?: () => void }) {
                         disabled={busyId === room.id}
                         className={`inline-flex min-h-8 items-center rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition disabled:opacity-50 ${
                           action.tone === 'danger'
-                            ? 'border border-[#b54724] bg-[#fff0e7] text-[#782c18] hover:bg-[#ffe4d7]'
+                            ? 'border border-[#b54724] bg-white text-[#782c18] hover:bg-[#fff0e7]'
                             : action.tone === 'quiet'
                               ? 'border border-[#d4c4b0] bg-white text-[#1e2d4a] hover:bg-[#f4f1ec]'
-                              : 'border border-navy bg-navy text-white hover:bg-[#1e2d4a]'
+                              : 'border border-[#1f7a4d] bg-[#1f7a4d] text-white hover:bg-[#18633e]'
                         }`}
                         title={action.description}
                         onClick={() => void setHousekeeping(room, action.next)}

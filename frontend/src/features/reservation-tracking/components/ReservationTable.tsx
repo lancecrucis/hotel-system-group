@@ -13,15 +13,13 @@ export function ReservationTable({
   if (!reservations.length) return <Empty title="No reservations" />;
   return (
     <div className="w-full overflow-x-auto">
-      <table className="w-full min-w-[760px] border-collapse bg-[#faf9f7] text-left text-xs">
+      <table className="w-full min-w-[760px] border-collapse bg-white text-left text-xs">
         <thead>
           <tr>
-            <th className="whitespace-nowrap bg-[#f4f1ec] px-5 py-4 text-xs font-semibold text-[#1e2d4a]">Reference / guest</th>
-            <th className="whitespace-nowrap bg-[#f4f1ec] px-5 py-4 text-xs font-semibold text-[#1e2d4a]">Reservation</th>
-            <th className="whitespace-nowrap bg-[#f4f1ec] px-5 py-4 text-xs font-semibold text-[#1e2d4a]">Schedule</th>
-            <th className="whitespace-nowrap bg-[#f4f1ec] px-5 py-4 text-xs font-semibold text-[#1e2d4a]">Status</th>
-            <th className="whitespace-nowrap bg-[#f4f1ec] px-5 py-4 text-xs font-semibold text-[#1e2d4a]">Total</th>
-            <th className="whitespace-nowrap bg-[#f4f1ec] px-5 py-4 text-xs font-semibold text-[#1e2d4a]">
+            {['Reference / guest', 'Reservation', 'Schedule', 'Status', 'Total'].map((heading) => (
+              <th key={heading} className="whitespace-nowrap border-b border-[#e8edf5] bg-[#faf9f7] px-5 py-4 text-xs font-semibold text-[#1e2d4a]">{heading}</th>
+            ))}
+            <th className="whitespace-nowrap border-b border-[#e8edf5] bg-[#faf9f7] px-5 py-4 text-xs font-semibold text-[#1e2d4a]">
               <span className="sr-only">Actions</span>
             </th>
           </tr>
