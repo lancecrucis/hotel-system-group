@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MessageCircle, X, Send, Sparkles, Check, LoaderCircle } from 'lucide-react';
+import { X, Send, Check, LoaderCircle } from 'lucide-react';
 import { api, send } from '../../../services/client';
 import { dateLabel, label, money } from '../../../utils/format';
 
@@ -19,6 +19,15 @@ const guestGreeting = 'Welcome to LA Illustrada. Ask me about check-in times, di
 const agentQuickReplies = ['What can you help with?', 'Find a room', 'Check my reservation'];
 const guestQuickReplies = ['What are the check-in times?', 'How do I book a room?', 'Do you accept card payments?'];
 const processingSteps = ['Understanding your request', 'Checking live hotel information', 'Preparing a secure response'];
+const ILLU_LOGO = '/images/login%20elements/logo%20girl%20image.png';
+
+function IlluAvatar({ small = false }: { small?: boolean }) {
+  return (
+    <span className={`grid shrink-0 place-items-center overflow-hidden rounded-full border border-[#d4c4b0] bg-[#f4f1ec] ${small ? 'h-7 w-7' : 'h-10 w-10'}`}>
+      <img className="h-full w-full object-contain" src={ILLU_LOGO} alt="" />
+    </span>
+  );
+}
 
 function inlineAssistantText(value: string) {
   const normalized = value.replace(/\$(?=\s?\d)/g, '₱');
@@ -148,21 +157,20 @@ export function ChatWidget({ mode = 'agent' }: { mode?: ChatWidgetMode }) {
   function dismiss(intentId: string) { setMessages((prev) => prev.map((message) => ({ ...message, cards: message.cards?.map((card) => 'intent_id' in card && card.intent_id === intentId ? { ...card, state: 'cancelled' as const } : card) }))); }
 
   const quickReplies = isGuest ? guestQuickReplies : agentQuickReplies;
-  const subtitle = isGuest ? 'Hotel information · guest' : 'Live room reservations · customer access';
   const placeholder = isGuest ? 'Ask about hotel information…' : 'Search or manage a room reservation…';
   const footer = isGuest
     ? 'Guest answers use published hotel information only.'
     : 'Live availability is rechecked before a booking is created.';
 
   return <div className="fixed bottom-[26px] right-[26px] z-[80] flex flex-col items-end gap-3.5 max-[900px]:bottom-4 max-[900px]:right-4">
-    {open && <section className="flex h-[570px] w-[380px] max-h-[calc(100vh-120px)] max-w-[calc(100vw-36px)] flex-col overflow-hidden border border-[#d8d2ca] bg-[#ffffff] shadow-[0_26px_60px_rgba(30,45,74,.26)]" aria-label="illu agent hotel assistant">
-      <header className="flex items-center gap-3 bg-[#1e2d4a] px-5 py-[17px] text-[#f4f1ec]"><span className="grid h-9 w-9 shrink-0 place-items-center bg-[#b08d57]/30 text-[#f4f1ec]"><Sparkles size={17} /></span><div className="flex min-w-0 flex-1 flex-col leading-[1.35]"><b>illu agent</b><span>{subtitle}</span></div><button className="border-0 bg-transparent p-1 text-[#f4f1ec]/70 hover:text-white" onClick={() => toggle(false)} aria-label="Close chat"><X size={17} /></button></header>
-      <div className="flex flex-1 flex-col gap-3 overflow-y-auto bg-[#f4f1ec] px-[18px] py-5" ref={logRef} role="log" aria-live="polite">{messages.map((message, index) => <div key={index} className={`max-w-[90%] px-[15px] py-[11px] text-[13px] leading-relaxed ${message.from === 'bot' ? 'self-start border border-[#d8d2ca] bg-[#ffffff] text-[#1e2d4a]' : 'self-end bg-[#1e2d4a] text-[#f4f1ec]'}`}><AssistantText text={message.text} />{message.activity && message.from === 'bot' && <div className="mt-2 border-t border-[#d4c4b0] pt-2 text-[10px] uppercase tracking-[.1em] text-[#5a6578]">illu agent process · {message.activity.join(' · ')}</div>}{message.cards?.map((card, cardIndex) => <CardView key={`${card.type}-${cardIndex}`} card={card} onConfirm={confirm} onCancel={dismiss} busy={confirming} />)}</div>)}{typing && <div className="flex self-start items-center gap-2 border border-[#d8d2ca] bg-[#ffffff] px-4 py-3 text-xs text-[#5a6578]" aria-label="illu agent is processing"><span>{processingSteps[processingStep]}…</span><span className="flex gap-[3px]"><i /><i /><i /></span></div>}</div>
+    {open && <section className="flex h-[570px] w-[380px] max-h-[calc(100vh-120px)] max-w-[calc(100vw-36px)] flex-col overflow-hidden border border-[#d8d2ca] bg-[#ffffff] shadow-[0_26px_60px_rgba(30,45,74,.26)]" aria-label="Illu hotel concierge chat">
+      <header className="flex items-center gap-3 bg-[#1e2d4a] px-5 py-[15px] text-[#f4f1ec]"><IlluAvatar /><div className="flex min-w-0 flex-1 flex-col leading-[1.35]"><b className="text-[15px]">Illu</b><span className="text-xs text-[#f4f1ec]/70">{isGuest ? 'Hotel concierge · guest mode' : 'Room concierge · live booking help'}</span></div><button className="border-0 bg-transparent p-1 text-[#f4f1ec]/70 hover:text-white" onClick={() => toggle(false)} aria-label="Close Illu chat"><X size={17} /></button></header>
+      <div className="flex flex-1 flex-col gap-3 overflow-y-auto bg-[#f4f1ec] px-[18px] py-5" ref={logRef} role="log" aria-live="polite">{messages.map((message, index) => <div key={index} className={`flex max-w-[94%] items-end gap-2 ${message.from === 'bot' ? 'self-start' : 'self-end'}`}>{message.from === 'bot' && <IlluAvatar small />}<div className={`min-w-0 px-[15px] py-[11px] text-[13px] leading-relaxed ${message.from === 'bot' ? 'border border-[#d8d2ca] bg-[#ffffff] text-[#1e2d4a]' : 'bg-[#1e2d4a] text-[#f4f1ec]'}`}><AssistantText text={message.text} />{message.activity && message.from === 'bot' && <div className="mt-2 border-t border-[#d4c4b0] pt-2 text-[10px] uppercase tracking-[.1em] text-[#5a6578]">Illu process · {message.activity.join(' · ')}</div>}{message.cards?.map((card, cardIndex) => <CardView key={`${card.type}-${cardIndex}`} card={card} onConfirm={confirm} onCancel={dismiss} busy={confirming} />)}</div></div>)}{typing && <div className="flex self-start items-center gap-2"><IlluAvatar small /><div className="flex items-center gap-2 border border-[#d8d2ca] bg-[#ffffff] px-4 py-3 text-xs text-[#5a6578]" aria-label="Illu is processing"><span>{processingSteps[processingStep]}…</span><span className="flex gap-[3px]"><i /><i /><i /></span></div></div>}</div>
       {error && <p className="m-0 bg-[#ffffff] px-[18px] py-2 text-xs text-[#b54724]" role="alert">{error}</p>}
       {messages.length <= 1 && <div className="flex flex-wrap gap-[7px] bg-[#f4f1ec] px-[18px] pb-3.5">{quickReplies.map((reply) => <button key={reply} className="border border-[#b08d57] bg-[#ffffff] px-[13px] py-[7px] text-xs text-[#1e2d4a] hover:bg-[#b08d57] hover:text-white" onClick={() => void ask(reply)}>{reply}</button>)}</div>}
       <form className="flex items-center gap-2 border-t border-[#d8d2ca] bg-[#ffffff] px-3.5 py-3" onSubmit={(event) => { event.preventDefault(); void ask(draft); }}><input className="min-h-11 min-w-0 flex-1 border border-[#d8d2ca] bg-[#ffffff] px-3 py-2 text-sm text-[#1e2d4a] placeholder:text-[#5a6578] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]" ref={inputRef} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={placeholder} aria-label="Your message" /><button className="flex h-10 w-10 shrink-0 items-center justify-center border-0 bg-[#b08d57] p-0 text-white disabled:opacity-45" disabled={!draft.trim() || typing} aria-label="Send message"><Send size={16} /></button></form>
       <p className="bg-[#ffffff] pb-[11px] text-center text-xs text-[#5a6578]">{footer}</p>
     </section>}
-    {!open && <span className="relative"><button className="relative inline-flex h-12 w-12 items-center justify-center rounded-xl border border-gold bg-gold p-0 text-white shadow-[0_14px_32px_rgba(30,45,74,.24)] transition hover:-translate-y-0.5 hover:bg-[#9a7848]" onClick={() => toggle(true)} aria-expanded={false} aria-label="Open illu agent"><MessageCircle size={20} aria-hidden="true" /></button>{unread > 0 && <span className="absolute -right-2 -top-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#f4f1ec] bg-[#1e2d4a] text-xs font-bold text-white">{unread}</span>}</span>}
+    {!open && <span className="relative"><button className="relative inline-flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#f4f1ec] bg-[#b08d57] p-1 shadow-[0_14px_32px_rgba(30,45,74,.24)] transition hover:-translate-y-0.5 hover:bg-[#9a7848]" onClick={() => toggle(true)} aria-expanded={false} aria-label="Open Illu chat"><img className="h-full w-full rounded-full object-contain" src={ILLU_LOGO} alt="" /></button>{unread > 0 && <span className="absolute -right-2 -top-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#f4f1ec] bg-[#1e2d4a] text-xs font-bold text-white">{unread}</span>}</span>}
   </div>;
 }
