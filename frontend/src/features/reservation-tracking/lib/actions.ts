@@ -169,6 +169,27 @@ export const staffQuickFilters: Array<{ id: StaffQuickFilterId; label: string; h
   { id: 'cleaning', label: 'Need cleaning', hint: 'Rooms dirty, cleaning, or offline' },
 ];
 
+/** Dedicated management page for each board (no query-string toggles). */
+export const boardPath = (id: StaffQuickFilterId): string =>
+  id === 'all' ? '/overview' : `/overview/${id === 'done' ? 'completed' : id}`;
+
+export const boardIdFromPath = (segment?: string): StaffQuickFilterId => {
+  switch (segment) {
+    case 'active':
+      return 'active';
+    case 'upcoming':
+      return 'upcoming';
+    case 'completed':
+      return 'done';
+    case 'cancelled':
+      return 'cancelled';
+    case 'cleaning':
+      return 'cleaning';
+    default:
+      return 'all';
+  }
+};
+
 export function matchesQuickFilter(
   filter: StaffQuickFilterId,
   status: string,

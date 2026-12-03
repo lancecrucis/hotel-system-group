@@ -1,36 +1,33 @@
-import { staffQuickFilters, type StaffQuickFilterId } from '../lib/actions';
+import { Link } from 'react-router-dom';
+import { staffQuickFilters, type StaffQuickFilterId, boardPath } from '../lib/actions';
+import { BTN_PRIMARY_SM } from '../../../lib/ui';
 
 /**
- * Organized desk action filters (Active, Completed, Cancelled, Cleaning…).
- * Matches landing chip styling: white surface, gold active state.
+ * Board navigation chips — each opens its own management page (not a local toggle).
  */
 export function StaffQuickFilters({
   value,
-  onChange,
   counts,
 }: {
   value: StaffQuickFilterId;
-  onChange: (next: StaffQuickFilterId) => void;
   counts?: Partial<Record<StaffQuickFilterId, number>>;
 }) {
   return (
-    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Filter by activity">
+    <nav className="flex flex-wrap gap-2" aria-label="Board pages">
       {staffQuickFilters.map((filter) => {
         const selected = value === filter.id;
         const count = counts?.[filter.id];
         return (
-          <button
+          <Link
             key={filter.id}
-            type="button"
-            role="radio"
-            aria-checked={selected}
+            to={boardPath(filter.id)}
             title={filter.hint}
-            className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition ${
+            aria-current={selected ? 'page' : undefined}
+            className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold no-underline transition ${
               selected
-                ? 'border-gold bg-gold text-white shadow-[0_8px_20px_rgba(176,141,87,.25)]'
+                ? 'border-gold bg-gold text-white shadow-[0_8px_20px_rgba(176,141,87,0.25)]'
                 : 'border-border bg-white text-muted hover:border-gold/50 hover:text-navy'
             }`}
-            onClick={() => onChange(filter.id)}
           >
             {filter.label}
             {typeof count === 'number' && (
@@ -42,9 +39,13 @@ export function StaffQuickFilters({
                 {count}
               </span>
             )}
-          </button>
+          </Link>
         );
       })}
-    </div>
+      {/* Keep primary CTA available from every board page */}
+      <Link to="/walk-in" className={`${BTN_PRIMARY_SM} ml-auto no-underline`}>
+        New walk-in
+      </Link>
+    </nav>
   );
 }

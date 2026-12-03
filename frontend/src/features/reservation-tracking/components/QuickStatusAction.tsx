@@ -7,6 +7,7 @@ import { ErrorBox, Modal } from '../../../components/ui/common';
 import { label } from '../../../utils/format';
 import { actionLabels, notificationPreview, primaryAction } from '../lib/actions';
 import { NotificationPreview } from './NotificationPreview';
+import { BTN_PRIMARY, BTN_PRIMARY_SM } from '../../../lib/ui';
 
 export function QuickStatusAction({
   reservation,
@@ -47,8 +48,7 @@ export function QuickStatusAction({
       <button
         type="button"
         className={
-          className ??
-          'btn-primary min-h-9 rounded-lg px-3 py-2 text-xs no-underline'
+          className ?? `${BTN_PRIMARY_SM} rounded-lg`
         }
         disabled={busy}
         onClick={() => {
@@ -92,7 +92,7 @@ export function QuickStatusAction({
               />
             </label>
             <button
-              className="btn-primary w-full rounded-lg px-5 py-3 text-sm no-underline disabled:cursor-not-allowed disabled:opacity-50"
+              className={`${BTN_PRIMARY} w-full rounded-lg disabled:cursor-not-allowed disabled:opacity-50`}
               disabled={busy}
             >
               {busy ? 'Saving…' : actionLabels[action]}

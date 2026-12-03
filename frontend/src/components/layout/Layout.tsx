@@ -25,14 +25,13 @@ const deskLabel = (role: string) =>
       ? 'Restaurant desk'
       : 'Hotel front desk';
 
-/** Staff navbar board links open Today with `?board=` filters. */
-function boardIsActive(pathname: string, search: string, board: string) {
-  if (pathname !== '/overview') return false;
-  return (new URLSearchParams(search).get('board') ?? 'all') === board;
+/** Staff navbar board pages — each filter is its own route. */
+function boardIsActive(pathname: string, path: string) {
+  return pathname === path;
 }
 
 function boardLinkClass(active: boolean) {
-  return `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${
+  return `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft no-underline hover:text-white ${
     active ? 'bg-navy-mid text-white' : ''
   }`;
 }
@@ -164,56 +163,35 @@ export function Layout() {
               className="flex flex-wrap items-center justify-center gap-1 border-t border-white/15 px-4 pb-3.5 pt-2 max-[800px]:justify-start max-[800px]:flex-nowrap max-[800px]:gap-1 max-[800px]:overflow-auto max-[800px]:px-4"
               aria-label="Staff navigation"
             >
-              <NavLink
-                className={() => boardLinkClass(boardIsActive(location.pathname, location.search, 'all'))}
-                to="/overview"
-                title="All boards"
-              >
+              <NavLink className={() => boardLinkClass(boardIsActive(location.pathname, '/overview'))} to="/overview" title="All boards">
                 <LayoutDashboard size={15} />
                 Today
               </NavLink>
-              <NavLink
-                className={() => boardLinkClass(boardIsActive(location.pathname, location.search, 'active'))}
-                to="/overview?board=active"
-                title="Active reservations and ongoing stays"
-              >
+              <NavLink className={() => boardLinkClass(boardIsActive(location.pathname, '/overview/active'))} to="/overview/active" title="Active reservations">
                 <Activity size={15} />
                 Active
               </NavLink>
-              <NavLink
-                className={() => boardLinkClass(boardIsActive(location.pathname, location.search, 'done'))}
-                to="/overview?board=done"
-                title="Completed stays and visits"
-              >
+              <NavLink className={() => boardLinkClass(boardIsActive(location.pathname, '/overview/completed'))} to="/overview/completed" title="Completed">
                 <CheckCircle2 size={15} />
                 Completed
               </NavLink>
-              <NavLink
-                className={() => boardLinkClass(boardIsActive(location.pathname, location.search, 'cancelled'))}
-                to="/overview?board=cancelled"
-                title="Cancelled and no-show"
-              >
+              <NavLink className={() => boardLinkClass(boardIsActive(location.pathname, '/overview/cancelled'))} to="/overview/cancelled" title="Cancelled">
                 <Ban size={15} />
                 Cancelled
               </NavLink>
               {(user.role === 'hotel_staff' || admin) && (
-                <NavLink
-                  className={() => boardLinkClass(boardIsActive(location.pathname, location.search, 'cleaning'))}
-                  to="/overview?board=cleaning"
-                  title="Rooms needing cleaning"
-                >
+                <NavLink className={() => boardLinkClass(boardIsActive(location.pathname, '/overview/cleaning'))} to="/overview/cleaning" title="Rooms needing cleaning">
                   <Sparkles size={15} />
                   Cleaning
                 </NavLink>
               )}
               <span className="mx-1 hidden h-4 w-px bg-white/20 sm:block" aria-hidden="true" />
               <NavLink
-                className={() => {
-                  const active = location.pathname.startsWith('/reservations');
-                  return `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${
-                    active ? 'bg-navy-mid text-white' : ''
-                  }`;
-                }}
+                className={({ isActive }) =>
+                  `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft no-underline hover:text-white ${
+                    isActive && location.pathname.startsWith('/reservations') ? 'bg-navy-mid text-white' : ''
+                  }`
+                }
                 to="/reservations"
               >
                 <ClipboardList size={15} />
@@ -221,7 +199,7 @@ export function Layout() {
               </NavLink>
               <NavLink
                 className={({ isActive }) =>
-                  `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${
+                  `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft no-underline hover:text-white ${
                     isActive ? 'bg-navy-mid text-white' : ''
                   }`
                 }
@@ -233,7 +211,7 @@ export function Layout() {
               {(user.role === 'restaurant_staff' || admin) && (
                 <NavLink
                   className={({ isActive }) =>
-                    `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${
+                    `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft no-underline hover:text-white ${
                       isActive ? 'bg-navy-mid text-white' : ''
                     }`
                   }
@@ -246,7 +224,7 @@ export function Layout() {
               {admin && (
                 <NavLink
                   className={({ isActive }) =>
-                    `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${
+                    `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft no-underline hover:text-white ${
                       isActive ? 'bg-navy-mid text-white' : ''
                     }`
                   }

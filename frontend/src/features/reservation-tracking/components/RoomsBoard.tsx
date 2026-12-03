@@ -11,6 +11,7 @@ import {
   roomActionsFor,
   type HousekeepingStatus,
 } from '../lib/actions';
+import { SECTION_LABEL, BTN_PRIMARY_SM, BTN_GHOST_SM } from '../../../lib/ui';
 
 type OccupancyFilter = 'all' | 'occupied' | 'vacant' | 'due_out';
 type RoomFilterId = 'all' | 'occupied' | 'vacant' | 'due_out' | 'needs_attention' | 'cleaning' | HousekeepingStatus;
@@ -111,8 +112,8 @@ export function RoomsBoard({ onChanged, highlight = false }: { onChanged?: () =>
     <section id="rooms" aria-labelledby="rooms-board-heading" className="scroll-mt-32">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="section-label">Housekeeping</p>
-          <h2 id="rooms-board-heading" className="mb-0 mt-2 !font-sans text-xl !font-semibold tracking-[-.025em] text-navy">
+          <p className={SECTION_LABEL}>Housekeeping</p>
+          <h2 id="rooms-board-heading" className="mb-0 mt-2 text-xl font-semibold tracking-[-0.025em] text-navy">
             Rooms & cleaning
             <span className="ml-2 text-sm font-normal text-muted">({list.length})</span>
           </h2>
@@ -222,8 +223,8 @@ export function RoomsBoard({ onChanged, highlight = false }: { onChanged?: () =>
                           action.tone === 'danger'
                             ? 'border border-danger bg-white text-danger hover:bg-danger-bg'
                             : action.tone === 'quiet'
-                              ? 'btn-ghost min-h-8 px-2.5 py-1.5 text-[11px] no-underline'
-                              : 'btn-primary min-h-8 px-2.5 py-1.5 text-[11px] no-underline'
+                              ? `${BTN_GHOST_SM} min-h-8 px-2.5 py-1.5 text-[11px]`
+                              : `${BTN_PRIMARY_SM} min-h-8 px-2.5 py-1.5 text-[11px]`
                         }`}
                         title={action.description}
                         onClick={() => void setHousekeeping(room, action.next)}

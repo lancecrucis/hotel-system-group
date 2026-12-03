@@ -69,6 +69,7 @@ function AppRoutes() {
         </Route>
         <Route element={<Guard staff />}>
           <Route path="overview" element={<Overview />} />
+          <Route path="overview/:board" element={<Overview />} />
           <Route path="walk-in" element={<WalkInReservation />} />
           <Route path="manage/tables" element={<Tables />} />
         </Route>
