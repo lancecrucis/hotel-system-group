@@ -3,7 +3,6 @@ import type { FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
-  BedDouble,
   CalendarDays,
   Check,
   Clock,
@@ -27,8 +26,8 @@ import {
 } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ImageExpansionSlider } from '@/components/ui/image-expansion';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 
@@ -68,6 +67,28 @@ const fallbackRooms = [
     rating: 5.0,
     rating_count: 12,
   },
+  {
+    room_type: 'Deluxe Twin',
+    description: 'Two comfortable beds and a bright layout for easy shared stays.',
+    price_per_night: '5200',
+    capacity: 3,
+    bed_count: 2,
+    bed_type: 'Twin',
+    image: '/images/rooms/deluxe-twin.webp',
+    rating: 4.7,
+    rating_count: 16,
+  },
+  {
+    room_type: 'Garden Queen',
+    description: 'A quiet queen room with a soft garden outlook and morning light.',
+    price_per_night: '4800',
+    capacity: 2,
+    bed_count: 1,
+    bed_type: 'Queen',
+    image: '/images/rooms/garden-queen-104.png',
+    rating: 4.6,
+    rating_count: 11,
+  },
 ];
 
 type RoomCard = {
@@ -91,23 +112,25 @@ function roomImage(room: Room) {
 }
 
 function buildCards(rooms: Room[] | null): RoomCard[] {
-  if (!rooms?.length)
-    return fallbackRooms.map((r) => ({
-      type: r.room_type,
-      description: r.description,
-      price: r.price_per_night,
-      capacity: r.capacity,
-      bedCount: r.bed_count,
-      bedType: r.bed_type,
-      image: r.image,
-      rating: r.rating,
-      ratingCount: r.rating_count,
-    }));
+  const fallbackCards = fallbackRooms.map((r) => ({
+    type: r.room_type,
+    description: r.description,
+    price: r.price_per_night,
+    capacity: r.capacity,
+    bedCount: r.bed_count,
+    bedType: r.bed_type,
+    image: r.image,
+    rating: r.rating,
+    ratingCount: r.rating_count,
+  }));
+
+  if (!rooms?.length) return fallbackCards;
+
   const seen = new Map<string, Room>();
   for (const room of [...rooms].sort((a, b) => Number(a.price_per_night) - Number(b.price_per_night))) {
     if (!seen.has(room.room_type)) seen.set(room.room_type, room);
   }
-  return [...seen.values()].slice(0, 3).map((room) => ({
+  const liveCards = [...seen.values()].slice(0, 5).map((room) => ({
     type: room.room_type,
     description: room.description || 'A refined room designed for rest and slow stays.',
     price: room.price_per_night,
@@ -118,6 +141,10 @@ function buildCards(rooms: Room[] | null): RoomCard[] {
     rating: room.rating ?? 0,
     ratingCount: room.rating_count ?? 0,
   }));
+
+  const liveTypes = new Set(liveCards.map((card) => card.type));
+  const supplementalCards = fallbackCards.filter((card) => !liveTypes.has(card.type));
+  return [...liveCards, ...supplementalCards].slice(0, 5);
 }
 
 function toDate(value: string) {
@@ -313,36 +340,21 @@ export function Landing() {
             </Button>
           </div>
 
-          <div className="mt-10 grid grid-cols-3 gap-7 max-[980px]:grid-cols-2 max-[640px]:grid-cols-1">
-            {cards.map((card) => (
-              <Card key={card.type} className="overflow-hidden transition hover:shadow-[0_18px_40px_rgba(30,45,74,0.1)]">
-                <div className="relative aspect-[4/3] overflow-hidden bg-surface">
-                  <img className="h-full w-full object-cover transition duration-500 hover:scale-[1.03]" src={card.image} alt={`${card.type} at ${HOTEL_NAME}`} loading="lazy" />
-                  {card.ratingCount > 0 && (
-                    <Badge className="absolute right-3 top-3 bg-white text-navy shadow-sm">
-                      <Star size={12} className="fill-gold text-gold" /> {card.rating.toFixed(1)}
-                    </Badge>
-                  )}
-                </div>
-                <CardContent className="flex flex-1 flex-col p-5">
-                  <CardTitle className="text-xl">{card.type}</CardTitle>
-                  <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">{card.description}</p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Badge variant="outline"><Users size={12} /> {card.capacity} guests</Badge>
-                    <Badge variant="outline"><BedDouble size={12} /> {card.bedCount} {card.bedType}</Badge>
-                  </div>
-                  <CardFooter className="mt-5 flex items-end justify-between gap-3 border-t border-border-soft p-0 pt-4">
-                    <div>
-                      <p className="text-xl font-semibold text-navy">{money(card.price)}</p>
-                      <p className="text-xs text-muted">per night</p>
-                    </div>
-                    <Button asChild className="min-h-10 px-4">
-                      <Link to="/rooms">View room</Link>
-                    </Button>
-                  </CardFooter>
-                </CardContent>
-              </Card>
-            ))}
+          <div className="mt-10">
+            <ImageExpansionSlider
+              items={cards.map((card) => ({
+                id: card.type,
+                title: card.type,
+                description: card.description,
+                image: card.image,
+                price: money(card.price),
+                capacity: card.capacity,
+                bedCount: card.bedCount,
+                bedType: card.bedType,
+                rating: card.rating,
+                ratingCount: card.ratingCount,
+              }))}
+            />
           </div>
         </div>
       </section>
