@@ -99,8 +99,8 @@ export function AuthPage({ register = false }: { register?: boolean }) {
       <>
         <div className={`${register ? 'mb-3' : 'mb-2'} text-center`}>
 
-          <img className={`mx-auto block ${register ? 'w-[58px]' : 'w-[64px]'}`} 
-          src="/images/login%20elements/logo%20girl%20image.png" 
+          <img className={`mx-auto block ${register ? 'w-[78px]' : 'w-[92px]'}`}
+          src="/images/login%20elements/logo%20girl%20image.png"
           alt="" />
 
           <img className={`mx-auto block ${register ? 'w-[min(100%,336px)]' : 'w-[min(100%,336px)]'}`} 
@@ -150,8 +150,8 @@ export function AuthPage({ register = false }: { register?: boolean }) {
             {register && <label className="flex flex-col gap-[7px] font-sans text-sm text-[#1e2d4a]">Date of birth<input className="!min-h-[44px] !rounded-lg !border !border-[#d4c4b0] !bg-transparent !px-4 !py-2 !font-sans !text-sm" type="date" name="date_of_birth" /></label>}
             <label className={`flex flex-col ${register ? 'gap-[5px]' : 'gap-2'} font-sans ${register ? 'text-sm' : 'text-base'} font-normal text-[#1e2d4a]`}>
               Email address
-              <div className={`flex ${register ? 'h-11' : 'h-12'} min-w-0 items-center overflow-hidden rounded-lg border border-[#d4c4b0] bg-transparent text-[#b08d57]`}><Mail className="ml-3 shrink-0" size={18} /><input
-                className="min-w-0 flex-1 !w-auto !min-h-0 !border-0 !bg-transparent !p-[10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none [&:-webkit-autofill]:!bg-[#f4f1ec] [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#f4f1ec_inset]"
+              <div className={`flex ${register ? 'h-11' : 'h-12'} min-w-0 items-center overflow-hidden rounded-lg border border-[#d4c4b0] bg-white text-[#b08d57]`}><Mail className="ml-3 shrink-0" size={18} /><input
+                className="min-w-0 flex-1 !w-auto !min-h-0 !border-0 !bg-transparent !p-[10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none [&:-webkit-autofill]:!bg-white [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#ffffff_inset]"
                 type="email"
                 name="email"
                 required
@@ -163,7 +163,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
             </label>
             <label className={`flex flex-col ${register ? 'gap-[5px]' : 'gap-2'} font-sans ${register ? 'text-sm' : 'text-base'} font-normal text-[#1e2d4a]`}>
               Password
-              <div className={`relative ${register ? 'h-11' : 'h-12'} w-full overflow-hidden rounded-lg border border-[#d4c4b0] bg-transparent`}>
+              <div className={`relative ${register ? 'h-11' : 'h-12'} w-full overflow-hidden rounded-lg border border-[#d4c4b0] bg-white`}>
                 {!register && <LockKeyhole className="absolute left-3 top-1/2 -translate-y-1/2 text-[#b08d57]" size={18} aria-hidden="true" />}
                 <input
                   type={showPassword ? 'text' : 'password'}
@@ -175,7 +175,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                   onChange={(e) => updatePassword(e.target.value)}
                   autoComplete={register ? 'new-password' : 'current-password'}
                   placeholder={register ? undefined : 'Password'}
-                  className={`!min-h-0 !w-full !border-0 !bg-transparent !p-[10px_42px_10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none ${register ? '' : '!pl-[44px]'} [&:-webkit-autofill]:!bg-[#f4f1ec] [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#f4f1ec_inset]`}
+                  className={`!min-h-0 !w-full !border-0 !bg-transparent !p-[10px_42px_10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none ${register ? '' : '!pl-[44px]'} [&:-webkit-autofill]:!bg-white [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#ffffff_inset]`}
                 />
                 <button
                   type="button"
@@ -231,13 +231,13 @@ export function AuthPage({ register = false }: { register?: boolean }) {
           </form>
         )}
         {!register && !success && (
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2 font-sans text-sm text-[#1e2d4a]">
-            <span className="mr-1 font-semibold">Demo accounts:</span>
+          <div className="fixed bottom-4 right-4 z-10 flex max-w-[calc(100vw-2rem)] flex-wrap items-center justify-end gap-1.5 font-sans text-[10px] text-[#8c8174] opacity-75 max-[600px]:static max-[600px]:mt-4 max-[600px]:justify-center">
+            <span className="mr-1">Demo access</span>
             {(['guest', 'hotel', 'restaurant', 'admin'] as const).map((role) => (
               <button
                 key={role}
                 type="button"
-                className="min-h-7 rounded-none border border-[#b08d57] bg-transparent px-2.5 py-1 font-sans text-xs font-medium text-[#1e2d4a] hover:bg-[#f4f1ec]"
+                className="min-h-6 rounded border border-[#d4c4b0] bg-white/70 px-2 py-0.5 font-sans text-[10px] font-medium text-[#6f665d] hover:bg-white"
                 onClick={() => {
                   setEmail(`${role}@example.com`);
                   setPassword('Prototype123!');
