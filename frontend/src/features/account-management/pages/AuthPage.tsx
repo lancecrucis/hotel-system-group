@@ -98,14 +98,11 @@ export function AuthPage({ register = false }: { register?: boolean }) {
     <div className={`relative z-[1] ${register ? 'w-[min(100%,432px)]' : 'w-[min(100%,430px)]'}`}>
       <>
         <div className={`${register ? 'mb-3' : 'mb-2'} text-center`}>
-
-          <img className={`mx-auto block ${register ? 'w-[58px]' : 'w-[64px]'}`} 
-          src="/images/login%20elements/logo%20girl%20image.png" 
-          alt="" />
-
-          <img className={`mx-auto block ${register ? 'w-[min(100%,336px)]' : 'w-[min(100%,336px)]'}`} 
-          src="/images/login%20elements/logo%20title%20page.png" 
-          alt="La Illustrada Hotel" />
+          <img
+            className={`mx-auto block ${register ? 'h-[92px] w-[68px]' : 'h-[100px] w-[74px]'}`}
+            src="/images/brand/logo-blue.png"
+            alt="La Illustrada Hotel"
+          />
 
           {register ? <h1 className="mt-1 font-sans text-[19px] font-normal uppercase tracking-[.04em] text-[#1e2d4a]">Create your account</h1> : <>
             <div className="mt-1 flex items-center justify-center gap-2 font-sans text-lg text-[#1e2d4a]"><i className="h-px w-12 bg-border" />HOTEL<i className="h-px w-12 bg-border" /></div>

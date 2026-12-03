@@ -13,7 +13,7 @@ const links = [
 export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <Link to="/" className="flex shrink-0 items-center no-underline" aria-label="La Illustrada Hotel and Restaurant, home">
-      <img className={compact ? 'w-[140px]' : 'w-[160px]'} src="/images/login%20elements/logo%20title%20white%20navbar.png" alt="La Illustrada Hotel" />
+      <img className={compact ? 'h-12 w-10' : 'h-14 w-12'} src="/images/brand/logo-white.png" alt="La Illustrada Hotel" />
     </Link>
   );
 }
