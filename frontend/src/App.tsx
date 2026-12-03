@@ -9,6 +9,7 @@ import { ForgotPassword, ResetPassword, VerifyEmail } from './features/account-m
 import { Profile } from './features/account-management/pages/Profile';
 import { Users } from './features/account-management/pages/Users';
 import { Rooms } from './features/hotel-reservations/pages/Rooms';
+import { PaymentResult } from './features/hotel-reservations/pages/PaymentResult';
 import { ManageRooms } from './features/hotel-reservations/pages/ManageRooms';
 import { Housekeeping } from './features/hotel-reservations/pages/Housekeeping';
 import { Dining } from './features/restaurant-reservations/pages/Dining';
@@ -68,6 +69,7 @@ function AppRoutes() {
         <Route element={<Guard />}>
           <Route path="reservations" element={<Reservations />} />
           <Route path="reservations/:id" element={<ReservationDetail />} />
+          <Route path="payment/result" element={<PaymentResult />} />
           <Route path="notifications" element={<Notifications />} />
           <Route path="profile" element={<Profile />} />
         </Route>

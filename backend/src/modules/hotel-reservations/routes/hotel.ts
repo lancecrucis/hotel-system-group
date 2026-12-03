@@ -7,6 +7,8 @@ import { route, uuid, text, date, time, money, HttpError } from '../../../shared
 import { roomAvailable, validateStay } from '../repositories/rooms.js';
 import { audit } from '../../reservation-tracking/repositories/reservations.js';
 import { createHotelReservation, hotelReservationInput } from '../services/reservations.js';
+import { xenditConfigured } from '../../payments/services/xendit.js';
+import { createOnlineCheckout } from '../../payments/services/checkout.js';
 
 export const hotelRouter = Router();
 const safeImage = z.union([
@@ -210,22 +212,46 @@ hotelRouter.post(
   '/reservations',
   requireUser,
   route(async (req, res) => {
-    const data = hotelReservationInput.extend({ walk_in: z.boolean().default(false) }).parse(req.body);
+    const data = hotelReservationInput
+      .extend({
+        walk_in: z.boolean().default(false),
+        payment_method: z.enum(['property', 'online']).default('property'),
+      })
+      .parse(req.body);
     const staffWalkIn = data.walk_in && req.user!.role !== 'customer';
     if (data.walk_in && !staffWalkIn) throw new HttpError(403, 'Staff access required for walk-in bookings.');
-    const result = await transaction(async (c) => {
-      const created = await createHotelReservation(c, data, req.user!, { walkIn: staffWalkIn });
+    const onlinePayment = data.payment_method === 'online' && !staffWalkIn;
+    if (onlinePayment && !xenditConfigured())
+      throw new HttpError(503, 'Online payment is not configured yet. Add XENDIT_SECRET_KEY to backend/.env.');
+
+    const created = await transaction(async (c) => {
+      const reservation = await createHotelReservation(c, data, req.user!, {
+        walkIn: staffWalkIn,
+        onlinePayment,
+      });
       if (staffWalkIn)
         await audit(
           c,
           req.user!.id,
           'create_walk_in',
           'reservation',
-          created.id,
-          `${created.reservation_reference}: hotel reservation for ${data.contact_name}.`,
+          reservation.id,
+          `${reservation.reservation_reference}: hotel reservation for ${data.contact_name}.`,
         );
-      return created;
+      return reservation;
     });
-    res.status(201).json({ reservation: result });
+
+    if (!onlinePayment) {
+      res.status(201).json({ reservation: created });
+      return;
+    }
+
+    // Network call outside the booking transaction; releases the hold if the provider fails.
+    const payment = await createOnlineCheckout(created, {
+      name: data.contact_name,
+      email: data.contact_email,
+      phone: data.contact_phone,
+    });
+    res.status(201).json({ reservation: created, payment });
   }),
 );

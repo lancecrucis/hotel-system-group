@@ -95,23 +95,23 @@ function roomImage(room: Room) {
 }
 
 function buildCards(rooms: Room[] | null): RoomCard[] {
-  if (!rooms?.length)
-    return fallbackRooms.map((r) => ({
-      type: r.room_type,
-      description: r.description,
-      price: r.price_per_night,
-      capacity: r.capacity,
-      bedCount: r.bed_count,
-      bedType: r.bed_type,
-      image: r.image,
-      rating: r.rating,
-      ratingCount: r.rating_count,
-    }));
+  const fromFallback = (r: (typeof fallbackRooms)[number]): RoomCard => ({
+    type: r.room_type,
+    description: r.description,
+    price: r.price_per_night,
+    capacity: r.capacity,
+    bedCount: r.bed_count,
+    bedType: r.bed_type,
+    image: r.image,
+    rating: r.rating,
+    ratingCount: r.rating_count,
+  });
+  if (!rooms?.length) return fallbackRooms.map(fromFallback);
   const seen = new Map<string, Room>();
   for (const room of [...rooms].sort((a, b) => Number(a.price_per_night) - Number(b.price_per_night))) {
     if (!seen.has(room.room_type)) seen.set(room.room_type, room);
   }
-  return [...seen.values()].slice(0, 3).map((room) => ({
+  const liveCards = [...seen.values()].slice(0, 3).map((room) => ({
     type: room.room_type,
     description: room.description || 'A refined room designed for rest and slow stays.',
     price: room.price_per_night,
@@ -122,9 +122,8 @@ function buildCards(rooms: Room[] | null): RoomCard[] {
     rating: room.rating ?? 0,
     ratingCount: room.rating_count ?? 0,
   }));
-
   const liveTypes = new Set(liveCards.map((card) => card.type));
-  const supplementalCards = fallbackCards.filter((card) => !liveTypes.has(card.type));
+  const supplementalCards = fallbackRooms.filter((r) => !liveTypes.has(r.room_type)).map(fromFallback);
   return [...liveCards, ...supplementalCards].slice(0, 5);
 }
 

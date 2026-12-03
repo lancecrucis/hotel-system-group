@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  ArrowRight,
   ArrowUpRight,
   BadgeCheck,
   BedDouble,
@@ -13,6 +14,7 @@ import {
   Search,
   Sparkles,
   UsersRound,
+  Wallet,
   Wifi,
 } from 'lucide-react';
 import { useAuth } from '../../../app/providers/AuthContext';
@@ -21,7 +23,7 @@ import type { Reservation, Room } from '../../../types/models';
 import { ErrorBox, Empty, Loading } from '../../../components/ui/common';
 import { RoomDetailsModal } from '../components/RoomDetailsModal';
 import { ChatWidget } from '../../landing/components/ChatWidget';
-import { day, dateLabel, label, money } from '../../../utils/format';
+import { day, dateLabel, label, money, nights } from '../../../utils/format';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -312,42 +314,92 @@ export function Rooms() {
       <div className="mx-auto my-8 flex max-w-[1100px] flex-wrap items-end justify-between gap-4">
         <div>
           <p className="section-label">Stay</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-navy">
-            {currentBookings.length ? 'Your current bookings' : 'Find your stay'}
-          </h1>
-          {!currentBookings.length && <p className="mt-1 text-sm text-muted">Choose a room that suits your trip</p>}
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-navy">Find your stay</h1>
+          <p className="mt-1 text-sm text-muted">Choose a room that suits your trip</p>
         </div>
         <Badge variant="outline">{availableRooms.length} available</Badge>
       </div>
 
       <div className="mx-auto max-w-[1100px] px-0">
         {currentBookings.length > 0 && (
-          <section className="mb-8" aria-label="Current hotel bookings">
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {currentBookings.map((booking) => (
-                <Card key={booking.id} className="flex min-w-0 gap-3 p-3">
-                  <img
-                    className="h-24 w-24 shrink-0 rounded-lg object-cover"
-                    src={booking.hotel!.image_url || roomImage({ ...booking.hotel!, bed_count: 1 })}
-                    alt={`${booking.hotel!.room_type}, room ${booking.hotel!.room_number}`}
-                    onError={(event) => {
-                      event.currentTarget.onerror = null;
-                      event.currentTarget.src = roomImage({ ...booking.hotel!, bed_count: 1 });
-                    }}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                      <Badge className="bg-navy text-white">Current stay</Badge>
-                      <Badge variant="gold">{label(booking.status)}</Badge>
+          <section className="mb-10" aria-label="Current hotel bookings">
+            <div className="mb-4 flex items-end justify-between gap-4">
+              <div>
+                <h2 className="text-2xl font-semibold tracking-tight text-navy">
+                  {currentBookings.length === 1 ? 'Your current booking' : 'Your current bookings'}
+                </h2>
+                <p className="mt-1 text-sm text-muted">Active and upcoming stays at La Illustrada</p>
+              </div>
+              <Badge variant="outline">{currentBookings.length} active</Badge>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {currentBookings.map((booking) => {
+                const stay = booking.hotel!;
+                const awaitingPayment = booking.status === 'pending';
+                const stayNights = nights(stay.check_in, stay.check_out);
+                return (
+                  <Card key={booking.id} className="flex min-w-0 overflow-hidden transition-shadow hover:shadow-md">
+                    <div className="relative w-[124px] shrink-0 sm:w-[148px]">
+                      <img
+                        className="absolute inset-0 h-full w-full object-cover"
+                        src={stay.image_url || roomImage({ ...stay, bed_count: 1 })}
+                        alt={`${stay.room_type}, room ${stay.room_number}`}
+                        onError={(event) => {
+                          event.currentTarget.onerror = null;
+                          event.currentTarget.src = roomImage({ ...stay, bed_count: 1 });
+                        }}
+                      />
+                      {awaitingPayment && (
+                        <>
+                          <span className="absolute inset-0 bg-navy/55" aria-hidden="true" />
+                          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-gold px-2.5 py-1 text-[10px] font-semibold text-white shadow-sm">
+                            <Wallet size={11} /> Payment pending
+                          </span>
+                        </>
+                      )}
                     </div>
-                    <h2 className="truncate text-sm font-semibold text-navy">{booking.hotel!.room_type} · {booking.hotel!.room_number}</h2>
-                    <p className="mt-1 text-xs text-muted">{dateLabel(booking.hotel!.check_in)} – {dateLabel(booking.hotel!.check_out)}</p>
-                    <Link className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-navy underline-offset-2 hover:underline" to={`/reservations/${booking.id}`}>
-                      {booking.reservation_reference} <ArrowUpRight size={12} />
-                    </Link>
-                  </div>
-                </Card>
-              ))}
+                    <CardContent className="flex min-w-0 flex-1 flex-col p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="truncate text-sm font-semibold text-navy">
+                            {stay.room_type} · {stay.room_number}
+                          </h3>
+                          <p className="mt-1 text-xs text-muted">
+                            {dateLabel(stay.check_in)} – {dateLabel(stay.check_out)}
+                          </p>
+                        </div>
+                        <Badge variant={booking.status === 'confirmed' ? 'success' : 'gold'}>
+                          {label(booking.status)}
+                        </Badge>
+                      </div>
+                      <p className="mt-2 text-xs text-muted">
+                        {stayNights} {stayNights === 1 ? 'night' : 'nights'} · {stay.guest_count}{' '}
+                        {stay.guest_count === 1 ? 'guest' : 'guests'}
+                      </p>
+                      <div className="mt-auto flex items-center justify-between gap-2 border-t border-border-soft pt-3">
+                        <span className="truncate text-[11px] font-semibold text-muted">
+                          {booking.reservation_reference}
+                        </span>
+                        {awaitingPayment ? (
+                          <Link
+                            className="btn-primary min-h-9 rounded-lg px-3 text-xs"
+                            to={`/payment/result?reference=${encodeURIComponent(booking.reservation_reference)}`}
+                          >
+                            Complete payment <ArrowRight size={13} />
+                          </Link>
+                        ) : (
+                          <Link
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-navy underline-offset-2 hover:underline"
+                            to={`/reservations/${booking.id}`}
+                          >
+                            View booking <ArrowUpRight size={13} />
+                          </Link>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
           </section>
         )}

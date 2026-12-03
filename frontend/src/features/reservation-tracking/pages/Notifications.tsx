@@ -12,15 +12,6 @@ export function Notifications() {
     [busy, setBusy] = useState(false);
   const notifications = query.data?.notifications ?? [];
   const unreadCount = notifications.filter((notification) => !notification.is_read).length;
-  async function readOne(id: string) {
-  try {
-    await api(`/notifications/${id}/read`, send('PATCH'));
-    query.reload();
-    window.dispatchEvent(new Event('notifications-updated'));
-  } catch (e) {
-    setError((e as Error).message);
-  }
-  }
   async function read() {
     setBusy(true);
     try {

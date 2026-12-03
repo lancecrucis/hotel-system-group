@@ -65,6 +65,8 @@
   --color-ink: #1e2d4a;
   --color-success: #2f6b4f;
   --color-success-bg: #e8f5ee;
+  --color-danger: #a4372c;
+  --color-danger-bg: #fbeceb;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);

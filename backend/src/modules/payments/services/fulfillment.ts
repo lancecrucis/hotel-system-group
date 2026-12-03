@@ -1,0 +1,206 @@
+import type { PoolClient } from 'pg';
+import { pool } from '../../../config/database.js';
+import { transaction } from '../../../shared/utils/transaction.js';
+import { recordStatus } from '../../reservation-tracking/repositories/reservations.js';
+import { roomAvailable } from '../../hotel-reservations/repositories/rooms.js';
+
+const CHANNEL_PAYMENT_METHOD: Record<string, string> = {
+  GCASH: 'gcash',
+  PAYMAYA: 'maya',
+  MAYA: 'maya',
+  QRPH: 'qr_ph',
+  QR_CODE: 'qr_ph',
+  CARDS: 'card',
+  CREDIT_CARD: 'card',
+  DEBIT_CARD: 'card',
+};
+
+export type PaymentSessionRow = {
+  id: string;
+  reservation_id: string;
+  payment_session_id: string | null;
+  payment_id: string | null;
+  payment_link_url: string;
+  amount: string;
+  currency: string;
+  status: 'pending' | 'paid' | 'failed' | 'expired';
+  channel: string;
+  created_at: Date;
+  updated_at: Date;
+  paid_at: Date | null;
+};
+
+export async function createPaymentSessionRecord(
+  client: Pick<PoolClient, 'query'>,
+  input: {
+    reservationId: string;
+    amount: number;
+    paymentSessionId: string;
+    paymentLinkUrl: string;
+  },
+) {
+  await client.query(
+    `INSERT INTO payment_sessions(reservation_id,payment_session_id,payment_link_url,amount)
+     VALUES($1,$2,$3,$4)`,
+    [input.reservationId, input.paymentSessionId, input.paymentLinkUrl, input.amount],
+  );
+}
+
+async function lockReservation(client: PoolClient, reference: string) {
+  const result = await client.query('SELECT * FROM reservations WHERE reservation_reference=$1 FOR UPDATE', [
+    reference,
+  ]);
+  return result.rows[0];
+}
+
+/**
+ * Confirms a reservation after Xendit reports a completed session.
+ * Idempotent: duplicate webhooks and webhook-vs-return-URL races are safe.
+ */
+export async function markPaymentSessionPaid(
+  reference: string,
+  details: { paymentId?: string | null; channel?: string | null },
+) {
+  return transaction(async (c) => {
+    const reservation = await lockReservation(c, reference);
+    if (!reservation) return { handled: false as const };
+    const sessions = await c.query(
+      'SELECT * FROM payment_sessions WHERE reservation_id=$1 FOR UPDATE',
+      [reservation.id],
+    );
+    const session = sessions.rows[0] as PaymentSessionRow | undefined;
+    if (!session) return { handled: false as const };
+    if (session.status === 'paid') return { handled: true as const, alreadyPaid: true };
+
+    const channel = details.channel ?? session.channel ?? '';
+    const paymentMethod = CHANNEL_PAYMENT_METHOD[channel.toUpperCase()] ?? 'online';
+    const transactionReference = details.paymentId || session.payment_id || `ps-${session.payment_session_id}`;
+    await c.query(
+      `UPDATE payment_sessions
+          SET status='paid', payment_id=coalesce($2,payment_id), channel=$3, paid_at=now(), updated_at=now()
+        WHERE id=$1`,
+      [session.id, details.paymentId ?? null, channel],
+    );
+
+    // Money is always recorded, even when the dates below turn out to be gone.
+    await c.query(
+      `INSERT INTO payments(reservation_id,amount,payment_method,transaction_reference)
+       VALUES($1,$2,$3,$4) ON CONFLICT (transaction_reference) DO NOTHING`,
+      [reservation.id, session.amount, paymentMethod, transactionReference],
+    );
+
+    const alreadyConfirmed = ['confirmed', 'checked_in', 'checked_out'].includes(reservation.status);
+    // Re-verify the room right before confirming: the hold may have lapsed while the
+    // payment link was open, so another guest could have taken these dates.
+    let roomFree = true;
+    if (!alreadyConfirmed) {
+      const stay = (
+        await c.query(
+          'SELECT room_id, check_in::text AS check_in, check_out::text AS check_out FROM hotel_reservations WHERE reservation_id=$1',
+          [reservation.id],
+        )
+      ).rows[0];
+      roomFree = !stay || (await roomAvailable(c, stay.room_id, stay.check_in, stay.check_out, reservation.id));
+    }
+
+    if (!alreadyConfirmed && !roomFree) {
+      if (['pending', 'expired'].includes(reservation.status)) {
+        await c.query(
+          `UPDATE reservations SET status='cancelled', hold_expires_at=NULL, cancelled_at=now(),
+             cancellation_reason='Payment received, but the room was no longer available for these dates.',
+             updated_at=now() WHERE id=$1`,
+          [reservation.id],
+        );
+        await recordStatus(
+          c,
+          reservation,
+          'cancelled',
+          'Payment was received, but these dates were no longer available. Contact the front desk to arrange your refund.',
+        );
+      }
+      return { handled: true as const, conflict: true as const };
+    }
+
+    if (!alreadyConfirmed) {
+      await c.query(
+        `UPDATE reservations SET status='confirmed', hold_expires_at=NULL, updated_at=now() WHERE id=$1`,
+        [reservation.id],
+      );
+      await recordStatus(
+        c,
+        reservation,
+        'confirmed',
+        'Online payment received. Your reservation is confirmed.',
+      );
+    }
+
+    const invoice = await c.query('SELECT id,status FROM invoices WHERE reservation_id=$1 FOR UPDATE', [
+      reservation.id,
+    ]);
+    if (!invoice.rowCount) {
+      await c.query(
+        `INSERT INTO invoices(reservation_id,invoice_number,subtotal_amount,tax_amount,service_fee_amount,total_amount,status,paid_at)
+         VALUES($1,$2,$3,$4,$5,$6,'paid',now())`,
+        [
+          reservation.id,
+          `INV-${reservation.reservation_reference.replace(/[^A-Za-z0-9]/g, '')}`,
+          reservation.subtotal_amount,
+          reservation.tax_amount,
+          reservation.service_fee_amount,
+          reservation.total_amount,
+        ],
+      );
+    } else if (invoice.rows[0].status !== 'paid') {
+      await c.query(
+        `UPDATE invoices SET subtotal_amount=$1,tax_amount=$2,service_fee_amount=$3,total_amount=$4,status='paid',paid_at=now() WHERE id=$5`,
+        [
+          reservation.subtotal_amount,
+          reservation.tax_amount,
+          reservation.service_fee_amount,
+          reservation.total_amount,
+          invoice.rows[0].id,
+        ],
+      );
+    }
+    return { handled: true as const, conflict: false as const };
+  });
+}
+
+/** A session that expired or was cancelled without completing payment. */
+export async function markPaymentSessionUnpaid(reference: string, reason: string) {
+  return transaction(async (c) => {
+    const reservation = await lockReservation(c, reference);
+    if (!reservation) return { handled: false as const };
+    const sessions = await c.query(
+      'SELECT * FROM payment_sessions WHERE reservation_id=$1 FOR UPDATE',
+      [reservation.id],
+    );
+    const session = sessions.rows[0] as PaymentSessionRow | undefined;
+    if (!session || session.status === 'paid') return { handled: true as const };
+
+    await c.query(`UPDATE payment_sessions SET status='expired', updated_at=now() WHERE id=$1`, [session.id]);
+    if (reservation.status === 'pending') {
+      await c.query(
+        `UPDATE reservations SET status='expired', hold_expires_at=NULL, updated_at=now() WHERE id=$1`,
+        [reservation.id],
+      );
+      await recordStatus(c, reservation, 'expired', reason);
+    }
+    return { handled: true as const };
+  });
+}
+
+export async function getPaymentStatusForReference(reference: string) {
+  const result = await pool.query(
+    `SELECT ps.*, r.reservation_reference, r.status AS reservation_status, r.id AS reservation_uuid,
+            r.user_id, r.total_amount, h.check_in::text AS check_in, h.check_out::text AS check_out,
+            h.guest_count, rm.room_type, rm.room_number
+       FROM payment_sessions ps
+       JOIN reservations r ON r.id = ps.reservation_id
+       JOIN hotel_reservations h ON h.reservation_id = r.id
+       JOIN rooms rm ON rm.id = h.room_id
+      WHERE r.reservation_reference = $1`,
+    [reference],
+  );
+  return result.rows[0];
+}

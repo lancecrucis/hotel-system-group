@@ -25,6 +25,10 @@ const schema = z.object({
   MIXROUTE_API_KEY: z.string().min(1).optional(),
   MIXROUTE_BASE_URL: z.url().default('https://api.mixroute.ai/v1'),
   MIXROUTE_MODEL: z.string().min(1).default('deepseek-v4-flash'),
+  // Xendit (Philippines) — test mode only. Secrets stay on the server.
+  XENDIT_SECRET_KEY: z.string().min(1).optional(),
+  XENDIT_CALLBACK_TOKEN: z.string().min(1).optional(),
+  XENDIT_PAYMENT_CHANNELS: z.string().min(1).optional(),
 });
 
 const parsed = schema.safeParse(process.env);

@@ -28,9 +28,11 @@ export async function createHotelReservation(
   client: PoolClient,
   data: HotelReservationInput,
   actor: ReservationActor,
-  options: { walkIn?: boolean } = {},
+  options: { walkIn?: boolean; onlinePayment?: boolean } = {},
 ) {
   const staffWalkIn = Boolean(options.walkIn) && actor.role !== 'customer';
+  // Online payments start as a timed hold; Xendit confirms it to `confirmed`.
+  const onlinePayment = Boolean(options.onlinePayment) && !staffWalkIn;
   const rooms = await client.query('SELECT * FROM rooms WHERE id=$1 FOR UPDATE', [data.room_id]);
   const room = rooms.rows[0];
   if (
@@ -54,9 +56,10 @@ export async function createHotelReservation(
     Number(billing.tax_rate),
     Number(billing.service_fee_rate),
   );
+  const initialStatus = onlinePayment ? 'pending' : 'confirmed';
   const inserted = await client.query(
     `INSERT INTO reservations(user_id,created_by,booking_source,reservation_type,status,subtotal_amount,tax_amount,service_fee_amount,total_amount,contact_name,contact_email,contact_phone,reservation_reference,hold_expires_at)
-     VALUES($1,$2,$3,'hotel','confirmed',$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+     VALUES($1,$2,$3,'hotel',$13,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
     [
       staffWalkIn ? null : actor.id,
       actor.id,
@@ -69,7 +72,10 @@ export async function createHotelReservation(
       data.contact_email,
       data.contact_phone,
       reference,
-      null,
+      // 35-minute hold vs the 30-minute Xendit session: the payment window always
+      // closes first, so dates can never be released while payment is still possible.
+      onlinePayment ? new Date(Date.now() + 35 * 60 * 1000) : null,
+      initialStatus,
     ],
   );
   const reservation = inserted.rows[0];
@@ -81,8 +87,12 @@ export async function createHotelReservation(
   await recordStatus(
     client,
     { ...reservation, status: '' },
-    'confirmed',
-    staffWalkIn ? 'Walk-in room reservation created and confirmed by staff.' : 'Room reservation confirmed automatically.',
+    initialStatus,
+    staffWalkIn
+      ? 'Walk-in room reservation created and confirmed by staff.'
+      : onlinePayment
+        ? 'Reservation created. Complete the online payment to confirm it.'
+        : 'Room reservation confirmed automatically.',
     actor.id,
   );
   return reservation;

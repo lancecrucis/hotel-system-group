@@ -8,6 +8,7 @@ import { calculateHotelTotals } from '../../hotel-reservations/services/billing.
 import { createHotelReservation, hotelReservationInput } from '../../hotel-reservations/services/reservations.js';
 import { reservationSelect } from '../../reservation-tracking/repositories/reservations.js';
 import { prepareCustomerHotelCancellation } from '../../reservation-tracking/services/customer-cancellation.js';
+import { createOnlineCheckout } from '../../payments/services/checkout.js';
 import type { AssistantCard, ReservationCard, RoomCard } from '../types.js';
 
 type AssistantUser = Express.Request['user'] | undefined;
@@ -153,7 +154,7 @@ export async function dispatchAssistantTool(name: string, args: unknown, user: A
 
 export async function confirmAssistantIntent(intentId: string, user: Express.Request['user']) {
   const account = customer(user);
-  return transaction(async (client) => {
+  const outcome = await transaction(async (client) => {
     const intent = (await client.query('SELECT * FROM assistant_confirmation_intents WHERE id=$1 AND user_id=$2 FOR UPDATE', [intentId, account.id])).rows[0];
     if (!intent) throw new HttpError(404, 'Confirmation request not found.');
     if (intent.consumed_at) {
@@ -165,14 +166,26 @@ export async function confirmAssistantIntent(intentId: string, user: Express.Req
     if (new Date(intent.expires_at).getTime() <= Date.now()) throw new HttpError(409, 'This confirmation request has expired. Please start again.');
     if (intent.action === 'book_room') {
       const payload = hotelReservationInput.parse(intent.payload);
-      const reservation = await createHotelReservation(client, payload, account);
+      // Room bookings through the assistant are only held until paid, same as the website.
+      const reservation = await createHotelReservation(client, payload, account, { onlinePayment: true });
       await client.query('UPDATE assistant_confirmation_intents SET consumed_at=now(),result_reservation_id=$1 WHERE id=$2', [reservation.id, intent.id]);
-      return { reservation, already_processed: false, action: intent.action };
+      return {
+        reservation,
+        already_processed: false,
+        action: intent.action,
+        contact: { name: payload.contact_name, email: payload.contact_email, phone: payload.contact_phone },
+      } as const;
     }
     const payload = z.object({ reservation_id: uuid, booking_reference: text(40).min(1), cancellation_reason: text(1000).min(1) }).parse(intent.payload);
     const { cancelCustomerHotelReservation } = await import('../../reservation-tracking/services/customer-cancellation.js');
     const reservation = await cancelCustomerHotelReservation(client, payload.reservation_id, account.id, payload.cancellation_reason);
     await client.query('UPDATE assistant_confirmation_intents SET consumed_at=now(),result_reservation_id=$1 WHERE id=$2', [reservation.id, intent.id]);
-    return { reservation, already_processed: false, action: intent.action };
+    return { reservation, already_processed: false, action: intent.action } as const;
   });
+  if (outcome.action === 'book_room' && !outcome.already_processed && 'contact' in outcome && outcome.contact && outcome.reservation.status === 'pending') {
+    // Provider call after the transaction commits; cancels the hold if checkout cannot start.
+    const payment = await createOnlineCheckout(outcome.reservation, outcome.contact);
+    return { ...outcome, payment };
+  }
+  return outcome;
 }
