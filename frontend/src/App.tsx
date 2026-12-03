@@ -17,7 +17,6 @@ import { RestaurantSettings } from './features/restaurant-reservations/pages/Res
 import { Reservations } from './features/reservation-tracking/pages/Reservations';
 import { ReservationDetail } from './features/reservation-tracking/pages/ReservationDetail';
 import { Overview } from './features/reservation-tracking/pages/Overview';
-import { Notifications } from './features/reservation-tracking/pages/Notifications';
 import { Activity } from './features/reservation-tracking/pages/Activity';
 import { WalkInReservation } from './features/reservation-tracking/pages/WalkInReservation';
 import { Reports } from './features/reservation-tracking/pages/Reports';
@@ -70,7 +69,6 @@ function AppRoutes() {
           <Route path="reservations" element={<Reservations />} />
           <Route path="reservations/:id" element={<ReservationDetail />} />
           <Route path="payment/result" element={<PaymentResult />} />
-          <Route path="notifications" element={<Notifications />} />
           <Route path="profile" element={<Profile />} />
         </Route>
         <Route element={<Guard staff />}>

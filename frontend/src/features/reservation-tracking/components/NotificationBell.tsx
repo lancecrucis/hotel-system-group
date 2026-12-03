@@ -1,10 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCheck } from 'lucide-react';
+import { Bell } from 'lucide-react';
 import { useQuery } from '../../../hooks/useQuery';
 import { api, send } from '../../../services/client';
 import type { Notice } from '../../../types/models';
-import { PageHeader, ErrorBox, Loading } from '../../../components/ui/common';
+import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
 import { LiveNotificationFeed } from '../../../components/ui/live-notification-feed';
 import type { LiveNotification } from '../../../components/ui/live-notification-feed';
 
@@ -96,34 +96,38 @@ function toFeedItem(n: Notice): LiveNotification {
   };
 }
 
-export function Notifications() {
-  const query = useQuery<{ notifications: Notice[] }>('/notifications', 15000),
+export function NotificationBell() {
+  const [open, setOpen] = useState(false),
     [error, setError] = useState(''),
-    [busy, setBusy] = useState(false),
     navigate = useNavigate();
+  const query = useQuery<{ notifications: Notice[] }>('/notifications', 30000),
+    reload = query.reload;
   const notifications = useMemo(() => query.data?.notifications ?? [], [query.data]);
-  const unreadCount = notifications.filter((notification) => !notification.is_read).length;
   const items = useMemo(() => notifications.map(toFeedItem), [notifications]);
+  const unreadCount = useMemo(() => notifications.filter((notification) => !notification.is_read).length, [notifications]);
   const reservationOf = useMemo(
     () => new Map(notifications.filter((n) => n.reservation_id).map((n) => [n.id, n.reservation_id as string])),
     [notifications],
   );
   const sending = useRef(new Set<string>());
 
-  function refreshHeader() {
-    window.dispatchEvent(new Event('notifications-updated'));
-  }
+  useEffect(() => {
+    const refresh = () => reload();
+    window.addEventListener('notifications-updated', refresh);
+    return () => window.removeEventListener('notifications-updated', refresh);
+  }, [reload]);
+
+  useEffect(() => {
+    if (open) reload();
+  }, [open, reload]);
+
   async function readAll() {
-    setBusy(true);
     try {
       await api('/notifications/read', send('PATCH'));
       query.reload();
-      refreshHeader();
     } catch (e) {
       setError((e as Error).message);
       query.reload();
-    } finally {
-      setBusy(false);
     }
   }
   async function readOne(id: string) {
@@ -132,7 +136,7 @@ export function Notifications() {
     sending.current.add(id);
     try {
       await api(`/notifications/${id}/read`, send('PATCH'));
-      refreshHeader();
+      query.reload();
     } catch (e) {
       setError((e as Error).message);
       query.reload();
@@ -140,45 +144,54 @@ export function Notifications() {
       sending.current.delete(id);
     }
   }
+
   return (
-    <div className="mx-auto w-full max-w-[900px]">
-      <PageHeader
-        title="Notifications"
-        action={
-          <button
-            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[#d4c4b0] bg-[#faf9f7] px-4 py-2 font-sans text-xs font-semibold text-[#1e2d4a] transition-colors hover:border-[#b08d57] hover:bg-[#f4f1ec] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed disabled:opacity-50"
-            disabled={busy || unreadCount === 0}
-            onClick={() => {
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="relative p-2 text-cream transition-colors hover:text-white"
+          aria-label={unreadCount ? `${unreadCount} unread notifications` : 'Notifications'}
+          title="Notifications"
+        >
+          <Bell size={20} aria-hidden="true" />
+          {unreadCount > 0 && (
+            <span className="absolute -right-0.5 top-0 min-w-[15px] rounded-full bg-gold px-1 py-px text-center text-[9px] text-white">{unreadCount}</span>
+          )}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" sideOffset={10} className="w-[380px] min-w-0 max-w-[calc(100vw-1.5rem)] border-0 bg-transparent p-0 shadow-none">
+        {error && (
+          <div className="mb-2 rounded-lg border border-danger/30 bg-danger-bg px-3 py-2 text-xs text-danger" role="alert">
+            {error}
+          </div>
+        )}
+        {query.loading && !query.data ? (
+          <div className="rounded-2xl border border-border bg-surface p-6 text-center text-sm text-muted" role="status">
+            Loading…
+          </div>
+        ) : (
+          <LiveNotificationFeed
+            items={items}
+            onOpen={readOne}
+            onDismiss={readOne}
+            onAction={(id) => {
+              void readOne(id);
+              const reservationId = reservationOf.get(id);
+              if (reservationId) {
+                setOpen(false);
+                navigate(`/reservations/${reservationId}`);
+              }
+            }}
+            onReadAll={() => {
               void readAll();
             }}
-          >
-            <CheckCheck size={17} aria-hidden="true" />
-            Mark all as read
-          </button>
-        }
-      />
-      <ErrorBox message={query.error || error} />
-      {query.loading && !query.data ? (
-        <Loading />
-      ) : (
-        <LiveNotificationFeed
-          items={items}
-          title="Recent updates"
-          onOpen={readOne}
-          onDismiss={readOne}
-          onAction={(id) => {
-            void readOne(id);
-            const reservationId = reservationOf.get(id);
-            if (reservationId) navigate(`/reservations/${reservationId}`);
-          }}
-          onReadAll={() => {
-            void readAll();
-          }}
-          onClear={() => {
-            void readAll();
-          }}
-        />
-      )}
-    </div>
+            onClear={() => {
+              void readAll();
+            }}
+          />
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }

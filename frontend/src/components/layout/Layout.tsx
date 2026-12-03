@@ -4,7 +4,6 @@ import {
   UtensilsCrossed,
   LayoutDashboard,
   ClipboardList,
-  Bell,
   Settings,
   Users,
   History,
@@ -14,27 +13,9 @@ import {
   BarChart3,
 } from 'lucide-react';
 import { useAuth } from '../../app/providers/AuthContext';
-import { useQuery } from '../../hooks/useQuery';
-import type { Notice } from '../../types/models';
-import { useEffect, useState } from 'react';
+import { NotificationBell } from '../../features/reservation-tracking/components/NotificationBell';
+import { useState } from 'react';
 import { ErrorBox } from '../ui/common';
-
-function NotificationLink() {
-  const { data, reload } = useQuery<{ notifications: Notice[] }>('/notifications', 30000);
-
-  useEffect(() => {
-    const refresh = () => reload();
-    window.addEventListener('notifications-updated', refresh);
-    return () => window.removeEventListener('notifications-updated', refresh);
-  }, [reload]);
-  const count = data?.notifications.filter((n) => !n.is_read).length ?? 0;
-  return (
-    <NavLink className="relative p-2 text-cream transition-colors hover:text-white" to="/notifications" aria-label="Notifications" title="Notifications">
-      <Bell size={20} />
-      {count > 0 && <span className="absolute -right-0.5 top-0 min-w-[15px] rounded-full bg-gold px-1 py-px text-center text-[9px] text-white">{count}</span>}
-    </NavLink>
-  );
-}
 
 export function Layout() {
   const { user, logout } = useAuth(),
@@ -123,7 +104,7 @@ export function Layout() {
                     <ClipboardList size={18} />
                     <span>{staff ? 'Reservations' : 'My reservations'}</span>
                   </NavLink>
-                  <NotificationLink />
+                  <NotificationBell />
                   {!staff && (
                     <Link className="flex items-center gap-[7px] whitespace-nowrap text-xs text-cream hover:text-white max-[500px]:[&>span]:hidden" to="/profile" title="Your profile">
                       {user.profile_image ? (
