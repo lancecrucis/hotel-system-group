@@ -1,9 +1,8 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, Clock3, Loader2, RotateCw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock3, Loader2, RotateCw, X } from 'lucide-react';
 import { ErrorBox, Loading } from '../../../components/ui/common';
 import { useQuery } from '../../../hooks/useQuery';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { dateLabel, money } from '../../../utils/format';
 
 type PaymentResultData = {
@@ -27,65 +26,77 @@ type PaymentResultData = {
   };
 };
 
+/**
+ * Landing page after Xendit checkout: a confirmation popup over the site that
+ * reconciles the session with Xendit (auto-books on success) and links to the reservation.
+ */
 export function PaymentResult() {
   const [params] = useSearchParams();
   const reference = (params.get('reference') ?? '').trim();
   const query = useQuery<PaymentResultData>(
     reference ? `/payments/sessions/${encodeURIComponent(reference)}` : '/payments/sessions/missing',
-    // Poll only while the payment is unresolved, then stop.
     4000,
   );
   const payment = query.data?.payment;
   const reservation = query.data?.reservation;
-
-  if (!reference)
-    return (
-      <div className="mx-auto max-w-[640px] px-4 py-14">
-        <ErrorBox message="Missing reservation reference." />
-        <Link className="btn-primary" to="/rooms">
-          Back to rooms
-        </Link>
-      </div>
-    );
+  const paid = payment?.status === 'paid';
+  const pending = payment?.status === 'pending';
+  const failed = payment?.status === 'expired' || payment?.status === 'failed';
 
   return (
-    <div className="mx-auto max-w-[640px] px-4 py-12">
-      <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-[0_18px_50px_rgba(30,45,74,.10)]">
-        <div className="border-b border-border bg-surface px-6 py-5">
-          <p className="section-label m-0">Payment status</p>
-          <h1 className="m-0 mt-1 font-sans text-2xl font-semibold text-navy">
-            {payment?.status === 'paid'
-              ? 'Payment confirmed'
-              : payment?.status === 'pending'
-                ? 'Confirming your payment'
-                : payment?.status === 'expired' || payment?.status === 'failed'
-                  ? 'Payment not completed'
-                  : 'Reservation payment'}
-          </h1>
-          {reservation && (
-            <p className="m-0 mt-1 text-sm text-muted">
-              {reservation.room_type} · Room {reservation.room_number} ·{' '}
-              <span className="font-semibold text-navy">{reservation.reference}</span>
-            </p>
-          )}
+    <div className="fixed inset-0 z-50 grid place-items-center bg-[rgba(18,26,44,.6)] p-4 backdrop-blur-[2px]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Payment status"
+        className="w-full max-w-[520px] overflow-hidden rounded-2xl border border-border bg-white shadow-[0_30px_90px_rgba(18,26,44,.45)]"
+      >
+        <div className="flex items-start justify-between gap-4 border-b border-border bg-surface px-6 py-5">
+          <div>
+            <p className="section-label m-0">Reservation payment</p>
+            <h1 className="m-0 mt-1 font-sans text-xl font-semibold text-navy">
+              {paid ? 'Booking confirmed' : pending ? 'Confirming your payment' : failed ? 'Payment not completed' : 'Reservation payment'}
+            </h1>
+            {reservation && (
+              <p className="m-0 mt-1 text-sm text-muted">
+                {reservation.room_type} · Room {reservation.room_number} ·{' '}
+                <span className="font-semibold text-navy">{reservation.reference}</span>
+              </p>
+            )}
+          </div>
+          <Link
+            to="/rooms"
+            aria-label="Close"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-white hover:text-navy"
+          >
+            <X size={18} />
+          </Link>
         </div>
 
         <div className="px-6 py-6">
-          {query.loading && !query.data ? (
+          {!reference ? (
+            <div className="flex flex-col items-center gap-3 text-center">
+              <ErrorBox message="Missing reservation reference." />
+              <Link className="btn-primary" to="/rooms">
+                Back to rooms
+              </Link>
+            </div>
+          ) : query.loading && !query.data ? (
             <Loading />
           ) : (
             <>
               <ErrorBox message={query.error} />
 
-              {payment?.status === 'paid' && (
+              {paid && (
                 <div className="flex flex-col items-center gap-3 text-center" role="status">
-                  <span className="grid h-14 w-14 place-items-center rounded-full bg-success text-white">
-                    <CheckCircle2 size={28} />
+                  <span className="grid h-16 w-16 place-items-center rounded-full bg-success text-white">
+                    <CheckCircle2 size={32} />
                   </span>
+                  <h2 className="m-0 font-sans text-2xl font-semibold text-navy">Your room is booked!</h2>
                   <p className="m-0 text-sm leading-relaxed text-muted">
                     We received <strong className="text-navy">{money(payment.amount)}</strong>
-                    {payment.channel ? ` via ${payment.channel.toUpperCase()}` : ''}. Your reservation is confirmed — a
-                    confirmation was sent to your email and notifications.
+                    {payment.channel ? ` via ${payment.channel.toUpperCase()}` : ''} and your reservation is confirmed.
+                    A confirmation was sent to your email.
                   </p>
                   {reservation && (
                     <dl className="m-0 w-full rounded-xl border border-border bg-surface p-4 text-left text-xs">
@@ -100,46 +111,50 @@ export function PaymentResult() {
                         <dd className="m-0 font-semibold text-navy">{reservation.guest_count}</dd>
                       </div>
                       <div className="flex justify-between gap-3 py-1">
+                        <dt className="text-muted">Booking reference</dt>
+                        <dd className="m-0 font-semibold text-navy">{reservation.reference}</dd>
+                      </div>
+                      <div className="flex justify-between gap-3 py-1">
                         <dt className="text-muted">Amount paid</dt>
                         <dd className="m-0 font-semibold text-navy">{money(payment.amount)}</dd>
                       </div>
                     </dl>
                   )}
-                  <div className="mt-1 flex flex-wrap justify-center gap-3">
-                    <Link className="btn-navy" to={`/reservations/${reservation?.id ?? ''}`}>
+                  <div className="mt-1 flex w-full flex-col gap-2.5">
+                    <Link className="btn-navy w-full" to={`/reservations/${reservation?.id ?? ''}`}>
                       View my reservation
                     </Link>
-                    <Link className="btn-ghost" to="/rooms">
+                    <Link className="btn-ghost w-full" to="/rooms">
                       Back to rooms
                     </Link>
                   </div>
                 </div>
               )}
 
-              {payment?.status === 'pending' && (
+              {pending && (
                 <div className="flex flex-col items-center gap-3 text-center" role="status">
-                  <span className="grid h-14 w-14 place-items-center rounded-full bg-gold/15 text-gold">
-                    {query.loading ? <Loader2 size={26} className="animate-spin" /> : <Clock3 size={26} />}
+                  <span className="grid h-16 w-16 place-items-center rounded-full bg-gold/15 text-gold">
+                    {query.loading ? <Loader2 size={30} className="animate-spin" /> : <Clock3 size={30} />}
                   </span>
+                  <h2 className="m-0 font-sans text-xl font-semibold text-navy">Finishing your booking…</h2>
                   <p className="m-0 text-sm leading-relaxed text-muted">
                     {query.loading
                       ? 'Checking your payment with Xendit…'
-                      : 'We haven’t received a payment confirmation yet. If you completed payment, this page will update shortly.'}
+                      : 'We haven’t received a payment confirmation yet. If you completed payment, this page will update automatically.'}
                   </p>
                   <p className="m-0 text-xs text-muted">
-                    Reservation <span className="font-semibold text-navy">{reservation?.reference}</span> ·{' '}
-                    {money(payment.amount)} · held while payment is pending
+                    {money(payment.amount)} · reference <span className="font-semibold text-navy">{reservation?.reference}</span>
                   </p>
-                  <div className="mt-1 flex flex-wrap justify-center gap-3">
-                    <Button variant="outline" onClick={() => query.reload()}>
-                      <RotateCw size={15} /> Check again
-                    </Button>
+                  <div className="mt-1 flex w-full flex-col gap-2.5">
                     {payment.payment_link_url && (
-                      <a className="btn-primary" href={payment.payment_link_url}>
+                      <a className="btn-primary w-full" href={payment.payment_link_url}>
                         Complete payment
                       </a>
                     )}
-                    <Link className="btn-ghost" to="/rooms">
+                    <Button variant="outline" onClick={() => query.reload()}>
+                      <RotateCw size={15} /> Check again
+                    </Button>
+                    <Link className="btn-ghost w-full" to="/rooms">
                       Back to rooms
                     </Link>
                   </div>
@@ -147,22 +162,18 @@ export function PaymentResult() {
                 </div>
               )}
 
-              {(payment?.status === 'expired' || payment?.status === 'failed') && (
+              {failed && (
                 <div className="flex flex-col items-center gap-3 text-center" role="status">
-                  <span className="grid h-14 w-14 place-items-center rounded-full bg-danger-bg text-danger">
-                    <AlertTriangle size={26} />
+                  <span className="grid h-16 w-16 place-items-center rounded-full bg-danger-bg text-danger">
+                    <AlertTriangle size={30} />
                   </span>
+                  <h2 className="m-0 font-sans text-xl font-semibold text-navy">Payment not completed</h2>
                   <p className="m-0 text-sm leading-relaxed text-muted">
-                    The payment window closed before payment was completed, so the reservation was released.{' '}
+                    The payment window closed before payment was completed, so the dates were released.{' '}
                     <strong className="text-navy">No charge was made.</strong>
                   </p>
-                  {reservation && (
-                    <Badge variant="outline">
-                      {reservation.room_type} · {dateLabel(reservation.check_in)} – {dateLabel(reservation.check_out)}
-                    </Badge>
-                  )}
-                  <div className="mt-1 flex flex-wrap justify-center gap-3">
-                    <Link className="btn-primary" to="/rooms">
+                  <div className="mt-1 flex w-full flex-col gap-2.5">
+                    <Link className="btn-primary w-full" to="/rooms">
                       Book another stay
                     </Link>
                   </div>

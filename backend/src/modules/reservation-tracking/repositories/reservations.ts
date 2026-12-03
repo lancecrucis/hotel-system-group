@@ -36,12 +36,13 @@ export async function recordStatus(
   status: string,
   reason: string,
   actor?: string,
+  notify = true,
 ) {
   await client.query(
     `INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason,changed_by) VALUES($1,$2,$3,$4,$5)`,
     [r.id, r.status || null, status, reason, actor ?? null],
   );
-  if (r.user_id)
+  if (notify && r.user_id)
     await client.query(`INSERT INTO notifications(user_id,reservation_id,title,message) VALUES($1,$2,$3,$4)`, [
       r.user_id,
       r.id,

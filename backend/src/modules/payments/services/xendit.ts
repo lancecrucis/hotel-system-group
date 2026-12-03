@@ -93,10 +93,14 @@ export async function createXenditSession(input: CreateSessionInput): Promise<Xe
     capture_method: 'AUTOMATIC',
     locale: 'en',
     description: input.description.slice(0, 1000),
-    success_return_url: input.returnUrl,
-    cancel_return_url: input.returnUrl,
     customer: customerPayload(input.customer, input.reference),
   };
+  // Xendit only accepts HTTPS return URLs; without them the guest returns via the
+  // site's pending-booking "Complete payment" link instead of an automatic redirect.
+  if (input.returnUrl.startsWith('https://')) {
+    payload.success_return_url = input.returnUrl;
+    payload.cancel_return_url = input.returnUrl;
+  }
   const channels = configuredChannels();
   if (channels.length) payload.allowed_payment_channels = channels;
   if (input.expiresAt) payload.expires_at = input.expiresAt.toISOString();

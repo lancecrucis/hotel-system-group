@@ -94,6 +94,8 @@ export async function createHotelReservation(
         ? 'Reservation created. Complete the online payment to confirm it.'
         : 'Room reservation confirmed automatically.',
     actor.id,
+    // Guests only need the confirmation notice, not a "pending" notification.
+    !onlinePayment,
   );
   return reservation;
 }
