@@ -1,5 +1,4 @@
-import { Link } from 'react-router-dom';
-import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import {
   LogIn,
@@ -28,6 +27,22 @@ import {
   type StaffQuickFilterId,
 } from '../lib/actions';
 import { dateLabel, money } from '../../../utils/format';
+
+const BOARD_IDS: StaffQuickFilterId[] = ['all', 'active', 'upcoming', 'done', 'cancelled', 'cleaning'];
+
+/** Board selection is URL-driven so staff navbar links can open the same views. */
+function useBoardFilter(): [StaffQuickFilterId, (next: StaffQuickFilterId) => void] {
+  const [params, setParams] = useSearchParams();
+  const raw = params.get('board') ?? 'all';
+  const filter = (BOARD_IDS as string[]).includes(raw) ? (raw as StaffQuickFilterId) : 'all';
+  const setFilter = (next: StaffQuickFilterId) => {
+    const updated = new URLSearchParams(params);
+    if (next === 'all') updated.delete('board');
+    else updated.set('board', next);
+    setParams(updated, { replace: false });
+  };
+  return [filter, setFilter];
+}
 
 interface Summary {
   pending: number;
@@ -169,7 +184,7 @@ function HotelToday() {
   const s = stats.data?.summary;
   const list = bookings.data?.reservations ?? [];
   const today = s?.today ?? '';
-  const [filter, setFilter] = useState<StaffQuickFilterId>('all');
+  const [filter, setFilter] = useBoardFilter();
 
   const arrivals = list.filter((r) => r.hotel?.check_in === today && ['pending', 'confirmed'].includes(r.status));
   const departures = list.filter((r) => r.hotel && r.hotel.check_out <= today && r.status === 'checked_in');
@@ -296,7 +311,7 @@ function RestaurantToday() {
   const s = stats.data?.summary;
   const list = bookings.data?.reservations ?? [];
   const today = s?.today ?? '';
-  const [filter, setFilter] = useState<StaffQuickFilterId>('all');
+  const [filter, setFilter] = useBoardFilter();
 
   const diningToday = list.filter((r) => r.restaurant?.reservation_date === today);
   const arriving = diningToday.filter((r) => ['pending', 'confirmed'].includes(r.status));
@@ -393,7 +408,7 @@ function OperationsOverview() {
   const { stats, bookings, reload } = useStaffBookings();
   const s = stats.data?.summary;
   const list = bookings.data?.reservations ?? [];
-  const [filter, setFilter] = useState<StaffQuickFilterId>('all');
+  const [filter, setFilter] = useBoardFilter();
 
   const today = list.filter(
     (r) =>
