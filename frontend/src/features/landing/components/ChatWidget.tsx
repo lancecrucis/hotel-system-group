@@ -3,7 +3,7 @@ import { MessageCircle, X, Send, Sparkles, Check, LoaderCircle } from 'lucide-re
 import { api, send } from '../../../services/client';
 import { dateLabel, label, money } from '../../../utils/format';
 
-type RoomCard = { type: 'rooms'; rooms: Array<{ id: string; room_number: string; room_type: string; price_per_night: string; capacity: number; bed_type: string; bed_count: number; breakfast_included: boolean }> };
+type RoomCard = { type: 'rooms'; rooms: Array<{ id: string; room_number: string; room_type: string; price_per_night: string; capacity: number; bed_count: number; bed_type: string; breakfast_included: boolean }> };
 type Reservation = { reference: string; status: string; room_type?: string; room_number?: string; check_in?: string; check_out?: string; guest_count?: number; total?: string };
 type Card =
   | RoomCard
@@ -12,10 +12,12 @@ type Card =
   | { type: 'reservation_status'; reservation: Reservation }
   | { type: 'reservation_list'; reservations: Reservation[] };
 type Message = { from: 'bot' | 'user'; text: string; cards?: Card[]; activity?: string[] };
-type ChatResponse = { reply: string; cards: Card[]; activity: string[] };
+type ChatResponse = { reply: string; cards?: Card[]; activity?: string[] };
 
-const greetings = 'Welcome to LA Illustrada. I can help you search live room availability, prepare a room booking, cancel your room reservation, or check its status.';
-const quickReplies = ['What can you help with?', 'Find a room', 'Check my reservation'];
+const agentGreeting = 'Welcome to LA Illustrada. I can help you search live room availability, prepare a room booking, cancel your room reservation, or check its status.';
+const guestGreeting = 'Welcome to LA Illustrada. Ask me about check-in times, dining, payments, and general hotel information.';
+const agentQuickReplies = ['What can you help with?', 'Find a room', 'Check my reservation'];
+const guestQuickReplies = ['What are the check-in times?', 'How do I book a room?', 'Do you accept card payments?'];
 const processingSteps = ['Understanding your request', 'Checking live hotel information', 'Preparing a secure response'];
 
 function inlineAssistantText(value: string) {
@@ -35,7 +37,7 @@ function AssistantText({ text }: { text: string }) {
         if (!trimmed) return <span className="h-1" key={index} />;
         if (trimmed.startsWith('- '))
           return <div className="flex gap-2" key={index}><span aria-hidden="true">•</span><span>{inlineAssistantText(trimmed.slice(2))}</span></div>;
-        return <div key={index}>{inlineAssistantText(trimmed)}</div>;
+        return <div className="flex gap-2" key={index}><span>{inlineAssistantText(trimmed)}</span></div>;
       })}
     </div>
   );
@@ -64,15 +66,19 @@ function CardView({ card, onConfirm, onCancel, busy }: { card: Card; onConfirm: 
   return <div className="mt-2 grid gap-2">{card.reservations.length === 0 && <span className="text-xs">There are no hotel reservations in your account.</span>}{card.reservations.map((reservation) => <div className="border border-[#d4c4b0] bg-[#ffffff] p-2.5" key={reservation.reference}><strong>{reservation.reference}</strong><span className="ml-2 text-xs">{label(reservation.status)}</span><ReservationDetails reservation={reservation} /></div>)}</div>;
 }
 
-export function ChatWidget() {
+export type ChatWidgetMode = 'agent' | 'guest';
+
+export function ChatWidget({ mode = 'agent' }: { mode?: ChatWidgetMode }) {
+  const isGuest = mode === 'guest';
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([{ from: 'bot', text: greetings }]);
+  const [messages, setMessages] = useState<Message[]>([{ from: 'bot', text: isGuest ? guestGreeting : agentGreeting }]);
   const [draft, setDraft] = useState('');
   const [typing, setTyping] = useState(false);
   const [unread, setUnread] = useState(0);
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState<string | null>(null);
   const [processingStep, setProcessingStep] = useState(0);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -88,14 +94,46 @@ export function ChatWidget() {
     return () => window.clearInterval(timer);
   }, [typing]);
 
+  useEffect(() => {
+    if (!open || isGuest || historyLoaded) return;
+    let cancelled = false;
+    api<{ messages: Array<{ role: 'user' | 'assistant'; content: string }> }>('/assistant/history')
+      .then((response) => {
+        if (cancelled || !response.messages?.length) {
+          if (!cancelled) setHistoryLoaded(true);
+          return;
+        }
+        const restored: Message[] = [
+          { from: 'bot', text: agentGreeting },
+          ...response.messages.map((item) => ({ from: item.role === 'user' ? ('user' as const) : ('bot' as const), text: item.content })),
+        ];
+        setMessages(restored);
+        setHistoryLoaded(true);
+      })
+      .catch(() => {
+        if (!cancelled) setHistoryLoaded(true);
+      });
+    return () => { cancelled = true; };
+  }, [open, isGuest, historyLoaded]);
+
   async function ask(question: string) {
     const trimmed = question.trim();
     if (!trimmed || typing) return;
-    const history = messages.map((message) => ({ role: message.from === 'user' ? 'user' as const : 'assistant' as const, content: message.text }));
+    const history = isGuest
+      ? messages.map((message) => ({ role: message.from === 'user' ? 'user' as const : 'assistant' as const, content: message.text }))
+      : undefined;
     setMessages((prev) => [...prev, { from: 'user', text: trimmed }]); setDraft(''); setTyping(true); setError('');
-    try { const response = await api<ChatResponse>('/assistant/chat', send('POST', { message: trimmed, history })); setMessages((prev) => [...prev, { from: 'bot', text: response.reply, cards: response.cards, activity: response.activity }]); if (!open) setUnread((count) => count + 1); }
-    catch (reason) { const message = reason instanceof Error ? reason.message : 'The assistant is temporarily unavailable.'; setError(message); setMessages((prev) => [...prev, { from: 'bot', text: 'I could not reach the hotel assistant right now. Please try again in a moment.' }]); }
-    finally { setTyping(false); }
+    try {
+      const path = isGuest ? '/assistant/guest' : '/assistant/chat';
+      const body = isGuest ? { message: trimmed, history } : { message: trimmed };
+      const response = await api<ChatResponse>(path, send('POST', body));
+      setMessages((prev) => [...prev, { from: 'bot', text: response.reply, cards: response.cards, activity: response.activity }]);
+      if (!open) setUnread((count) => count + 1);
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : 'The assistant is temporarily unavailable.';
+      setError(message);
+      setMessages((prev) => [...prev, { from: 'bot', text: 'I could not reach the hotel assistant right now. Please try again in a moment.' }]);
+    } finally { setTyping(false); }
   }
 
   async function confirm(intentId: string) {
@@ -109,14 +147,21 @@ export function ChatWidget() {
   }
   function dismiss(intentId: string) { setMessages((prev) => prev.map((message) => ({ ...message, cards: message.cards?.map((card) => 'intent_id' in card && card.intent_id === intentId ? { ...card, state: 'cancelled' as const } : card) }))); }
 
+  const quickReplies = isGuest ? guestQuickReplies : agentQuickReplies;
+  const subtitle = isGuest ? 'Hotel information · guest' : 'Live room reservations · customer access';
+  const placeholder = isGuest ? 'Ask about hotel information…' : 'Search or manage a room reservation…';
+  const footer = isGuest
+    ? 'Guest answers use published hotel information only.'
+    : 'Live availability is rechecked before a booking is created.';
+
   return <div className="fixed bottom-[26px] right-[26px] z-[80] flex flex-col items-end gap-3.5 max-[900px]:bottom-4 max-[900px]:right-4">
-    {open && <section className="flex h-[570px] w-[380px] max-h-[calc(100vh-120px)] max-w-[calc(100vw-36px)] flex-col overflow-hidden border border-[#d8d2ca] bg-[#ffffff] shadow-[0_26px_60px_rgba(30,45,74,.26)]" aria-label="illu agent hotel reservation assistant">
-      <header className="flex items-center gap-3 bg-[#1e2d4a] px-5 py-[17px] text-[#f4f1ec]"><span className="grid h-9 w-9 shrink-0 place-items-center bg-[#b08d57]/30 text-[#f4f1ec]"><Sparkles size={17} /></span><div className="flex min-w-0 flex-1 flex-col leading-[1.35]"><b>illu agent</b><span>Live room reservations · customer access</span></div><button className="border-0 bg-transparent p-1 text-[#f4f1ec]/70 hover:text-white" onClick={() => toggle(false)} aria-label="Close chat"><X size={17} /></button></header>
+    {open && <section className="flex h-[570px] w-[380px] max-h-[calc(100vh-120px)] max-w-[calc(100vw-36px)] flex-col overflow-hidden border border-[#d8d2ca] bg-[#ffffff] shadow-[0_26px_60px_rgba(30,45,74,.26)]" aria-label="illu agent hotel assistant">
+      <header className="flex items-center gap-3 bg-[#1e2d4a] px-5 py-[17px] text-[#f4f1ec]"><span className="grid h-9 w-9 shrink-0 place-items-center bg-[#b08d57]/30 text-[#f4f1ec]"><Sparkles size={17} /></span><div className="flex min-w-0 flex-1 flex-col leading-[1.35]"><b>illu agent</b><span>{subtitle}</span></div><button className="border-0 bg-transparent p-1 text-[#f4f1ec]/70 hover:text-white" onClick={() => toggle(false)} aria-label="Close chat"><X size={17} /></button></header>
       <div className="flex flex-1 flex-col gap-3 overflow-y-auto bg-[#f4f1ec] px-[18px] py-5" ref={logRef} role="log" aria-live="polite">{messages.map((message, index) => <div key={index} className={`max-w-[90%] px-[15px] py-[11px] text-[13px] leading-relaxed ${message.from === 'bot' ? 'self-start border border-[#d8d2ca] bg-[#ffffff] text-[#1e2d4a]' : 'self-end bg-[#1e2d4a] text-[#f4f1ec]'}`}><AssistantText text={message.text} />{message.activity && message.from === 'bot' && <div className="mt-2 border-t border-[#d4c4b0] pt-2 text-[10px] uppercase tracking-[.1em] text-[#5a6578]">illu agent process · {message.activity.join(' · ')}</div>}{message.cards?.map((card, cardIndex) => <CardView key={`${card.type}-${cardIndex}`} card={card} onConfirm={confirm} onCancel={dismiss} busy={confirming} />)}</div>)}{typing && <div className="flex self-start items-center gap-2 border border-[#d8d2ca] bg-[#ffffff] px-4 py-3 text-xs text-[#5a6578]" aria-label="illu agent is processing"><span>{processingSteps[processingStep]}…</span><span className="flex gap-[3px]"><i /><i /><i /></span></div>}</div>
       {error && <p className="m-0 bg-[#ffffff] px-[18px] py-2 text-xs text-[#b54724]" role="alert">{error}</p>}
       {messages.length <= 1 && <div className="flex flex-wrap gap-[7px] bg-[#f4f1ec] px-[18px] pb-3.5">{quickReplies.map((reply) => <button key={reply} className="border border-[#b08d57] bg-[#ffffff] px-[13px] py-[7px] text-xs text-[#1e2d4a] hover:bg-[#b08d57] hover:text-white" onClick={() => void ask(reply)}>{reply}</button>)}</div>}
-      <form className="flex items-center gap-2 border-t border-[#d8d2ca] bg-[#ffffff] px-3.5 py-3" onSubmit={(event) => { event.preventDefault(); void ask(draft); }}><input className="min-h-11 min-w-0 flex-1 border border-[#d8d2ca] bg-[#ffffff] px-3 py-2 text-sm text-[#1e2d4a] placeholder:text-[#5a6578] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]" ref={inputRef} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Search or manage a room reservation…" aria-label="Your message" /><button className="flex h-10 w-10 shrink-0 items-center justify-center border-0 bg-[#b08d57] p-0 text-white disabled:opacity-45" disabled={!draft.trim() || typing} aria-label="Send message"><Send size={16} /></button></form>
-      <p className="bg-[#ffffff] pb-[11px] text-center text-xs text-[#5a6578]">Live availability is rechecked before a booking is created.</p>
+      <form className="flex items-center gap-2 border-t border-[#d8d2ca] bg-[#ffffff] px-3.5 py-3" onSubmit={(event) => { event.preventDefault(); void ask(draft); }}><input className="min-h-11 min-w-0 flex-1 border border-[#d8d2ca] bg-[#ffffff] px-3 py-2 text-sm text-[#1e2d4a] placeholder:text-[#5a6578] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]" ref={inputRef} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={placeholder} aria-label="Your message" /><button className="flex h-10 w-10 shrink-0 items-center justify-center border-0 bg-[#b08d57] p-0 text-white disabled:opacity-45" disabled={!draft.trim() || typing} aria-label="Send message"><Send size={16} /></button></form>
+      <p className="bg-[#ffffff] pb-[11px] text-center text-xs text-[#5a6578]">{footer}</p>
     </section>}
     {!open && <span className="relative"><button className="relative inline-flex h-12 w-12 items-center justify-center rounded-xl border border-gold bg-gold p-0 text-white shadow-[0_14px_32px_rgba(30,45,74,.24)] transition hover:-translate-y-0.5 hover:bg-[#9a7848]" onClick={() => toggle(true)} aria-expanded={false} aria-label="Open illu agent"><MessageCircle size={20} aria-hidden="true" /></button>{unread > 0 && <span className="absolute -right-2 -top-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#f4f1ec] bg-[#1e2d4a] text-xs font-bold text-white">{unread}</span>}</span>}
   </div>;
