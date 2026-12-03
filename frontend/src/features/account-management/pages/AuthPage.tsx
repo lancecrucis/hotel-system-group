@@ -32,6 +32,17 @@ function PasswordStrength({ password }: { password: string }) {
   );
 }
 
+const STAFF_ONLY_PATH = /^\/(overview|walk-in|manage)(\/|$)/;
+
+/** Guests never inherit a prior staff `from` after logout; staff still return to it when allowed. */
+function postLoginPath(role: string, from: unknown): string {
+  const home = role === 'customer' ? '/rooms' : '/overview';
+  if (typeof from !== 'string' || !from.startsWith('/')) return home;
+  if (role === 'customer' && STAFF_ONLY_PATH.test(from)) return home;
+  if (role !== 'admin' && from.startsWith('/manage')) return home;
+  return from;
+}
+
 export function AuthPage({ register = false }: { register?: boolean }) {
   const { setUser } = useAuth(),
     navigate = useNavigate(),
@@ -84,9 +95,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
         setSuccess(result.message ?? 'Account created successfully. You can now log in.');
       } else if (result.user) {
         setUser(result.user);
-        navigate(location.state?.from ?? (result.user.role === 'customer' ? '/rooms' : '/overview'), {
-          replace: true,
-        });
+        navigate(postLoginPath(result.user.role, location.state?.from), { replace: true });
       }
     } catch (e) {
       setError((e as Error).message);

@@ -132,7 +132,7 @@ export function Layout() {
                     aria-label="Sign out"
                     onClick={() => {
                       void logout()
-                        .then(() => navigate('/login'))
+                        .then(() => navigate('/login', { replace: true }))
                         .catch((e) => setError(e.message));
                     }}
                   >

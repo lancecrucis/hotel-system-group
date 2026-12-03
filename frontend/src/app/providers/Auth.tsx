@@ -14,8 +14,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setLoading(false));
   }, []);
   async function logout() {
-    await api('/auth/logout', send('POST'));
-    setUser(null);
+    try {
+      await api('/auth/logout', send('POST'));
+    } finally {
+      setUser(null);
+    }
   }
   return (
     <AuthContext.Provider value={{ user, setUser, loading, error, logout }}>{children}</AuthContext.Provider>
