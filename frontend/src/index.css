@@ -95,19 +95,6 @@
     background-image: none !important;
   }
 
-  .site-nav-links:hover .site-nav-link.is-active:not(:hover)::after {
-    transform: scaleX(0);
-  }
-
-  .scrollbar-none {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-
-  .scrollbar-none::-webkit-scrollbar {
-    display: none;
-  }
-
   .btn-primary {
     @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-gold px-5 text-sm font-semibold text-white transition hover:bg-gold-hover;
   }

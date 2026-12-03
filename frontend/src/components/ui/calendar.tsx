@@ -9,12 +9,21 @@ function Calendar({ className, classNames, showOutsideDays = true, ...props }: C
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
+      // Render the prev/next buttons inside the month (next to the caption) so
+      // they are positioned against the month box instead of the calendar root.
+      // With the legacy layout the buttons sat behind the month element and
+      // most of their area was not clickable.
+      navLayout="around"
+      // Always show 6 week rows (42 days) so the calendar keeps the same
+      // height while navigating months, instead of growing/shrinking with
+      // months that span 4, 5 or 6 weeks.
+      fixedWeeks
       className={cn("p-4", className)}
       classNames={{
         root: "relative",
         months: "flex flex-col sm:flex-row gap-6",
         month: "flex flex-col gap-5 relative",
-        month_caption: "flex items-center justify-between px-2 mb-3 h-10",
+        month_caption: "flex items-center justify-between px-12 mb-3 h-10",
         caption_label: "text-base font-semibold text-navy",
         nav: "flex items-center gap-1",
         button_previous:

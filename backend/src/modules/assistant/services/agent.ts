@@ -3,11 +3,16 @@ import type { ChatCompletion, ChatCompletionMessageParam, ChatCompletionTool } f
 import { env } from '../../../config/env.js';
 import { HttpError } from '../../../shared/utils/http.js';
 import { dispatchAssistantTool } from './tools.js';
+import { appendMessages, loadHistory } from './history.js';
 import type { AssistantCard } from '../types.js';
+
+export const REFUSAL_REPLY = "I can't do that.";
 
 const systemPrompt = `You are the LA Illustrada hotel reservation assistant.
 You can only help with four customer-facing hotel room tasks: search available rooms, prepare a room reservation, prepare cancellation of a hotel room reservation, and check a customer's hotel reservation status.
-Do not handle restaurant tables, payments, invoices, staff or admin tasks, general hotel operations, or unrelated requests. Briefly explain that the request is outside your scope.
+Do not handle restaurant tables, payments, invoices, staff or admin tasks, general hotel operations, or unrelated requests.
+When a request is outside your scope, or you cannot answer it, reply with exactly this sentence and nothing else: ${REFUSAL_REPLY}
+Do not explain why, do not list what you can or cannot do, and do not apologize.
 Use a tool whenever the customer asks for live availability or reservation information. Never invent rooms, prices, dates, statuses, references, or confirmations.
 A reservation or cancellation is not completed when you prepare it. Tell the customer to review the confirmation card and click its confirmation button. Never claim it is booked or cancelled until the backend returns a completed result.
 Booking, cancellation, and status tools require the signed-in customer account. Never ask for or accept a user ID, role, password, session token, or booking details belonging to another person.
@@ -33,6 +38,7 @@ async function completeWithMixroute(messages: ChatCompletionMessageParam[]) {
       tools: assistantTools,
       tool_choice: 'auto',
       temperature: 0.1,
+      max_tokens: 800,
     }, { timeout: 15000 });
     if (!response.choices[0]) throw new Error('MixRoute returned no assistant choice.');
     return response.choices[0];
@@ -43,14 +49,14 @@ async function completeWithMixroute(messages: ChatCompletionMessageParam[]) {
 
 export async function runAssistant(input: {
   message: string;
-  history: Array<{ role: 'user' | 'assistant'; content: string }>;
   user: Express.Request['user'];
   complete?: Complete;
 }) {
   const complete = input.complete ?? completeWithMixroute;
+  const storedHistory = input.user ? await loadHistory(input.user.id) : [];
   const messages: ChatCompletionMessageParam[] = [
     { role: 'system', content: systemPrompt },
-    ...input.history.map((item) => ({ role: item.role, content: item.content }) satisfies ChatCompletionMessageParam),
+    ...storedHistory.map((item) => ({ role: item.role, content: item.content }) satisfies ChatCompletionMessageParam),
     { role: 'user', content: input.message },
   ];
   const cards: AssistantCard[] = [];
@@ -58,13 +64,15 @@ export async function runAssistant(input: {
   const addActivity = (step: string) => {
     if (!activity.includes(step)) activity.push(step);
   };
+  let reply = '';
   for (let iteration = 0; iteration < 6; iteration += 1) {
     const choice = await complete(messages);
     const message = choice.message;
     messages.push(message);
     if (!message.tool_calls?.length) {
       addActivity('Preparing a response');
-      return { reply: message.content?.trim() || 'Please tell me whether you want to search, book, cancel, or check a hotel room reservation.', cards, activity };
+      reply = message.content?.trim() || REFUSAL_REPLY;
+      break;
     }
     for (const call of message.tool_calls) {
       let result: string;
@@ -86,9 +94,16 @@ export async function runAssistant(input: {
       }
       messages.push({ role: 'tool', tool_call_id: call.id, content: result });
     }
+    if (iteration === 5) reply = 'I could not complete that request. Please try again with the exact stay dates or booking reference.';
   }
-  addActivity('Preparing a response');
-  return { reply: 'I could not complete that request. Please try again with the exact stay dates or booking reference.', cards, activity };
+  if (!reply) reply = REFUSAL_REPLY;
+  if (input.user) {
+    await appendMessages(input.user.id, [
+      { role: 'user', content: input.message },
+      { role: 'assistant', content: reply },
+    ]);
+  }
+  return { reply, cards, activity };
 }
 
 export const assistantSystemPrompt = systemPrompt;

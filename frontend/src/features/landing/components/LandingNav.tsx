@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 const links = [
   { label: 'Home', to: '/', hash: '#top' },
@@ -19,39 +20,15 @@ export function Brand({ compact = false }: { compact?: boolean }) {
 
 export function LandingNav() {
   const [open, setOpen] = useState(false);
-  const { pathname, hash } = useLocation();
-  const [activeHash, setActiveHash] = useState(() => hash || '#top');
+  const [scrolled, setScrolled] = useState(false);
 
+  // Deepen the header shadow once the page scrolls past the hero fold.
   useEffect(() => {
-    if (pathname !== '/') return;
-
-    const sections = links
-      .filter((link) => link.hash !== '#top')
-      .map((link) => document.querySelector(link.hash))
-      .filter((section): section is Element => Boolean(section));
-    if (!sections.length) return;
-
-    const onScroll = () => {
-      if (window.scrollY < 160) setActiveHash('#top');
-    };
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        if (visible) setActiveHash(`#${visible.target.id}`);
-      },
-      { rootMargin: '-88px 0px -55% 0px', threshold: [0.1, 0.35, 0.6] },
-    );
-
-    sections.forEach((section) => observer.observe(section));
+    const onScroll = () => setScrolled(window.scrollY > 40);
+    onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('scroll', onScroll);
-    };
-  }, [pathname]);
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -62,17 +39,20 @@ export function LandingNav() {
 
   return (
     <>
-      <header className="site-nav sticky top-0 z-50 border-b border-white/10">
+      <header
+        className={cn(
+          'site-nav sticky top-0 z-50 border-b border-white/10 transition-shadow duration-300',
+          scrolled && 'shadow-[0_14px_36px_rgba(18,26,44,0.3)]',
+        )}
+      >
         <div className="mx-auto flex h-[72px] max-w-[1200px] items-center justify-between gap-6 px-6 max-[820px]:px-4">
           <Brand compact />
-          <nav className="site-nav-links flex items-center gap-7 max-[900px]:hidden" aria-label="Primary">
+          <nav className="flex items-center gap-7 max-[900px]:hidden" aria-label="Primary">
             {links.map((link) => (
               <Link
                 key={link.label}
-                className={`site-nav-link relative py-2 text-sm font-medium text-cream/85 transition hover:text-white after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:bg-gold-soft after:transition-transform after:duration-300 hover:after:scale-x-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-soft/70 ${activeHash === link.hash ? 'is-active text-gold-soft after:scale-x-100' : ''}`}
+                className="text-sm font-medium text-cream/85 transition hover:text-white"
                 to={`${link.to}${link.hash}`}
-                onClick={() => setActiveHash(link.hash)}
-                aria-current={activeHash === link.hash ? 'location' : undefined}
               >
                 {link.label}
               </Link>
@@ -104,13 +84,9 @@ export function LandingNav() {
             {links.map((link) => (
               <Link
                 key={link.label}
-                className={`relative rounded-lg px-3 py-3 text-sm font-medium text-cream hover:bg-white/10 ${activeHash === link.hash ? 'bg-white/5 text-gold-soft before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-gold-soft' : ''}`}
+                className="rounded-lg px-3 py-3 text-sm font-medium text-cream hover:bg-white/10"
                 to={`${link.to}${link.hash}`}
-                onClick={() => {
-                  setActiveHash(link.hash);
-                  setOpen(false);
-                }}
-                aria-current={activeHash === link.hash ? 'location' : undefined}
+                onClick={() => setOpen(false)}
               >
                 {link.label}
               </Link>
