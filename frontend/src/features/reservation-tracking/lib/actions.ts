@@ -51,3 +51,75 @@ export function notificationPreview(reference: string, action: string, reason: s
   const detail = reason.trim() || `Reservation ${action.replaceAll('_', ' ')}.`;
   return { title: `Reservation ${action.replaceAll('_', ' ')}`, message: `${reference}: ${detail}` };
 }
+
+// ---------------------------------------------------------------------------
+// Room / housekeeping actions — single place to adjust desk room workflow.
+// `next` is the housekeeping_status sent to PATCH /hotel/rooms/:id/housekeeping.
+// ---------------------------------------------------------------------------
+export type HousekeepingStatus = 'clean' | 'inspected' | 'dirty' | 'cleaning' | 'out_of_order';
+
+export type RoomAction = {
+  key: string;
+  label: string;
+  description: string;
+  next: HousekeepingStatus;
+  /** Show only when current status is one of these (empty = always). */
+  from?: HousekeepingStatus[];
+  tone?: 'primary' | 'quiet' | 'danger';
+};
+
+/** Ordered list of one-tap room actions on the staff rooms board. */
+export const roomActions: RoomAction[] = [
+  {
+    key: 'start-cleaning',
+    label: 'Start cleaning',
+    description: 'Mark the room as being cleaned.',
+    next: 'cleaning',
+    from: ['dirty', 'cleaning', 'out_of_order'],
+    tone: 'primary',
+  },
+  {
+    key: 'mark-clean',
+    label: 'Mark clean',
+    description: 'Turnover done — ready for arrival.',
+    next: 'clean',
+    from: ['dirty', 'cleaning'],
+    tone: 'primary',
+  },
+  {
+    key: 'inspect',
+    label: 'Mark inspected',
+    description: 'Supervisor check complete — bookable.',
+    next: 'inspected',
+    from: ['clean', 'cleaning'],
+    tone: 'primary',
+  },
+  {
+    key: 'mark-dirty',
+    label: 'Needs cleaning',
+    description: 'Flag after checkout or mid-stay service.',
+    next: 'dirty',
+    from: ['clean', 'inspected', 'cleaning'],
+    tone: 'quiet',
+  },
+  {
+    key: 'out-of-order',
+    label: 'Out of order',
+    description: 'Take the room offline for maintenance.',
+    next: 'out_of_order',
+    from: ['clean', 'inspected', 'dirty', 'cleaning'],
+    tone: 'danger',
+  },
+];
+
+export function roomActionsFor(current: HousekeepingStatus): RoomAction[] {
+  return roomActions.filter((action) => !action.from || action.from.includes(current));
+}
+
+export const housekeepingLabels: Record<HousekeepingStatus, string> = {
+  clean: 'Clean',
+  inspected: 'Inspected',
+  dirty: 'Dirty',
+  cleaning: 'Cleaning',
+  out_of_order: 'Out of order',
+};

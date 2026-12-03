@@ -6,6 +6,7 @@ import type { Reservation } from '../../../types/models';
 import { PageHeader, ErrorBox, Loading, Empty } from '../../../components/ui/common';
 import { ReservationTable } from '../components/ReservationTable';
 import { StaffIdentity } from '../components/StaffIdentity';
+import { RoomsBoard } from '../components/RoomsBoard';
 import { dateLabel, money } from '../../../utils/format';
 interface Summary {
   pending: number;
@@ -149,6 +150,7 @@ function HotelToday() {
             emptyTitle="No guests in-house"
             onDone={reload}
           />
+          <RoomsBoard onChanged={reload} />
         </>
       )}
     </div>
@@ -289,6 +291,7 @@ function OperationsOverview() {
           <ReservationTable reservations={bookings.data?.reservations.slice(0, 6) ?? []} onDone={reload} />
         </div>
       </section>
+      <RoomsBoard onChanged={reload} />
     </div>
   );
 }
