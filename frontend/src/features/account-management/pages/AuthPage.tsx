@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Eye, EyeOff, Mail, LockKeyhole } from 'lucide-react';
-import { useAuth } from '../../../app/providers/AuthContext';
-import { api, send } from '../../../services/client';
+import { api, send, resetSessionTo } from '../../../services/client';
 import type { User } from '../../../types/models';
 import { ErrorBox, Success } from '../../../components/ui/common';
 
@@ -44,9 +43,7 @@ function postLoginPath(role: string, from: unknown): string {
 }
 
 export function AuthPage({ register = false }: { register?: boolean }) {
-  const { setUser } = useAuth(),
-    navigate = useNavigate(),
-    location = useLocation();
+  const location = useLocation();
   const [error, setError] = useState(''),
     [success, setSuccess] = useState(''),
     [busy, setBusy] = useState(false),
@@ -94,8 +91,8 @@ export function AuthPage({ register = false }: { register?: boolean }) {
       if (register) {
         setSuccess(result.message ?? 'Account created successfully. You can now log in.');
       } else if (result.user) {
-        setUser(result.user);
-        navigate(postLoginPath(result.user.role, location.state?.from), { replace: true });
+        // Full reload: drop any prior session state before the new role's UI mounts.
+        resetSessionTo(postLoginPath(result.user.role, location.state?.from));
       }
     } catch (e) {
       setError((e as Error).message);

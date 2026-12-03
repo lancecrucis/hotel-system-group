@@ -16,6 +16,7 @@ import { allowedActions, canManageType } from '../services/status.js';
 import { roomAvailable, validateStay } from '../../hotel-reservations/repositories/rooms.js';
 import { calculateHotelTotals } from '../../hotel-reservations/services/billing.js';
 import { peakOccupancy, minutes, clock, tableFree, type DiningTable, type TableBooking } from '../../restaurant-reservations/repositories/capacity.js';
+import { fitsServiceWindow, servicePeriodFor, type ServiceWindows } from '../../restaurant-reservations/repositories/servicePeriods.js';
 
 export const trackingRouter = Router();
 trackingRouter.use(['/reservations', '/notifications', '/dashboard', '/users'], requireUser);
@@ -289,6 +290,7 @@ trackingRouter.patch(
           )
         ).rows[0];
         const settings = (await c.query('SELECT * FROM restaurant_settings WHERE id=1 FOR UPDATE')).rows[0];
+        const windows = settings as ServiceWindows;
         const now = (await c.query("SELECT CURRENT_DATE::text AS today,to_char(LOCALTIME,'HH24:MI') AS time")).rows[0];
         const start = minutes(data.start_time);
         const end = clock(start + 60);
@@ -297,12 +299,9 @@ trackingRouter.patch(
           (data.reservation_date === now.today && data.start_time <= now.time)
         )
           throw new HttpError(400, 'Choose a future dining time.');
-        if (
-          start < minutes(settings.opening_time) ||
-          start + 60 > minutes(settings.closing_time) ||
-          (start - minutes(settings.opening_time)) % 30 !== 0
-        )
-          throw new HttpError(400, 'Choose a time on a 30-minute interval during opening hours.');
+        if (!fitsServiceWindow(data.start_time, windows))
+          throw new HttpError(400, 'Choose a time inside a morning, lunch, or dinner service window.');
+        const newPeriod = servicePeriodFor(data.start_time, windows);
 
         const tables = (
           await c.query<DiningTable>(
@@ -327,7 +326,10 @@ trackingRouter.patch(
         const occupied = await peakOccupancy(c, data.reservation_date, data.start_time, end, id);
         if (occupied + currentReservation.guest_count > settings.max_capacity)
           throw new HttpError(409, 'That time is at the restaurant capacity limit. Choose another time.');
-        await c.query('UPDATE restaurant_reservations SET reservation_date=$1,start_time=$2,end_time=$3,table_id=$4 WHERE reservation_id=$5', [data.reservation_date, data.start_time, end, table.id, id]);
+        await c.query(
+          'UPDATE restaurant_reservations SET reservation_date=$1,start_time=$2,end_time=$3,table_id=$4,service_period=$5 WHERE reservation_id=$6',
+          [data.reservation_date, data.start_time, end, table.id, newPeriod, id],
+        );
         await c.query('UPDATE reservations SET updated_at=now() WHERE id=$1', [id]);
         await audit(c, req.user!.id, 'reschedule', 'reservation', id, `${r.reservation_reference}: dining visit moved from ${currentReservation.reservation_date} ${currentReservation.start_time.slice(0, 5)} to ${data.reservation_date} ${data.start_time}.`);
         if (r.user_id)

@@ -12,3 +12,11 @@ export const send = (method: string, data?: unknown): RequestInit => ({
   method,
   body: data === undefined ? undefined : JSON.stringify(data),
 });
+
+/**
+ * Full page reload into `path` so login/logout never keep the previous
+ * session's React state (chat, filters, role-specific UI) in memory.
+ */
+export function resetSessionTo(path: string) {
+  window.location.replace(path);
+}

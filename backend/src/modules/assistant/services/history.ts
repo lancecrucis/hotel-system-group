@@ -34,3 +34,7 @@ export async function appendMessages(
     );
   }
 }
+
+export async function clearHistory(userId: string): Promise<void> {
+  await pool.query('DELETE FROM assistant_chat_messages WHERE user_id=$1', [userId]);
+}

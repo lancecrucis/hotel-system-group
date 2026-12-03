@@ -5,6 +5,7 @@ import { useQuery } from '../../../hooks/useQuery';
 import type { Reservation } from '../../../types/models';
 import { PageHeader, ErrorBox, Loading, Empty } from '../../../components/ui/common';
 import { ReservationTable } from '../components/ReservationTable';
+import { StaffIdentity } from '../components/StaffIdentity';
 import { dateLabel, money } from '../../../utils/format';
 interface Summary {
   pending: number;
@@ -87,6 +88,7 @@ function DeskSection({
 }
 /** Hotel desk Today: arrivals, departures, and in-house stays with one-tap actions. */
 function HotelToday() {
+  const { user } = useAuth();
   const stats = useQuery<{ summary: Summary }>('/dashboard', 30000),
     bookings = useQuery<{ reservations: Reservation[] }>('/reservations', 15000),
     s = stats.data?.summary;
@@ -118,6 +120,7 @@ function HotelToday() {
           </Link>
         }
       />
+      {user && <StaffIdentity user={user} />}
       <ErrorBox message={stats.error || bookings.error} />
       <StatCards cards={cards} today={s?.today} />
       {(!stats.data || !bookings.data) && bookings.loading ? (
@@ -153,6 +156,7 @@ function HotelToday() {
 }
 /** Restaurant desk Today: dining reservations by service stage with one-tap actions. */
 function RestaurantToday() {
+  const { user } = useAuth();
   const stats = useQuery<{ summary: Summary }>('/dashboard', 15000),
     bookings = useQuery<{ reservations: Reservation[] }>('/reservations', 15000),
     s = stats.data?.summary;
@@ -188,6 +192,7 @@ function RestaurantToday() {
           </Link>
         }
       />
+      {user && <StaffIdentity user={user} />}
       <ErrorBox message={stats.error || bookings.error} />
       <StatCards cards={cards} today={s?.today} />
       {(!stats.data || !bookings.data) && bookings.loading ? (
@@ -223,6 +228,7 @@ function RestaurantToday() {
 }
 /** Combined operations view for admins; the restaurant desk gets its own Today view. */
 function OperationsOverview() {
+  const { user } = useAuth();
   const stats = useQuery<{ summary: Summary }>('/dashboard', 30000),
     bookings = useQuery<{ reservations: Reservation[] }>('/reservations', 30000),
     s = stats.data?.summary;
@@ -259,6 +265,7 @@ function OperationsOverview() {
           </Link>
         }
       />
+      {user && <StaffIdentity user={user} />}
       <ErrorBox message={stats.error || bookings.error} />
       <StatCards cards={cards} today={s?.today} />
       <section aria-labelledby="today-service-heading">

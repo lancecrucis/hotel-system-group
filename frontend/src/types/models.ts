@@ -71,6 +71,9 @@ export interface Reservation {
     guest_count: number;
     table_name: string | null;
     table_shape: string | null;
+    table_number?: string | null;
+    location_category?: string | null;
+    service_period?: 'morning' | 'lunch' | 'dinner' | null;
     special_requests: string;
     arrived_at: string | null;
     seated_at: string | null;
@@ -132,15 +135,47 @@ export interface Settings {
   max_guest_per_booking: number;
   opening_time: string;
   closing_time: string;
+  morning_open?: string;
+  morning_close?: string;
+  lunch_open?: string;
+  lunch_close?: string;
+  dinner_open?: string;
+  dinner_close?: string;
   updated_at: string;
 }
+export type ServicePeriod = 'morning' | 'lunch' | 'dinner';
+export type LocationCategory = 'west_wing' | 'east_wing' | 'terrace' | 'private';
 export interface DiningTable {
   id: string;
   name: string;
   shape: 'round' | 'square' | 'rectangle';
   capacity: number;
+  table_number: string;
+  location_category: LocationCategory;
   active: boolean;
   updated_at: string;
+}
+export const LOCATION_LABELS: Record<LocationCategory, string> = {
+  west_wing: 'West Wing',
+  east_wing: 'East Wing',
+  terrace: 'Terrace',
+  private: 'Private',
+};
+export const SERVICE_LABELS: Record<ServicePeriod, string> = {
+  morning: 'Morning',
+  lunch: 'Lunch',
+  dinner: 'Dinner',
+};
+export function tableDisplayLabel(table: {
+  table_number?: string | null;
+  name?: string | null;
+  location_category?: string | null;
+} | null | undefined): string {
+  if (!table) return '';
+  const number = table.table_number?.trim() || table.name || '';
+  const area = table.location_category ? LOCATION_LABELS[table.location_category as LocationCategory] ?? table.location_category : '';
+  if (!number) return area;
+  return area ? `Table ${number} · ${area}` : `Table ${number}`;
 }
 export interface Notice {
   id: string;

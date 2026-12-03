@@ -17,7 +17,8 @@ import {
 import { useQuery } from '../../../hooks/useQuery';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { api, send } from '../../../services/client';
-import type { Settings, Reservation } from '../../../types/models';
+import type { Settings, Reservation, ServicePeriod } from '../../../types/models';
+import { SERVICE_LABELS, tableDisplayLabel } from '../../../types/models';
 import { ErrorBox } from '../../../components/ui/common';
 import { ContactFields } from '../../hotel-reservations/components/ContactFields';
 import { day } from '../../../utils/format';
@@ -39,13 +40,31 @@ function toISO(date: Date | undefined) {
   return date ? format(date, 'yyyy-MM-dd') : '';
 }
 
+interface SlotTable {
+  id: string;
+  name: string;
+  capacity: number;
+  available: boolean;
+  table_number?: string;
+  location_category?: string;
+  location_label?: string;
+  display_label?: string;
+}
 interface Slot {
   start_time: string;
   end_time: string;
+  service_period?: ServicePeriod;
+  service_label?: string;
   available: boolean;
   available_seats?: number;
   max_party_size?: number;
-  tables: { capacity: number; available: boolean }[];
+  tables: SlotTable[];
+}
+interface ServicePeriodOption {
+  id: ServicePeriod;
+  label: string;
+  open: string;
+  close: string;
 }
 
 function displayTime(time: string) {
@@ -63,6 +82,16 @@ function startTimes(opening: string, closing: string) {
   const options: string[] = [];
   for (let value = toMinutes(opening); value <= lastStart; value += 30) options.push(toTime(value));
   return options;
+}
+
+const DEFAULT_SERVICES: ServicePeriodOption[] = [
+  { id: 'morning', label: 'Morning', open: '08:00', close: '11:00' },
+  { id: 'lunch', label: 'Lunch', open: '11:00', close: '15:00' },
+  { id: 'dinner', label: 'Dinner', open: '17:00', close: '22:00' },
+];
+
+function serviceStartTimes(service: ServicePeriodOption) {
+  return startTimes(service.open, service.close);
 }
 
 const WHEEL_ITEM = 38;
@@ -361,6 +390,7 @@ function TimeWheel({
 export function Dining() {
   const [date, setDate] = useState(day(1));
   const [guests, setGuests] = useState('2');
+  const [servicePeriod, setServicePeriod] = useState<ServicePeriod>('dinner');
   const [time, setTime] = useState('');
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -372,12 +402,17 @@ export function Dining() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const restaurantSettings = useQuery<{ settings: Settings }>('/restaurant/settings');
+  const services = DEFAULT_SERVICES;
+  const activeService = services.find((service) => service.id === servicePeriod) ?? services[2];
+  const serviceOptions = serviceStartTimes(activeService);
   const slot = availability?.slots.find((item) => item.start_time === time);
   const timeUnavailable = searched && Boolean(availability) && !slot?.available;
   const settingsMax = restaurantSettings.data?.settings.max_guest_per_booking ?? 10;
   const slotMax = slot?.max_party_size ?? timeLimit;
   const maxGuests = time ? Math.max(1, slotMax ?? settingsMax) : settingsMax;
   const guestCount = Number(guests) || 0;
+  const freeTables = slot?.tables.filter((table) => table.available && table.capacity >= guestCount) ?? [];
+  const preferredTables = freeTables.slice(0, 4);
 
   useEffect(() => {
     if (!date || !time) {
@@ -422,9 +457,8 @@ export function Dining() {
     setSearchError('');
     setError('');
     try {
-      const result = await api<{ slots: Slot[]; settings: Settings }>(
-        `/restaurant/availability?${new URLSearchParams({ date, guests, time })}`,
-      );
+      const params = new URLSearchParams({ date, guests, time, service_period: servicePeriod });
+      const result = await api<{ slots: Slot[]; settings: Settings }>(`/restaurant/availability?${params}`);
       setAvailability(result);
       setSearched(true);
       const match = result.slots.find((item) => item.start_time === time);
@@ -455,6 +489,7 @@ export function Dining() {
           reservation_date: date,
           start_time: slot.start_time,
           guest_count: Number(guests),
+          service_period: slot.service_period ?? servicePeriod,
         }),
       );
       navigate(`/reservations/${reservation.id}`);
@@ -550,15 +585,43 @@ export function Dining() {
 
                 <div className="flex flex-col gap-1.5 max-[700px]:col-span-full">
                   <Label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
+                    <UtensilsCrossed size={13} /> Service
+                  </Label>
+                  <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Meal service">
+                    {services.map((service) => {
+                      const selected = servicePeriod === service.id;
+                      return (
+                        <button
+                          key={service.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          className={`rounded-lg border px-2 py-2.5 text-center transition ${selected ? 'border-navy bg-navy text-white' : 'border-border bg-white text-navy hover:border-navy/30'}`}
+                          disabled={busy || checking}
+                          onClick={() => {
+                            setServicePeriod(service.id);
+                            setTime('');
+                            clearAvailability();
+                          }}
+                        >
+                          <strong className="block text-sm">{service.label}</strong>
+                          <span className={`mt-0.5 block text-[11px] ${selected ? 'text-white/75' : 'text-muted'}`}>
+                            {displayTime(service.open)} – {displayTime(service.close)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="text-xs text-muted">{SERVICE_LABELS[servicePeriod]} seating · 1-hour dining</span>
+                </div>
+
+                <div className="flex flex-col gap-1.5 max-[700px]:col-span-full">
+                  <Label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
                     <Timer size={13} /> Preferred time
                   </Label>
                   <TimeWheel
                     value={time}
-                    options={
-                      restaurantSettings.data
-                        ? startTimes(restaurantSettings.data.settings.opening_time, restaurantSettings.data.settings.closing_time)
-                        : []
-                    }
+                    options={serviceOptions}
                     unavailable={timeUnavailable}
                     disabled={busy || checking || restaurantSettings.loading || !restaurantSettings.data}
                     onChange={(next) => {
@@ -569,7 +632,7 @@ export function Dining() {
                   <span className={cn('text-xs', timeUnavailable ? 'font-medium text-danger' : 'text-muted')}>
                     {timeUnavailable
                       ? `Fully booked at ${displayTime(time)}. Choose another time.`
-                      : 'Times every 30 minutes.'}
+                      : `${activeService.label} times every 30 minutes.`}
                   </span>
                 </div>
               </div>
@@ -592,15 +655,32 @@ export function Dining() {
                     <BadgeCheck size={16} /> A table is available
                   </p>
                   <p className="mb-0 mt-1 text-sm text-muted">
-                    {slot.tables.filter((table) => table.available && table.capacity >= guestCount).length} suitable tables for {guestCount} {guestCount === 1 ? 'guest' : 'guests'} on {new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} at {displayTime(time)}. Dining ends at {displayTime(slot.end_time)}.
+                    {freeTables.length} suitable tables for {guestCount} {guestCount === 1 ? 'guest' : 'guests'} on {new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} at {displayTime(time)} ({slot.service_label ?? SERVICE_LABELS[servicePeriod]} service). Dining ends at {displayTime(slot.end_time)}.
                   </p>
+                  {preferredTables.length > 0 && (
+                    <ul className="mb-0 mt-3 flex flex-wrap gap-2 p-0" aria-label="Sample available tables">
+                      {preferredTables.map((table) => (
+                        <li
+                          key={table.id}
+                          className="rounded-full border border-success/40 bg-white px-3 py-1 text-xs font-medium text-navy"
+                        >
+                          {table.display_label || tableDisplayLabel(table)} · seats {table.capacity}
+                        </li>
+                      ))}
+                      {freeTables.length > preferredTables.length && (
+                        <li className="rounded-full border border-border bg-white px-3 py-1 text-xs text-muted">
+                          +{freeTables.length - preferredTables.length} more
+                        </li>
+                      )}
+                    </ul>
+                  )}
                 </div>
               )}
               {searched && availability && !slot?.available && (
                 <div className="mt-5 rounded-xl border border-danger/30 bg-danger-bg p-4 text-sm text-danger" role="alert" aria-live="polite">
                   {slot
-                    ? `No table for ${guestCount} at ${displayTime(time)}. Choose another time and check again.`
-                    : 'That time is not an available reservation slot. Choose a time on the hour or half-hour during opening hours.'}
+                    ? `No table for ${guestCount} at ${displayTime(time)}. Choose another ${SERVICE_LABELS[servicePeriod].toLowerCase()} time and check again.`
+                    : 'That time is not available for this service. Choose a time inside the selected morning, lunch, or dinner window.'}
                 </div>
               )}
               <ErrorBox message={error} />
@@ -635,21 +715,18 @@ export function Dining() {
 
           <Card className="mt-5 p-6">
             <h2 className="mb-1 flex items-center gap-2 text-xl font-semibold text-navy">
-              <Clock size={18} className="text-gold" /> Restaurant hours
+              <Clock size={18} className="text-gold" /> Service windows
             </h2>
-            <p className="mb-4 text-sm text-muted">Kitchen closes 60 minutes before last seating</p>
+            <p className="mb-4 text-sm text-muted">Each seating lasts 1 hour. Tables reset for 30 minutes between bookings.</p>
             <div className="grid grid-cols-3 gap-3 max-[500px]:grid-cols-1">
-              {[
-                { label: 'Lunch', value: '11:30 AM – 2:30 PM' },
-                { label: 'Dinner', value: '5:30 PM – 9:00 PM' },
-                { label: 'Last seating', value: '8:00 PM daily' },
-              ].map((row) => (
-                <div key={row.label} className="rounded-xl border border-border-soft bg-cream px-4 py-3 text-center">
-                  <div className="text-sm font-semibold text-navy">{row.label}</div>
-                  <div className="mt-0.5 text-sm text-muted">{row.value}</div>
+              {services.map((service) => (
+                <div key={service.id} className="rounded-xl border border-border-soft bg-cream px-4 py-3 text-center">
+                  <div className="text-sm font-semibold text-navy">{service.label}</div>
+                  <div className="mt-0.5 text-sm text-muted">{displayTime(service.open)} – {displayTime(service.close)}</div>
                 </div>
               ))}
             </div>
+            <p className="mb-0 mt-3 text-xs text-muted">Kitchen is closed between lunch and dinner (3:00 PM – 5:00 PM).</p>
           </Card>
         </div>
       </div>

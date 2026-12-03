@@ -254,6 +254,22 @@ try {
   await c.query(
     "INSERT INTO restaurant_settings(id,max_capacity,opening_time,closing_time,max_guest_per_booking) VALUES(1,40,'08:00','22:00',12) ON CONFLICT(id) DO UPDATE SET max_guest_per_booking=12, max_capacity=40, updated_at=now()",
   );
+  await c.query(
+    `UPDATE dining_tables SET
+       table_number = CASE WHEN table_number='' OR table_number IS NULL THEN ltrim(substring(name from 2),'0') ELSE table_number END,
+       location_category = CASE
+         WHEN name IN ('T01','T02','T03','T04') THEN 'west_wing'
+         WHEN name IN ('T05','T06','T07','T08','T09') THEN 'east_wing'
+         WHEN name IN ('T10','T11','T12') THEN 'terrace'
+         ELSE location_category
+       END
+     WHERE table_number='' OR table_number IS NULL OR location_category IS DISTINCT FROM CASE
+         WHEN name IN ('T01','T02','T03','T04') THEN 'west_wing'
+         WHEN name IN ('T05','T06','T07','T08','T09') THEN 'east_wing'
+         WHEN name IN ('T10','T11','T12') THEN 'terrace'
+         ELSE location_category
+       END`,
+  );
   const guest = (await c.query("SELECT id FROM users WHERE email='guest@example.com'")).rows[0].id;
 
   // Fixed busy/quiet ladder for the dining demo (real peak occupancy → real max_party_size).

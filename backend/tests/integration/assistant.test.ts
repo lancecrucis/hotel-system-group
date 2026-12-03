@@ -6,7 +6,7 @@ import { pool } from '../../src/config/database.js';
 import { confirmAssistantIntent, dispatchAssistantTool } from '../../src/modules/assistant/services/tools.js';
 import { runAssistant, REFUSAL_REPLY } from '../../src/modules/assistant/services/agent.js';
 import { runGuestAssistant } from '../../src/modules/assistant/services/guestAgent.js';
-import { appendMessages, loadHistory } from '../../src/modules/assistant/services/history.js';
+import { appendMessages, clearHistory, loadHistory } from '../../src/modules/assistant/services/history.js';
 import { retrieveKnowledge } from '../../src/modules/assistant/services/knowledgeBase.js';
 
 const user = (id: string): NonNullable<Express.Request['user']> => ({
@@ -173,6 +173,33 @@ test('assistant chat history is stored and reloaded for the same user', async (c
   assert.deepEqual(loaded.map((m) => m.role), ['user', 'assistant']);
   assert.equal(loaded[0].content, 'Find me a room');
   assert.equal(loaded[1].content, 'How many guests?');
+
+  context.after(async () => {
+    await pool.query('DELETE FROM assistant_chat_messages WHERE user_id=$1', [ownerId]);
+    await pool.query('DELETE FROM users WHERE id=$1', [ownerId]);
+  });
+});
+
+test('assistant history stores confirmation outcomes and supports clear', async (context) => {
+  const ownerId = randomUUID();
+  await pool.query(
+    `INSERT INTO users(id,first_name,last_name,email,password_hash,phone_number)
+     VALUES($1,'History','Outcomes',$2,'test-hash','+63 917 123 4567')`,
+    [ownerId, `assistant-outcome-${ownerId}@example.com`],
+  );
+  await appendMessages(ownerId, [
+    { role: 'user', content: 'Find me a room' },
+  ]);
+  await appendMessages(ownerId, [
+    { role: 'assistant', content: 'Please review the confirmation card.' },
+    { role: 'assistant', content: 'Your room is booked. Your reference is HTL-TEST-1.' },
+  ]);
+  const loaded = await loadHistory(ownerId);
+  assert.equal(loaded.length, 3);
+  assert.equal(loaded[2].content, 'Your room is booked. Your reference is HTL-TEST-1.');
+
+  await clearHistory(ownerId);
+  assert.deepEqual(await loadHistory(ownerId), []);
 
   context.after(async () => {
     await pool.query('DELETE FROM assistant_chat_messages WHERE user_id=$1', [ownerId]);

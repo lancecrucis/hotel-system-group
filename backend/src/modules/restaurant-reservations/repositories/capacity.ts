@@ -1,5 +1,13 @@
 import type { PoolClient } from 'pg';
-export type DiningTable = { id: string; name: string; shape: string; capacity: number };
+export type DiningTable = {
+  id: string;
+  name: string;
+  shape: string;
+  capacity: number;
+  table_number?: string;
+  location_category?: string;
+  active?: boolean;
+};
 export type TableBooking = {
   table_id: string | null;
   start_time: string;

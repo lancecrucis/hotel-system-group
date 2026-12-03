@@ -1,4 +1,4 @@
-import { NavLink, Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
 import {
   BedDouble,
   UtensilsCrossed,
@@ -7,6 +7,7 @@ import {
   Users,
   LogOut,
   UserPlus,
+  LayoutGrid,
 } from 'lucide-react';
 import { useAuth } from '../../app/providers/AuthContext';
 import { NotificationBell } from '../../features/reservation-tracking/components/NotificationBell';
@@ -22,7 +23,6 @@ const deskLabel = (role: string) =>
 
 export function Layout() {
   const { user, logout } = useAuth(),
-    navigate = useNavigate(),
     location = useLocation(),
     [error, setError] = useState('');
   const staff = user && user.role !== 'customer';
@@ -110,30 +110,31 @@ export function Layout() {
                     </NavLink>
                   )}
                   <NotificationBell />
-                  {!staff && (
-                    <Link className="flex items-center gap-[7px] whitespace-nowrap text-xs text-cream hover:text-white max-[500px]:[&>span]:hidden" to="/profile" title="Your profile">
-                      {user.profile_image ? (
-                        <img
-                          className="h-7 w-7 rounded-full border border-gold object-cover"
-                          src={user.profile_image}
-                          alt=""
-                   />
+                  <Link className="flex items-center gap-[7px] whitespace-nowrap text-xs text-cream hover:text-white max-[500px]:[&>span]:hidden" to="/profile" title="Your profile">
+                    {user.profile_image ? (
+                      <img
+                        className="h-7 w-7 rounded-full border border-gold object-cover"
+                        src={user.profile_image}
+                        alt=""
+                      />
                     ) : (
-                        <div className="flex h-7 w-7 items-center justify-center rounded-full border border-gold text-xs">
-                      {user.first_name.charAt(0).toUpperCase()}
-                        </div>
-                      )}
-                      <span>{user.first_name}</span>
-                    </Link>
-                  )}
+                      <div className="flex h-7 w-7 items-center justify-center rounded-full border border-gold text-xs">
+                        {user.first_name.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <span>{user.first_name}</span>
+                    {staff && (
+                      <span className="hidden rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gold-soft max-[800px]:hidden">
+                        {admin ? 'Admin' : user.role === 'restaurant_staff' ? 'Restaurant' : 'Front desk'}
+                      </span>
+                    )}
+                  </Link>
                   <button
                     className="min-h-9 border-0 bg-transparent p-2 text-gold-soft hover:text-white"
                     title="Sign out"
                     aria-label="Sign out"
                     onClick={() => {
-                      void logout()
-                        .then(() => navigate('/login', { replace: true }))
-                        .catch((e) => setError(e.message));
+                      void logout().catch((e) => setError(e.message));
                     }}
                   >
                     <LogOut size={18} />
@@ -156,6 +157,12 @@ export function Layout() {
                 <UserPlus size={16} />
                 Walk-in
               </NavLink>
+              {(user.role === 'restaurant_staff' || admin) && (
+                <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/manage/tables">
+                  <LayoutGrid size={16} />
+                  Tables
+                </NavLink>
+              )}
               {admin && (
                 <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/manage/users">
                   <Users size={16} />

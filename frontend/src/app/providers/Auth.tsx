@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { User } from '../../types/models';
-import { api, send } from '../../services/client';
+import { api, send, resetSessionTo } from '../../services/client';
 import { AuthContext } from './AuthContext';
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null),
     [loading, setLoading] = useState(true),
@@ -18,6 +19,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await api('/auth/logout', send('POST'));
     } finally {
       setUser(null);
+      // Hard reset so the next login starts from a clean SPA.
+      resetSessionTo('/login');
     }
   }
   return (

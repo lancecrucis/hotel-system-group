@@ -11,6 +11,7 @@ import { Users } from './features/account-management/pages/Users';
 import { Rooms } from './features/hotel-reservations/pages/Rooms';
 import { PaymentResult } from './features/hotel-reservations/pages/PaymentResult';
 import { Dining } from './features/restaurant-reservations/pages/Dining';
+import { Tables } from './features/restaurant-reservations/pages/Tables';
 import { Reservations } from './features/reservation-tracking/pages/Reservations';
 import { ReservationDetail } from './features/reservation-tracking/pages/ReservationDetail';
 import { Overview } from './features/reservation-tracking/pages/Overview';
@@ -69,6 +70,7 @@ function AppRoutes() {
         <Route element={<Guard staff />}>
           <Route path="overview" element={<Overview />} />
           <Route path="walk-in" element={<WalkInReservation />} />
+          <Route path="manage/tables" element={<Tables />} />
         </Route>
         <Route element={<Guard admin />}>
           <Route path="manage/users" element={<Users />} />

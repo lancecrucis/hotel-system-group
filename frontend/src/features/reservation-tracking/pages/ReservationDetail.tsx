@@ -6,10 +6,12 @@ import { useQuery } from '../../../hooks/useQuery';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { api, send } from '../../../services/client';
 import type { Detail, DiningTable, HotelSettings, Invoice, Room } from '../../../types/models';
+import { tableDisplayLabel, SERVICE_LABELS } from '../../../types/models';
 import { PageHeader, Badge, ErrorBox, Success, Loading, Modal } from '../../../components/ui/common';
 import { money, dateLabel, timestamp, label } from '../../../utils/format';
-import { actionLabels, actionDescriptions, notificationPreview } from '../lib/actions';
+import { actionLabels, notificationPreview } from '../lib/actions';
 import { NotificationPreview } from '../components/NotificationPreview';
+import { OperationsActions } from '../components/OperationsActions';
 import { ChatWidget } from '../../landing/components/ChatWidget';
 function timeLabel(value: string) {
   const [hourText, minute] = value.slice(0, 5).split(':');
@@ -66,7 +68,7 @@ export function ReservationDetail() {
         <Link to="/reservations">Back to reservations</Link>
       </>
     );
-  const { reservation: r, history, payments, refunds, allowed_actions } = query.data,
+  const { reservation: r, history, payments, refunds } = query.data,
     staff = user!.role !== 'customer';
   const grossPaid = Number(r.paid_amount),
     refunded = Number(r.refunded_amount),
@@ -246,10 +248,22 @@ export function ReservationDetail() {
                       {r.restaurant!.start_time.slice(0, 5)}–{r.restaurant!.end_time.slice(0, 5)}
                     </dd>
                   </div>
+                  {r.restaurant!.service_period && (
+                    <div>
+                      <dt>Service</dt>
+                      <dd>{SERVICE_LABELS[r.restaurant!.service_period] ?? r.restaurant!.service_period}</dd>
+                    </div>
+                  )}
                   {r.restaurant!.table_name && (
                     <div>
                       <dt>Table</dt>
-                      <dd>{r.restaurant!.table_name}</dd>
+                      <dd>
+                        {tableDisplayLabel({
+                          table_number: r.restaurant!.table_number,
+                          name: r.restaurant!.table_name,
+                          location_category: r.restaurant!.location_category,
+                        })}
+                      </dd>
                     </div>
                   )}
                   {r.restaurant!.arrived_at && (
@@ -431,33 +445,26 @@ export function ReservationDetail() {
               </div>
             )}
           </section>
-          {(allowed_actions.length > 0 || canReschedule || canEdit) && (
-          <section className="no-print rounded-xl border border-[#d4c4b0] bg-[#faf9f7] p-5 shadow-[0_10px_28px_rgba(84,34,14,.06)]">
-              <div className="mb-4 border-b border-[#e8edf5] pb-4">
-                <p className="mb-1 text-sm font-medium text-[#5a6578]">
-                  {user!.role === 'restaurant_staff' ? 'Restaurant desk' : 'Front desk'}
-                </p>
-                <h2 className="m-0 !font-sans text-xl !font-semibold tracking-[-.025em] text-[#1e2d4a]">Operations actions</h2>
-                <p className="mb-0 mt-1.5 text-sm leading-relaxed text-[#5a6578]">Update the reservation as the guest moves through their stay or visit.</p>
-              </div>
-              <div className="grid gap-2.5">
-                {canEdit && (
-                  <button
-                    className="flex min-h-12 items-center justify-start rounded-lg border border-[#d4c4b0] bg-[#faf9f7] px-4 py-2.5 text-left text-[#1e2d4a] transition-colors hover:border-[#b08d57] hover:bg-[#f4f1ec] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed disabled:opacity-50"
-                    disabled={busy}
-                    onClick={() => { setError(''); setEditing(true); }}
-                  >
-                    <span>
-                      <strong className="block text-sm font-semibold">Edit reservation details</strong>
-                      <small className="mt-0.5 block text-xs text-[#5a6578]">Update guest information, party size, requests, or assignment.</small>
-                    </span>
-                  </button>
-                )}
-                {canReschedule && (
-                  <button
-                    className="flex min-h-12 items-center justify-start rounded-lg border border-[#d4c4b0] bg-[#f4f1ec] px-4 py-2.5 text-left text-[#1e2d4a] transition-colors hover:border-[#b08d57] hover:bg-[#e8edf5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed disabled:opacity-50"
-                    disabled={busy}
-                    onClick={() => {
+          <OperationsActions
+            reservationType={r.reservation_type}
+            status={r.status}
+            role={user!.role}
+            busy={busy}
+            utilityActions={[
+              ...(canEdit
+                ? [{
+                    key: 'edit',
+                    title: 'Edit reservation details',
+                    description: 'Update guest information, party size, requests, or assignment.',
+                    onClick: () => { setError(''); setEditing(true); },
+                  }]
+                : []),
+              ...(canReschedule
+                ? [{
+                    key: 'reschedule',
+                    title: 'Reschedule reservation',
+                    description: 'Change the stay dates or dining time.',
+                    onClick: () => {
                       setError('');
                       setSchedule(
                         r.hotel
@@ -470,34 +477,16 @@ export function ReservationDetail() {
                             },
                       );
                       setRescheduling(true);
-                    }}
-                  >
-                    <span>
-                      <strong className="block text-sm font-semibold">Reschedule reservation</strong>
-                      <small className="mt-0.5 block text-xs text-[#5a6578]">Change the stay dates or dining time.</small>
-                    </span>
-                  </button>
-                )}
-                {allowed_actions.map((s) => (
-                  <button
-                    key={s}
-                    disabled={busy}
-                    className={`flex min-h-12 items-center justify-start rounded-lg border px-4 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed disabled:opacity-50 ${s === 'cancelled' || s === 'no_show' ? 'border-[#b54724] bg-[#fff0e7] text-[#782c18] hover:bg-[#ffe4d7]' : 'border-[#1e2d4a] bg-[#1e2d4a] text-[#ffffff] hover:bg-[#1e2d4a]'}`}
-                    onClick={() => {
-                      setError('');
-                      setNote('');
-                      setAction(s);
-                    }}
-                  >
-                    <span>
-                      <strong className="block text-sm font-semibold">{actionLabels[s] ?? label(s)}</strong>
-                      <small className={`mt-0.5 block text-xs ${s === 'cancelled' || s === 'no_show' ? 'text-[#9b4b32]' : 'text-[#f1dfc6]'}`}>{actionDescriptions[s] ?? 'Update this reservation status.'}</small>
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
+                    },
+                  }]
+                : []),
+            ]}
+            onStatus={(next) => {
+              setError('');
+              setNote('');
+              setAction(next);
+            }}
+          />
         </div>
       </div>
       {rescheduling && (
@@ -567,7 +556,11 @@ export function ReservationDetail() {
               <label>Assigned table
                 <select name="table_id" defaultValue={tableOptions.data?.tables.find((table) => table.name === r.restaurant!.table_name)?.id ?? ''}>
                   <option value="">Choose automatically</option>
-                  {tableOptions.data?.tables.filter((table) => table.active && table.capacity >= (r.restaurant?.guest_count ?? 1)).map((table) => <option key={table.id} value={table.id}>{table.name} · {table.capacity} seats</option>)}
+                  {tableOptions.data?.tables.filter((table) => table.active && table.capacity >= (r.restaurant?.guest_count ?? 1)).map((table) => (
+                    <option key={table.id} value={table.id}>
+                      {tableDisplayLabel(table)} · {table.capacity} seats
+                    </option>
+                  ))}
                 </select>
               </label>
             )}
