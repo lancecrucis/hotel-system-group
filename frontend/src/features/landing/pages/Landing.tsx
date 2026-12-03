@@ -122,6 +122,10 @@ function buildCards(rooms: Room[] | null): RoomCard[] {
     rating: room.rating ?? 0,
     ratingCount: room.rating_count ?? 0,
   }));
+
+  const liveTypes = new Set(liveCards.map((card) => card.type));
+  const supplementalCards = fallbackCards.filter((card) => !liveTypes.has(card.type));
+  return [...liveCards, ...supplementalCards].slice(0, 5);
 }
 
 function toDate(value: string) {
