@@ -18,6 +18,14 @@ import { ChatWidget } from '../../landing/components/ChatWidget';
 export function Reservations() {
   const { user } = useAuth();
   const isCustomer = user?.role === 'customer';
+  // Each desk works only its own reservation type.
+  const deskType =
+    user?.role === 'hotel_staff' ? 'hotel' : user?.role === 'restaurant_staff' ? 'restaurant' : null;
+  const statusOptions = deskType === 'restaurant'
+    ? ['pending', 'confirmed', 'arrived', 'seated', 'completed', 'cancelled', 'expired', 'no_show']
+    : deskType === 'hotel'
+      ? ['pending', 'confirmed', 'checked_in', 'checked_out', 'cancelled', 'expired', 'no_show']
+      : ['pending', 'confirmed', 'checked_in', 'checked_out', 'arrived', 'seated', 'completed', 'cancelled', 'expired', 'no_show'];
   const initial = { search: '', type: 'all', status: 'all' };
   const [filters, setFilters] = useState(initial);
   const [search, setSearch] = useState(initial);
@@ -44,7 +52,11 @@ export function Reservations() {
             <p className="mb-0 mt-2 max-w-[540px] text-sm leading-relaxed text-muted">
               {isCustomer
                 ? 'Filter by stage, then open any booking for details.'
-                : 'Search and manage hotel stays and dining reservations.'}
+                : deskType === 'hotel'
+                  ? 'Search and manage hotel stays with one-tap check-in and check-out.'
+                  : deskType === 'restaurant'
+                    ? 'Search and manage dining reservations with one-tap service actions.'
+                    : 'Search and manage hotel stays and dining reservations.'}
             </p>
           </div>
           <Link
@@ -80,7 +92,11 @@ export function Reservations() {
             className={
               isCustomer
                 ? 'flex flex-wrap items-end gap-3'
-                : 'grid grid-cols-[minmax(200px,1.4fr)_minmax(140px,.75fr)_minmax(150px,.8fr)_auto] items-end gap-3 max-[900px]:grid-cols-2 max-[500px]:grid-cols-1'
+                : `grid items-end gap-3 max-[900px]:grid-cols-2 max-[500px]:grid-cols-1 ${
+                    deskType
+                      ? 'grid-cols-[minmax(200px,1.4fr)_minmax(150px,.8fr)_auto]'
+                      : 'grid-cols-[minmax(200px,1.4fr)_minmax(140px,.75fr)_minmax(150px,.8fr)_auto]'
+                  }`
             }
           >
             <label className={isCustomer ? 'min-w-[200px] flex-1 gap-1.5 text-xs font-semibold text-muted' : 'gap-1.5 text-xs font-semibold text-muted'}>
@@ -97,18 +113,20 @@ export function Reservations() {
               </span>
             </label>
 
-            <label className="gap-1.5 text-xs font-semibold text-muted">
-              Type
-              <select
-                className="mt-1 min-h-11 w-full rounded-lg border border-border bg-white px-3 text-sm text-navy focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
-                value={filters.type}
-                onChange={(e) => setFilters({ ...filters, type: e.target.value })}
-              >
-                <option value="all">{isCustomer ? 'All types' : 'All reservations'}</option>
-                <option value="hotel">Hotel</option>
-                <option value="restaurant">Restaurant</option>
-              </select>
-            </label>
+            {(isCustomer || !deskType) && (
+              <label className="gap-1.5 text-xs font-semibold text-muted">
+                Type
+                <select
+                  className="mt-1 min-h-11 w-full rounded-lg border border-border bg-white px-3 text-sm text-navy focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
+                  value={filters.type}
+                  onChange={(e) => setFilters({ ...filters, type: e.target.value })}
+                >
+                  <option value="all">{isCustomer ? 'All types' : 'All reservations'}</option>
+                  <option value="hotel">Hotel</option>
+                  <option value="restaurant">Restaurant</option>
+                </select>
+              </label>
+            )}
 
             {!isCustomer && (
               <label className="gap-1.5 text-xs font-semibold text-muted">
@@ -119,7 +137,7 @@ export function Reservations() {
                   onChange={(e) => setFilters({ ...filters, status: e.target.value })}
                 >
                   <option value="all">All statuses</option>
-                  {['pending', 'confirmed', 'checked_in', 'checked_out', 'arrived', 'seated', 'completed', 'cancelled', 'expired', 'no_show'].map((s) => (
+                  {statusOptions.map((s) => (
                     <option key={s} value={s}>
                       {label(s)}
                     </option>
@@ -148,7 +166,7 @@ export function Reservations() {
           ) : isCustomer ? (
             <MyReservationCards reservations={visible} stage={stage} />
           ) : query.data ? (
-            <ReservationTable reservations={query.data.reservations} />
+            <ReservationTable reservations={query.data.reservations} onDone={() => query.reload()} />
           ) : null}
         </div>
       </div>

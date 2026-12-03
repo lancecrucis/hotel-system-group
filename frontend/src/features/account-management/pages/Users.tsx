@@ -13,8 +13,9 @@ export function Users() {
     [busy, setBusy] = useState('');
   const users = query.data?.users ?? [];
   const roleCards = [
-    { role: 'admin' as const, title: 'Administrators', description: 'Full operations and team access.', icon: ShieldCheck },
-    { role: 'staff' as const, title: 'Operations staff', description: 'Reservations, rooms, and dining work.', icon: UsersRound },
+    { role: 'admin' as const, title: 'Administrators', description: 'Full access to both desks and team management.', icon: ShieldCheck },
+    { role: 'hotel_staff' as const, title: 'Hotel desk', description: 'Hotel stays, check-ins, and room operations.', icon: UsersRound },
+    { role: 'restaurant_staff' as const, title: 'Restaurant desk', description: 'Dining reservations and table service.', icon: UsersRound },
     { role: 'customer' as const, title: 'Guest accounts', description: 'Personal bookings and notifications.', icon: UserRound },
   ];
   async function change(id: string, role: string) {
@@ -42,7 +43,7 @@ export function Users() {
       </header>
       <ErrorBox message={query.error || error} />
       <Success message={message} />
-      <section aria-label="Access levels" className="grid grid-cols-3 gap-4 max-[800px]:grid-cols-2 max-[500px]:grid-cols-1">
+      <section aria-label="Access levels" className="grid grid-cols-4 gap-4 max-[1100px]:grid-cols-2 max-[500px]:grid-cols-1">
         {roleCards.map((card) => {
           const count = users.filter((u) => u.role === card.role).length;
           const Icon = card.icon;
@@ -103,7 +104,8 @@ export function Users() {
                         }}
                       >
                         <option value="customer">Customer</option>
-                        <option value="staff">Staff</option>
+                        <option value="hotel_staff">Hotel desk</option>
+                        <option value="restaurant_staff">Restaurant desk</option>
                         <option value="admin">Admin</option>
                       </select>
                     </td>

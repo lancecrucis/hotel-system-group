@@ -75,8 +75,10 @@ test('real PostgreSQL workflows: auth, concurrency, inventory, capacity, status,
   };
   const owner = await register('owner'),
     other = await register('other'),
-    staff = await register('staff');
-  await pool.query("UPDATE users SET role='staff' WHERE id=$1", [staff.body.user.id]);
+    staff = await register('staff'),
+    restStaff = await register('reststaff');
+  await pool.query("UPDATE users SET role='hotel_staff' WHERE id=$1", [staff.body.user.id]);
+  await pool.query("UPDATE users SET role='restaurant_staff' WHERE id=$1", [restStaff.body.user.id]);
   const contact = {
     contact_name: 'Integration Guest',
     contact_email: `test-owner-${suffix}@example.com`,
@@ -291,13 +293,15 @@ test('real PostgreSQL workflows: auth, concurrency, inventory, capacity, status,
   assert.equal(walkInDetail.status, 200);
   assert.equal(walkInDetail.body.history[0].new_status, 'confirmed');
   const settings = (await request('/restaurant/settings')).body.settings;
-  const tables = await request('/restaurant/tables', 'GET', undefined, staff.cookie);
+  const tables = await request('/restaurant/tables', 'GET', undefined, restStaff.cookie);
   assert.equal(tables.status, 200);
   assert.ok(tables.body.tables.some((table: { active: boolean }) => table.active));
-  const addedTable = await request('/restaurant/tables', 'POST', { name: `TEST-${suffix}`, shape: 'square', capacity: 2, active: true }, staff.cookie);
+  const addedTable = await request('/restaurant/tables', 'POST', { name: `TEST-${suffix}`, shape: 'square', capacity: 2, active: true }, restStaff.cookie);
   assert.equal(addedTable.status, 201);
   tableIds.push(addedTable.body.table.id);
-  assert.equal((await request(`/restaurant/tables/${addedTable.body.table.id}`, 'PATCH', { name: `TEST-${suffix}`, shape: 'square', capacity: 2, active: false }, staff.cookie)).status, 200);
+  assert.equal((await request(`/restaurant/tables/${addedTable.body.table.id}`, 'PATCH', { name: `TEST-${suffix}`, shape: 'square', capacity: 2, active: false }, restStaff.cookie)).status, 200);
+  // A hotel-desk staff member cannot manage restaurant reservations.
+  assert.equal((await request('/restaurant/tables', 'POST', { name: `X-${suffix}`, shape: 'square', capacity: 2, active: true }, staff.cookie)).status, 403);
   const party = 2;
   const availability = await request(`/restaurant/availability?date=${today.distant}&guests=2`);
   const tableId = availability.body.slots[0].tables.find(
@@ -324,13 +328,23 @@ test('real PostgreSQL workflows: auth, concurrency, inventory, capacity, status,
       .status,
     409,
   );
+  // The hotel desk cannot see or touch restaurant reservations.
+  assert.equal(
+    (await request(`/reservations/${first.id}`, 'GET', undefined, staff.cookie)).status,
+    404,
+  );
   assert.equal(
     (await request(`/reservations/${first.id}/status`, 'PATCH', { status: 'confirmed' }, staff.cookie))
+      .status,
+    404,
+  );
+  assert.equal(
+    (await request(`/reservations/${first.id}/status`, 'PATCH', { status: 'confirmed' }, restStaff.cookie))
       .status,
     409,
   );
   assert.equal(
-    (await request(`/reservations/${first.id}/status`, 'PATCH', { status: 'arrived' }, staff.cookie)).status,
+    (await request(`/reservations/${first.id}/status`, 'PATCH', { status: 'arrived' }, restStaff.cookie)).status,
     400,
   );
   await pool.query(
@@ -339,7 +353,7 @@ test('real PostgreSQL workflows: auth, concurrency, inventory, capacity, status,
   );
   for (const status of ['arrived', 'seated', 'completed'])
     assert.equal(
-      (await request(`/reservations/${first.id}/status`, 'PATCH', { status }, staff.cookie)).status,
+      (await request(`/reservations/${first.id}/status`, 'PATCH', { status }, restStaff.cookie)).status,
       200,
     );
   // A table needs 30 minutes after the one-hour visit before its next booking.
@@ -405,7 +419,8 @@ test('real PostgreSQL workflows: auth, concurrency, inventory, capacity, status,
     closing_time: settings.closing_time.slice(0, 5),
   };
   assert.equal((await request('/restaurant/settings', 'PUT', settingsPayload, other.cookie)).status, 403);
-  assert.equal((await request('/restaurant/settings', 'PUT', settingsPayload, staff.cookie)).status, 200);
+  assert.equal((await request('/restaurant/settings', 'PUT', settingsPayload, staff.cookie)).status, 403);
+  assert.equal((await request('/restaurant/settings', 'PUT', settingsPayload, restStaff.cookie)).status, 200);
   await pool.query("UPDATE users SET role='admin' WHERE id=$1", [staff.body.user.id]);
   const users = await request('/users', 'GET', undefined, staff.cookie);
   assert.equal(users.status, 200);
@@ -418,7 +433,7 @@ test('real PostgreSQL workflows: auth, concurrency, inventory, capacity, status,
     400,
   );
   assert.equal(
-    (await request(`/users/${other.body.user.id}/role`, 'PATCH', { role: 'staff' }, staff.cookie)).status,
+    (await request(`/users/${other.body.user.id}/role`, 'PATCH', { role: 'hotel_staff' }, staff.cookie)).status,
     200,
   );
   assert.equal((await request('/reservations', 'GET', undefined, other.cookie)).status, 401);

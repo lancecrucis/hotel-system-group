@@ -21,7 +21,7 @@ export type HotelReservationInput = z.infer<typeof hotelReservationInput>;
 
 type ReservationActor = {
   id: string;
-  role: 'customer' | 'staff' | 'admin';
+  role: 'customer' | 'hotel_staff' | 'restaurant_staff' | 'admin';
 };
 
 export async function createHotelReservation(

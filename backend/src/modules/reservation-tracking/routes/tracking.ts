@@ -12,13 +12,13 @@ import {
   recordStatus,
   audit,
 } from '../repositories/reservations.js';
-import { allowedActions } from '../services/status.js';
+import { allowedActions, canManageType } from '../services/status.js';
 import { roomAvailable, validateStay } from '../../hotel-reservations/repositories/rooms.js';
 import { calculateHotelTotals } from '../../hotel-reservations/services/billing.js';
 import { peakOccupancy, minutes, clock, tableFree, type DiningTable, type TableBooking } from '../../restaurant-reservations/repositories/capacity.js';
 
 export const trackingRouter = Router();
-trackingRouter.use(['/reservations', '/notifications', '/dashboard', '/activity', '/users'], requireUser);
+trackingRouter.use(['/reservations', '/notifications', '/dashboard', '/users'], requireUser);
 trackingRouter.get(
   '/reservations',
   route(async (req, res) => {
@@ -30,11 +30,19 @@ trackingRouter.get(
         status: text(40).default('all'),
       })
       .parse(req.query);
+    // Each desk only sees its own reservation type; admin chooses via filter.
+    const deskType =
+      req.user!.role === 'hotel_staff'
+        ? 'hotel'
+        : req.user!.role === 'restaurant_staff'
+          ? 'restaurant'
+          : null;
+    const type = deskType ?? filter.type;
     const result = await pool.query(
       `${reservationSelect} WHERE ($1::uuid IS NULL OR r.user_id=$1)
     AND ($2='all' OR r.reservation_type=$2) AND ($3='all' OR r.status=$3)
     AND ($4='' OR r.reservation_reference ILIKE '%'||$4||'%' OR r.contact_name ILIKE '%'||$4||'%') ORDER BY r.created_at DESC LIMIT 500`,
-      [req.user!.role === 'customer' ? req.user!.id : null, filter.type, filter.status, filter.search],
+      [req.user!.role === 'customer' ? req.user!.id : null, type, filter.status, filter.search],
     );
     res.json({ reservations: result.rows });
   }),
@@ -50,6 +58,8 @@ trackingRouter.get(
     );
     const reservation = result.rows[0];
     if (!reservation) throw new HttpError(404, 'Reservation not found.');
+    if (req.user!.role !== 'customer' && !canManageType(req.user!.role, reservation.reservation_type))
+      throw new HttpError(404, 'Reservation not found.');
     const [history, payments, refunds] = await Promise.all([
       pool.query(
         'SELECT h.*,u.first_name AS changed_by_name FROM reservation_status_history h LEFT JOIN users u ON u.id=h.changed_by WHERE reservation_id=$1 ORDER BY changed_at,id',
@@ -77,6 +87,8 @@ trackingRouter.get(
     const reservation = (await pool.query('SELECT id,user_id,reservation_type FROM reservations WHERE id=$1', [id])).rows[0];
     if (!reservation || (req.user!.role === 'customer' && reservation.user_id !== req.user!.id))
       throw new HttpError(404, 'Invoice not found.');
+    if (req.user!.role !== 'customer' && !canManageType(req.user!.role, reservation.reservation_type))
+      throw new HttpError(404, 'Invoice not found.');
     const invoice = (await pool.query('SELECT * FROM invoices WHERE reservation_id=$1', [id])).rows[0] ?? null;
     res.json({ invoice });
   }),
@@ -89,6 +101,8 @@ trackingRouter.patch(
     await expireHolds();
     await transaction(async (c) => {
       const r = await lockedReservation(c, id, req.user);
+      if (req.user!.role !== 'customer' && !canManageType(req.user!.role, r.reservation_type))
+        throw new HttpError(404, 'Reservation not found.');
       if (!allowedActions(r.reservation_type, r.status, req.user!.role).includes(data.status))
         throw new HttpError(409, 'This status change is not allowed. Refresh the reservation.');
       if (r.status === 'pending' && new Date(r.hold_expires_at).getTime() <= Date.now())
@@ -234,6 +248,8 @@ trackingRouter.patch(
     await expireHolds();
     await transaction(async (c) => {
       const r = await lockedReservation(c, id, req.user);
+      if (!canManageType(req.user!.role, r.reservation_type))
+        throw new HttpError(404, 'Reservation not found.');
       if (!['pending', 'confirmed'].includes(r.status))
         throw new HttpError(409, 'Only pending or confirmed reservations can be rescheduled.');
       if (r.status === 'pending' && (!r.hold_expires_at || new Date(r.hold_expires_at).getTime() <= Date.now()))
@@ -344,6 +360,8 @@ trackingRouter.patch(
       .parse(req.body);
     await transaction(async (c) => {
       const r = await lockedReservation(c, id, req.user);
+      if (!canManageType(req.user!.role, r.reservation_type))
+        throw new HttpError(404, 'Reservation not found.');
       if (['cancelled', 'expired', 'no_show', 'checked_out', 'completed'].includes(r.status))
         throw new HttpError(409, 'This reservation is closed and cannot be edited.');
       if (r.reservation_type === 'hotel') {
@@ -431,6 +449,8 @@ trackingRouter.post(
       .parse(req.body);
     await transaction(async (c) => {
       const r = await lockedReservation(c, id, req.user);
+      if (!canManageType(req.user!.role, r.reservation_type))
+        throw new HttpError(404, 'Reservation not found.');
       if (!['confirmed', 'checked_in'].includes(r.status))
         throw new HttpError(409, 'Payments are accepted for confirmed or checked-in hotel reservations.');
       const paid = await c.query(
@@ -472,6 +492,8 @@ trackingRouter.post(
       .parse(req.body);
     await transaction(async (c) => {
       const r = await lockedReservation(c, id, req.user);
+      if (!canManageType(req.user!.role, r.reservation_type))
+        throw new HttpError(404, 'Reservation not found.');
       if (!['cancelled', 'checked_out', 'completed', 'no_show'].includes(r.status))
         throw new HttpError(409, 'Finish or cancel the reservation before recording a refund.');
       const p = (
@@ -552,187 +574,29 @@ trackingRouter.patch(
 trackingRouter.get(
   '/dashboard',
   requireStaff,
-  route(async (_req, res) => {
+  route(async (req, res) => {
     await expireHolds();
-    const result = await pool.query(`SELECT
-    (SELECT count(*) FROM reservations WHERE status='pending')::integer AS pending,
-    (SELECT count(*) FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id WHERE h.check_in=CURRENT_DATE AND r.status='confirmed')::integer AS arrivals,
-    (SELECT count(*) FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id WHERE h.check_out<=CURRENT_DATE AND r.status='checked_in')::integer AS departures,
-    (SELECT count(*) FROM reservations WHERE status='checked_in')::integer AS in_house,
-    (SELECT coalesce(sum(d.guest_count),0) FROM restaurant_reservations d JOIN reservations r ON r.id=d.reservation_id WHERE d.reservation_date=CURRENT_DATE AND r.status IN ('confirmed','arrived','seated'))::integer AS diners,
-    (SELECT coalesce(sum(amount),0) FROM payments WHERE paid_at::date=CURRENT_DATE)-(SELECT coalesce(sum(refund_amount),0) FROM refunds WHERE processed_at::date=CURRENT_DATE) AS receipts,
-    (SELECT count(*) FROM rooms WHERE housekeeping_status IN ('dirty','cleaning'))::integer AS needs_cleaning,
-    CURRENT_DATE::text AS today`);
+    // Each desk only sees its own numbers; admin sees the whole property.
+    const desk =
+      req.user!.role === 'hotel_staff'
+        ? 'hotel'
+        : req.user!.role === 'restaurant_staff'
+          ? 'restaurant'
+          : null;
+    const result = await pool.query(
+      `SELECT
+    (SELECT count(*) FROM reservations WHERE status='pending' AND ($1::text IS NULL OR reservation_type=$1))::integer AS pending,
+    (CASE WHEN $1::text IS NULL OR $1='hotel' THEN (SELECT count(*) FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id WHERE h.check_in=CURRENT_DATE AND r.status='confirmed') ELSE 0 END)::integer AS arrivals,
+    (CASE WHEN $1::text IS NULL OR $1='hotel' THEN (SELECT count(*) FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id WHERE h.check_out<=CURRENT_DATE AND r.status='checked_in') ELSE 0 END)::integer AS departures,
+    (CASE WHEN $1::text IS NULL OR $1='hotel' THEN (SELECT count(*) FROM reservations WHERE status='checked_in') ELSE 0 END)::integer AS in_house,
+    (CASE WHEN $1::text IS NULL OR $1='restaurant' THEN (SELECT coalesce(sum(d.guest_count),0) FROM restaurant_reservations d JOIN reservations r ON r.id=d.reservation_id WHERE d.reservation_date=CURRENT_DATE AND r.status IN ('confirmed','arrived','seated')) ELSE 0 END)::integer AS diners,
+    ((SELECT coalesce(sum(p.amount),0) FROM payments p JOIN reservations pr ON pr.id=p.reservation_id WHERE p.paid_at::date=CURRENT_DATE AND ($1::text IS NULL OR pr.reservation_type=$1))
+     -(SELECT coalesce(sum(f.refund_amount),0) FROM refunds f JOIN payments p ON p.id=f.payment_id JOIN reservations pr ON pr.id=p.reservation_id WHERE f.processed_at::date=CURRENT_DATE AND ($1::text IS NULL OR pr.reservation_type=$1))) AS receipts,
+    (CASE WHEN $1::text IS NULL OR $1='hotel' THEN (SELECT count(*) FROM rooms WHERE housekeeping_status IN ('dirty','cleaning')) ELSE 0 END)::integer AS needs_cleaning,
+    CURRENT_DATE::text AS today`,
+      [desk],
+    );
     res.json({ summary: result.rows[0] });
-  }),
-);
-const reportRange = z.object({
-  from: date.default(() => dayOffset(-30)),
-  to: date.default(() => dayOffset(0)),
-});
-function dayOffset(offset: number) {
-  const today = new Date();
-  today.setUTCDate(today.getUTCDate() + offset);
-  return today.toISOString().slice(0, 10);
-}
-trackingRouter.get(
-  '/reports/summary',
-  requireStaff,
-  route(async (req, res) => {
-    const range = reportRange.parse(req.query);
-    if (range.from > range.to) throw new HttpError(400, 'From date must be on or before To date.');
-    const [hotelStatus, restaurantStatus, hotelTotals, restaurantTotals, paymentsByMethod, daily] =
-      await Promise.all([
-        pool.query(
-          `SELECT status,count(*)::integer AS count FROM reservations
-           WHERE reservation_type='hotel' AND created_at::date BETWEEN $1 AND $2
-           GROUP BY status ORDER BY status`,
-          [range.from, range.to],
-        ),
-        pool.query(
-          `SELECT status,count(*)::integer AS count FROM reservations
-           WHERE reservation_type='restaurant' AND created_at::date BETWEEN $1 AND $2
-           GROUP BY status ORDER BY status`,
-          [range.from, range.to],
-        ),
-        pool.query(
-          `SELECT
-             count(*)::integer AS bookings,
-             coalesce(sum(h.check_out - h.check_in),0)::integer AS room_nights,
-             coalesce(sum(r.subtotal_amount),0) AS subtotal,
-             coalesce(sum(r.tax_amount),0) AS tax,
-             coalesce(sum(r.service_fee_amount),0) AS service_fee,
-             coalesce(sum(r.total_amount),0) AS total,
-             coalesce((SELECT sum(p.amount) FROM payments p JOIN reservations pr ON pr.id=p.reservation_id
-               WHERE pr.reservation_type='hotel' AND p.paid_at::date BETWEEN $1 AND $2),0) AS paid,
-             coalesce((SELECT sum(f.refund_amount) FROM refunds f
-               JOIN payments p ON p.id=f.payment_id
-               JOIN reservations pr ON pr.id=p.reservation_id
-               WHERE pr.reservation_type='hotel' AND f.processed_at::date BETWEEN $1 AND $2),0) AS refunded
-           FROM reservations r
-           JOIN hotel_reservations h ON h.reservation_id=r.id
-           WHERE r.reservation_type='hotel' AND r.created_at::date BETWEEN $1 AND $2`,
-          [range.from, range.to],
-        ),
-        pool.query(
-          `SELECT
-             count(*)::integer AS bookings,
-             coalesce(sum(d.guest_count),0)::integer AS covers,
-             count(*) FILTER (WHERE r.status='completed')::integer AS completed,
-             count(*) FILTER (WHERE r.status='no_show')::integer AS no_show,
-             count(*) FILTER (WHERE r.status='cancelled')::integer AS cancelled
-           FROM reservations r
-           JOIN restaurant_reservations d ON d.reservation_id=r.id
-           WHERE r.reservation_type='restaurant' AND r.created_at::date BETWEEN $1 AND $2`,
-          [range.from, range.to],
-        ),
-        pool.query(
-          `SELECT p.payment_method AS method,count(*)::integer AS count,coalesce(sum(p.amount),0) AS amount
-           FROM payments p
-           WHERE p.paid_at::date BETWEEN $1 AND $2
-           GROUP BY p.payment_method ORDER BY p.payment_method`,
-          [range.from, range.to],
-        ),
-        pool.query(
-          `WITH days AS (
-             SELECT generate_series($1::date, $2::date, interval '1 day')::date AS day
-           ),
-           hotel AS (
-             SELECT r.created_at::date AS day, count(*)::int AS n
-             FROM reservations r WHERE r.reservation_type='hotel' AND r.created_at::date BETWEEN $1 AND $2
-             GROUP BY 1
-           ),
-           rest AS (
-             SELECT r.created_at::date AS day, count(*)::int AS n, coalesce(sum(d.guest_count),0)::int AS covers
-             FROM reservations r
-             JOIN restaurant_reservations d ON d.reservation_id=r.id
-             WHERE r.reservation_type='restaurant' AND r.created_at::date BETWEEN $1 AND $2
-             GROUP BY 1
-           ),
-           pay AS (
-             SELECT paid_at::date AS day, coalesce(sum(amount),0) AS amount
-             FROM payments WHERE paid_at::date BETWEEN $1 AND $2 GROUP BY 1
-           )
-           SELECT to_char(days.day,'YYYY-MM-DD') AS day,
-             coalesce(hotel.n,0) AS hotel_bookings,
-             coalesce(rest.n,0) AS restaurant_bookings,
-             coalesce(rest.covers,0) AS covers,
-             coalesce(pay.amount,0) AS payments
-           FROM days
-           LEFT JOIN hotel ON hotel.day=days.day
-           LEFT JOIN rest ON rest.day=days.day
-           LEFT JOIN pay ON pay.day=days.day
-           ORDER BY days.day`,
-          [range.from, range.to],
-        ),
-      ]);
-    const ht = hotelTotals.rows[0];
-    const paid = Number(ht.paid);
-    const refunded = Number(ht.refunded);
-    res.json({
-      range,
-      hotel_by_status: hotelStatus.rows,
-      restaurant_by_status: restaurantStatus.rows,
-      hotel_totals: {
-        bookings: ht.bookings,
-        room_nights: ht.room_nights,
-        subtotal: ht.subtotal,
-        tax: ht.tax,
-        service_fee: ht.service_fee,
-        total: ht.total,
-        paid: ht.paid,
-        refunded: ht.refunded,
-        net: String(paid - refunded),
-      },
-      restaurant_totals: restaurantTotals.rows[0],
-      payments_by_method: paymentsByMethod.rows,
-      daily: daily.rows,
-    });
-  }),
-);
-trackingRouter.get(
-  '/reports/reservations',
-  requireStaff,
-  route(async (req, res) => {
-    const range = reportRange.parse(req.query);
-    if (range.from > range.to) throw new HttpError(400, 'From date must be on or before To date.');
-    const result = await pool.query(
-      `${reservationSelect}
-       WHERE r.created_at::date BETWEEN $1 AND $2
-       ORDER BY r.created_at DESC LIMIT 500`,
-      [range.from, range.to],
-    );
-    res.json({ reservations: result.rows });
-  }),
-);
-trackingRouter.get(
-  '/reports/payments',
-  requireStaff,
-  route(async (req, res) => {
-    const range = reportRange.parse(req.query);
-    if (range.from > range.to) throw new HttpError(400, 'From date must be on or before To date.');
-    const result = await pool.query(
-      `SELECT p.*, r.reservation_reference, r.reservation_type
-       FROM payments p
-       JOIN reservations r ON r.id=p.reservation_id
-       WHERE p.paid_at::date BETWEEN $1 AND $2
-       ORDER BY p.paid_at DESC LIMIT 500`,
-      [range.from, range.to],
-    );
-    res.json({ payments: result.rows });
-  }),
-);
-trackingRouter.get(
-  '/activity',
-  requireStaff,
-  route(async (_req, res) => {
-    res.json({
-      logs: (
-        await pool.query(
-          'SELECT l.*,u.first_name,u.last_name FROM admin_activity_logs l JOIN users u ON u.id=l.user_id ORDER BY l.created_at DESC LIMIT 200',
-        )
-      ).rows,
-    });
   }),
 );
 trackingRouter.get(
@@ -753,7 +617,9 @@ trackingRouter.patch(
   requireAdmin,
   route(async (req, res) => {
     const id = uuid.parse(req.params.id),
-      data = z.object({ role: z.enum(['customer', 'staff', 'admin']) }).parse(req.body);
+      data = z
+        .object({ role: z.enum(['customer', 'hotel_staff', 'restaurant_staff', 'admin']) })
+        .parse(req.body);
     if (id === req.user!.id) throw new HttpError(400, 'You cannot change your own role.');
     await transaction(async (c) => {
       const result = await c.query('UPDATE users SET role=$1,updated_at=now() WHERE id=$2 RETURNING id', [

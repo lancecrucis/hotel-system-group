@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../../../config/database.js';
-import { requireUser, requireStaff } from '../../../middleware/auth.js';
+import { requireUser, requireHotelStaff, isHotelDesk } from '../../../middleware/auth.js';
 import { transaction } from '../../../shared/utils/transaction.js';
 import { route, uuid, text, date, time, money, HttpError } from '../../../shared/utils/http.js';
 import { roomAvailable, validateStay } from '../repositories/rooms.js';
@@ -50,7 +50,7 @@ hotelRouter.get(
 hotelRouter.put(
   '/settings',
   requireUser,
-  requireStaff,
+  requireHotelStaff,
   route(async (req, res) => {
     const data = hotelSettingsSchema.parse(req.body);
     await transaction(async (c) => {
@@ -87,7 +87,7 @@ hotelRouter.get(
         (SELECT count(*)::int FROM room_ratings rr WHERE rr.room_id=rm.id) AS rating_count
     FROM rooms rm WHERE ($1::boolean OR $2::boolean OR (status='available' AND housekeeping_status IN ('clean','inspected'))) AND capacity>=$3
     AND ($4::text='' OR room_type=$4) ORDER BY price_per_night,room_number`,
-      [req.user?.role === 'staff' || req.user?.role === 'admin', filter.include_unavailable, filter.guests, filter.room_type],
+      [isHotelDesk(req.user?.role), filter.include_unavailable, filter.guests, filter.room_type],
     );
     const rooms = [];
     for (const room of result.rows) {
@@ -163,7 +163,7 @@ async function saveRoom(id: string | null, data: z.infer<typeof roomSchema>, act
 hotelRouter.post(
   '/rooms',
   requireUser,
-  requireStaff,
+  requireHotelStaff,
   route(async (req, res) => {
     res.status(201).json({ room: await saveRoom(null, roomSchema.parse(req.body), req.user!.id) });
   }),
@@ -171,7 +171,7 @@ hotelRouter.post(
 hotelRouter.patch(
   '/rooms/:id',
   requireUser,
-  requireStaff,
+  requireHotelStaff,
   route(async (req, res) => {
     res.json({ room: await saveRoom(uuid.parse(req.params.id), roomSchema.parse(req.body), req.user!.id) });
   }),
@@ -179,7 +179,7 @@ hotelRouter.patch(
 hotelRouter.patch(
   '/rooms/:id/housekeeping',
   requireUser,
-  requireStaff,
+  requireHotelStaff,
   route(async (req, res) => {
     const data = z
       .object({
@@ -218,8 +218,8 @@ hotelRouter.post(
         payment_method: z.enum(['property', 'online']).default('property'),
       })
       .parse(req.body);
-    const staffWalkIn = data.walk_in && req.user!.role !== 'customer';
-    if (data.walk_in && !staffWalkIn) throw new HttpError(403, 'Staff access required for walk-in bookings.');
+    const staffWalkIn = data.walk_in && isHotelDesk(req.user!.role);
+    if (data.walk_in && !staffWalkIn) throw new HttpError(403, 'Hotel desk access required for walk-in bookings.');
     const onlinePayment = data.payment_method === 'online' && !staffWalkIn;
     if (onlinePayment && !xenditConfigured())
       throw new HttpError(503, 'Online payment is not configured yet. Add XENDIT_SECRET_KEY to backend/.env.');

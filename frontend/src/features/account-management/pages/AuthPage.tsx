@@ -233,7 +233,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
         {!register && !success && (
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2 font-sans text-sm text-[#1e2d4a]">
             <span className="mr-1 font-semibold">Demo accounts:</span>
-            {(['guest', 'staff', 'admin'] as const).map((role) => (
+            {(['guest', 'hotel', 'restaurant', 'admin'] as const).map((role) => (
               <button
                 key={role}
                 type="button"
@@ -244,7 +244,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                   setError('');
                 }}
               >
-                {role === 'guest' ? 'Guest' : role === 'staff' ? 'Staff' : 'Admin'}
+                {role === 'guest' ? 'Guest' : role === 'hotel' ? 'Hotel desk' : role === 'restaurant' ? 'Restaurant desk' : 'Admin'}
               </button>
             ))}
           </div>

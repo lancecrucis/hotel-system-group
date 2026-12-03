@@ -4,18 +4,21 @@ import {
   UtensilsCrossed,
   LayoutDashboard,
   ClipboardList,
-  Settings,
   Users,
-  History,
   LogOut,
   UserPlus,
-  Sparkles,
-  BarChart3,
 } from 'lucide-react';
 import { useAuth } from '../../app/providers/AuthContext';
 import { NotificationBell } from '../../features/reservation-tracking/components/NotificationBell';
 import { useState } from 'react';
 import { ErrorBox } from '../ui/common';
+
+const deskLabel = (role: string) =>
+  role === 'admin'
+    ? 'Hotel administration'
+    : role === 'restaurant_staff'
+      ? 'Restaurant desk'
+      : 'Hotel front desk';
 
 export function Layout() {
   const { user, logout } = useAuth(),
@@ -67,7 +70,7 @@ export function Layout() {
               </Link>
             </div>
             {staff ? (
-              <span className="justify-self-center text-sm font-medium text-gold-soft max-[800px]:hidden">{admin ? 'Hotel administration' : 'Front desk operations'}</span>
+              <span className="justify-self-center text-sm font-medium text-gold-soft max-[800px]:hidden">{deskLabel(user!.role)}</span>
             ) : (
               <nav className="flex gap-1 max-[800px]:col-span-full max-[800px]:row-start-2 max-[800px]:justify-self-center max-[500px]:w-full max-[500px]:max-w-[360px]" aria-label="Booking type">
                 <NavLink className={({ isActive }) => `flex items-center justify-center gap-2 whitespace-nowrap border-b-2 px-4 py-2 text-[15px] font-medium text-gold-soft transition-colors hover:text-white max-[500px]:flex-1 max-[500px]:px-2.5 max-[500px]:text-[14px] ${isActive ? 'border-gold text-white' : 'border-transparent'}`} to="/rooms">
@@ -96,14 +99,16 @@ export function Layout() {
               )}
               {user && (
                 <>
-                  <NavLink
-                    className="flex items-center gap-[7px] whitespace-nowrap text-xs text-cream hover:text-white max-[1200px]:[&>span]:sr-only"
-                    to="/reservations"
-                    title={staff ? 'Reservations' : 'My reservations'}
-                  >
-                    <ClipboardList size={18} />
-                    <span>{staff ? 'Reservations' : 'My reservations'}</span>
-                  </NavLink>
+                  {!staff && (
+                    <NavLink
+                      className="flex items-center gap-[7px] whitespace-nowrap text-xs text-cream hover:text-white max-[1200px]:[&>span]:sr-only"
+                      to="/reservations"
+                      title="My reservations"
+                    >
+                      <ClipboardList size={18} />
+                      <span>My reservations</span>
+                    </NavLink>
+                  )}
                   <NotificationBell />
                   {!staff && (
                     <Link className="flex items-center gap-[7px] whitespace-nowrap text-xs text-cream hover:text-white max-[500px]:[&>span]:hidden" to="/profile" title="Your profile">
@@ -141,38 +146,22 @@ export function Layout() {
             <nav className="flex flex-wrap justify-center gap-3 border-t border-white/15 px-6 pb-3.5 pt-2 max-[800px]:justify-start max-[800px]:flex-nowrap max-[800px]:gap-1 max-[800px]:overflow-auto max-[800px]:px-4" aria-label="Staff navigation">
               <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/overview">
                 <LayoutDashboard size={16} />
-                Operations dashboard
+                Today
+              </NavLink>
+              <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/reservations">
+                <ClipboardList size={16} />
+                Reservations
               </NavLink>
               <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/walk-in">
                 <UserPlus size={16} />
-                Walk-in booking
+                Walk-in
               </NavLink>
-              <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/manage/rooms">
-                <BedDouble size={16} />
-                Room inventory
-              </NavLink>
-              <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/housekeeping">
-                <Sparkles size={16} />
-                Housekeeping
-              </NavLink>
-              <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/manage/restaurant">
-                <Settings size={16} />
-                Dining operations
-              </NavLink>
-              <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/reports">
-                <BarChart3 size={16} />
-                Reports
-              </NavLink>
-              {user.role === 'admin' && (
+              {admin && (
                 <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/manage/users">
                   <Users size={16} />
                   Team access
                 </NavLink>
               )}
-              <NavLink className={({ isActive }) => `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft hover:text-white ${isActive ? 'bg-navy-mid text-white' : ''}`} to="/activity">
-                <History size={16} />
-                Activity log
-              </NavLink>
             </nav>
           )}
         </header>

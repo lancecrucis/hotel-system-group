@@ -3,7 +3,7 @@ declare global {
     interface Request {
       user?: {
         id: string;
-        role: 'customer' | 'staff' | 'admin';
+        role: 'customer' | 'hotel_staff' | 'restaurant_staff' | 'admin';
         first_name: string;
         last_name: string;
         email: string;

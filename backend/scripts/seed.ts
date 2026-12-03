@@ -10,7 +10,8 @@ try {
   const password = await hashPassword('Prototype123!');
   const demoAccounts = [
     ['admin', 'Alex', 'admin@example.com'],
-    ['staff', 'Sam', 'staff@example.com'],
+    ['hotel_staff', 'Sam', 'hotel@example.com'],
+    ['restaurant_staff', 'Rita', 'restaurant@example.com'],
     ['customer', 'Jamie', 'guest@example.com'],
   ] as const;
   for (const [role, first, email] of demoAccounts) {
@@ -369,7 +370,7 @@ try {
   }
   await c.query('COMMIT');
   console.log(
-    'Demo data ready. admin@example.com / staff@example.com / guest@example.com — password: Prototype123!',
+    'Demo data ready. admin@example.com / hotel@example.com / restaurant@example.com / guest@example.com — password: Prototype123!',
   );
 } catch (error) {
   await c.query('ROLLBACK');

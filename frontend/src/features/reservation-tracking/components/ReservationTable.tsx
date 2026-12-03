@@ -2,7 +2,14 @@ import { Link } from 'react-router-dom';
 import type { Reservation } from '../../../types/models';
 import { Badge, Empty } from '../../../components/ui/common';
 import { dateLabel, money } from '../../../utils/format';
-export function ReservationTable({ reservations }: { reservations: Reservation[] }) {
+import { QuickStatusAction } from './QuickStatusAction';
+export function ReservationTable({
+  reservations,
+  onDone,
+}: {
+  reservations: Reservation[];
+  onDone?: () => void;
+}) {
   if (!reservations.length) return <Empty title="No reservations" />;
   return (
     <div className="w-full overflow-x-auto">
@@ -45,9 +52,12 @@ export function ReservationTable({ reservations }: { reservations: Reservation[]
               </td>
               <td className="align-top px-5 py-4 font-semibold text-[#1e2d4a]">{r.reservation_type === 'hotel' ? money(r.total_amount) : 'Dining'}</td>
               <td className="align-top px-5 py-4 text-right">
-                <Link className="inline-flex min-h-9 items-center justify-center rounded-lg border border-[#d4c4b0] bg-[#ffffff] px-3 py-2 text-xs font-semibold text-[#1e2d4a] transition-colors hover:border-[#5a6578] hover:bg-[#f4f1ec] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]" to={`/reservations/${r.id}`}>
-                  View
-                </Link>
+                <span className="flex flex-wrap items-center justify-end gap-2">
+                  {onDone && <QuickStatusAction reservation={r} onDone={onDone} />}
+                  <Link className="inline-flex min-h-9 items-center justify-center rounded-lg border border-[#d4c4b0] bg-[#ffffff] px-3 py-2 text-xs font-semibold text-[#1e2d4a] transition-colors hover:border-[#5a6578] hover:bg-[#f4f1ec] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]" to={`/reservations/${r.id}`}>
+                    View
+                  </Link>
+                </span>
               </td>
             </tr>
           ))}

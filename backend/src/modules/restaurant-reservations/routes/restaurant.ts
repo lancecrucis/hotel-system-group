@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { pool } from '../../../config/database.js';
-import { requireUser, requireStaff } from '../../../middleware/auth.js';
+import { requireUser, requireStaff, requireRestaurantStaff, isRestaurantDesk } from '../../../middleware/auth.js';
 import { transaction } from '../../../shared/utils/transaction.js';
 import { route, uuid, text, date, time, HttpError } from '../../../shared/utils/http.js';
 import { contactSchema } from '../../hotel-reservations/routes/hotel.js';
@@ -29,7 +29,7 @@ restaurantRouter.get(
 restaurantRouter.post(
   '/tables',
   requireUser,
-  requireStaff,
+  requireRestaurantStaff,
   route(async (req, res) => {
     const data = tableSchema.parse(req.body);
     const table = await transaction(async (c) => {
@@ -46,7 +46,7 @@ restaurantRouter.post(
 restaurantRouter.patch(
   '/tables/:id',
   requireUser,
-  requireStaff,
+  requireRestaurantStaff,
   route(async (req, res) => {
     const id = uuid.parse(req.params.id);
     const data = tableSchema.parse(req.body);
@@ -89,7 +89,7 @@ restaurantRouter.get(
 restaurantRouter.put(
   '/settings',
   requireUser,
-  requireStaff,
+  requireRestaurantStaff,
   route(async (req, res) => {
     const data = z
       .object({
@@ -219,8 +219,8 @@ restaurantRouter.post(
         walk_in: z.boolean().default(false),
       })
       .parse(req.body);
-    const staffWalkIn = data.walk_in && req.user!.role !== 'customer';
-    if (data.walk_in && !staffWalkIn) throw new HttpError(403, 'Staff access required for walk-in bookings.');
+    const staffWalkIn = data.walk_in && isRestaurantDesk(req.user!.role);
+    if (data.walk_in && !staffWalkIn) throw new HttpError(403, 'Restaurant desk access required for walk-in bookings.');
     const result = await transaction(async (c) => {
       const settings = (await c.query('SELECT * FROM restaurant_settings WHERE id=1 FOR UPDATE')).rows[0];
       const current = (

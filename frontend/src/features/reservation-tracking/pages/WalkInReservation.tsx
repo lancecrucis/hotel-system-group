@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BedDouble, Check, Clock3, UtensilsCrossed, Users } from 'lucide-react';
 import { useQuery } from '../../../hooks/useQuery';
+import { useAuth } from '../../../app/providers/AuthContext';
 import { api, send } from '../../../services/client';
 import type { Reservation, Room, Settings } from '../../../types/models';
 import { ErrorBox, Loading } from '../../../components/ui/common';
@@ -19,7 +20,11 @@ interface Slot {
 
 export function WalkInReservation() {
   const navigate = useNavigate();
-  const [type, setType] = useState<BookingType>('hotel');
+  const { user } = useAuth();
+  // Each desk only creates its own reservation type; admin chooses.
+  const fixedType: BookingType | null =
+    user?.role === 'hotel_staff' ? 'hotel' : user?.role === 'restaurant_staff' ? 'restaurant' : null;
+  const [type, setType] = useState<BookingType>(fixedType ?? 'hotel');
   const [checkIn, setCheckIn] = useState(day());
   const [checkOut, setCheckOut] = useState(day(1));
   const [diningDate, setDiningDate] = useState(day());
@@ -103,22 +108,26 @@ export function WalkInReservation() {
           <p className="mb-0 mt-2 max-w-[540px] text-sm leading-relaxed text-[#5a6578]">Enter the guest’s details and confirm their reservation at the front desk.</p>
         </div>
         <div className="flex gap-1 rounded-lg border border-[#d4c4b0] bg-[#f4f1ec] p-1 max-[650px]:w-full" role="group" aria-label="Reservation type">
-          <button
-            type="button"
-            className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg border-0 bg-transparent px-4 py-2 text-sm font-semibold text-[#5a6578] transition-colors ${type === 'hotel' ? 'bg-[#1e2d4a] text-white shadow-sm' : 'hover:bg-[#e8edf5]'}`}
-            aria-pressed={type === 'hotel'}
-            onClick={() => switchType('hotel')}
-          >
-            <BedDouble size={18} aria-hidden="true" /> Hotel
-          </button>
-          <button
-            type="button"
-            className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg border-0 bg-transparent px-4 py-2 text-sm font-semibold text-[#5a6578] transition-colors ${type === 'restaurant' ? 'bg-[#1e2d4a] text-white shadow-sm' : 'hover:bg-[#e8edf5]'}`}
-            aria-pressed={type === 'restaurant'}
-            onClick={() => switchType('restaurant')}
-          >
-            <UtensilsCrossed size={18} aria-hidden="true" /> Restaurant
-          </button>
+          {(!fixedType || fixedType === 'hotel') && (
+            <button
+              type="button"
+              className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg border-0 bg-transparent px-4 py-2 text-sm font-semibold text-[#5a6578] transition-colors ${type === 'hotel' ? 'bg-[#1e2d4a] text-white shadow-sm' : 'hover:bg-[#e8edf5]'}`}
+              aria-pressed={type === 'hotel'}
+              onClick={() => switchType('hotel')}
+            >
+              <BedDouble size={18} aria-hidden="true" /> Hotel
+            </button>
+          )}
+          {(!fixedType || fixedType === 'restaurant') && (
+            <button
+              type="button"
+              className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg border-0 bg-transparent px-4 py-2 text-sm font-semibold text-[#5a6578] transition-colors ${type === 'restaurant' ? 'bg-[#1e2d4a] text-white shadow-sm' : 'hover:bg-[#e8edf5]'}`}
+              aria-pressed={type === 'restaurant'}
+              onClick={() => switchType('restaurant')}
+            >
+              <UtensilsCrossed size={18} aria-hidden="true" /> Restaurant
+            </button>
+          )}
         </div>
       </header>
 

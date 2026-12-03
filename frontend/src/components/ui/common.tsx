@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { X, AlertCircle, CheckCircle2, Inbox } from 'lucide-react';
 import { label } from '../../utils/format';
 export function Badge({ status }: { status: string }) {
-  const tone = ['checked_in', 'seated', 'admin', 'staff', 'confirmed', 'completed', 'paid'].includes(status)
+  const tone = ['checked_in', 'seated', 'admin', 'hotel_staff', 'restaurant_staff', 'confirmed', 'completed', 'paid'].includes(status)
     ? 'border-navy bg-navy text-white'
     : ['pending', 'arrived', 'refunded', 'partially_refunded'].includes(status)
       ? 'border-gold/40 bg-gold/10 text-navy'

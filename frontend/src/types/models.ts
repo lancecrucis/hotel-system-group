@@ -1,6 +1,6 @@
 export interface User {
   id: string;
-  role: 'customer' | 'staff' | 'admin';
+  role: 'customer' | 'hotel_staff' | 'restaurant_staff' | 'admin';
   first_name: string;
   last_name: string;
   email: string;
@@ -55,6 +55,7 @@ export interface Reservation {
     room_number: string;
     room_type: string;
     image_url: string;
+    housekeeping_status: string;
     check_in: string;
     check_out: string;
     guest_count: number;
