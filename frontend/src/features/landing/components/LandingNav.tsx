@@ -47,12 +47,14 @@ export function LandingNav() {
       >
         <div className="mx-auto flex h-[72px] max-w-[1200px] items-center justify-between gap-6 px-6 max-[820px]:px-4">
           <Brand compact />
-          <nav className="flex items-center gap-7 max-[900px]:hidden" aria-label="Primary">
+          <nav className="site-nav-links flex items-center gap-7 max-[900px]:hidden" aria-label="Primary">
             {links.map((link) => (
               <Link
                 key={link.label}
-                className="text-sm font-medium text-cream/85 transition hover:text-white"
+                className={`site-nav-link relative py-2 text-sm font-medium text-cream/85 transition hover:text-white after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:bg-gold-soft after:transition-transform after:duration-300 hover:after:scale-x-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-soft/70 ${activeHash === link.hash ? 'is-active text-gold-soft after:scale-x-100' : ''}`}
                 to={`${link.to}${link.hash}`}
+                onClick={() => setActiveHash(link.hash)}
+                aria-current={activeHash === link.hash ? 'location' : undefined}
               >
                 {link.label}
               </Link>
@@ -84,9 +86,13 @@ export function LandingNav() {
             {links.map((link) => (
               <Link
                 key={link.label}
-                className="rounded-lg px-3 py-3 text-sm font-medium text-cream hover:bg-white/10"
+                className={`relative rounded-lg px-3 py-3 text-sm font-medium text-cream hover:bg-white/10 ${activeHash === link.hash ? 'bg-white/5 text-gold-soft before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-gold-soft' : ''}`}
                 to={`${link.to}${link.hash}`}
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  setActiveHash(link.hash);
+                  setOpen(false);
+                }}
+                aria-current={activeHash === link.hash ? 'location' : undefined}
               >
                 {link.label}
               </Link>

@@ -3,7 +3,6 @@ import type { FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
-  BedDouble,
   CalendarDays,
   Check,
   Clock,
@@ -29,8 +28,8 @@ import {
 } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ImageExpansionSlider } from '@/components/ui/image-expansion';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
@@ -72,6 +71,28 @@ const fallbackRooms = [
     rating: 5.0,
     rating_count: 12,
   },
+  {
+    room_type: 'Deluxe Twin',
+    description: 'Two comfortable beds and a bright layout for easy shared stays.',
+    price_per_night: '5200',
+    capacity: 3,
+    bed_count: 2,
+    bed_type: 'Twin',
+    image: '/images/rooms/deluxe-twin.webp',
+    rating: 4.7,
+    rating_count: 16,
+  },
+  {
+    room_type: 'Garden Queen',
+    description: 'A quiet queen room with a soft garden outlook and morning light.',
+    price_per_night: '4800',
+    capacity: 2,
+    bed_count: 1,
+    bed_type: 'Queen',
+    image: '/images/rooms/garden-queen-104.png',
+    rating: 4.6,
+    rating_count: 11,
+  },
 ];
 
 type RoomCard = {
@@ -95,23 +116,25 @@ function roomImage(room: Room) {
 }
 
 function buildCards(rooms: Room[] | null): RoomCard[] {
-  if (!rooms?.length)
-    return fallbackRooms.map((r) => ({
-      type: r.room_type,
-      description: r.description,
-      price: r.price_per_night,
-      capacity: r.capacity,
-      bedCount: r.bed_count,
-      bedType: r.bed_type,
-      image: r.image,
-      rating: r.rating,
-      ratingCount: r.rating_count,
-    }));
+  const fallbackCards = fallbackRooms.map((r) => ({
+    type: r.room_type,
+    description: r.description,
+    price: r.price_per_night,
+    capacity: r.capacity,
+    bedCount: r.bed_count,
+    bedType: r.bed_type,
+    image: r.image,
+    rating: r.rating,
+    ratingCount: r.rating_count,
+  }));
+
+  if (!rooms?.length) return fallbackCards;
+
   const seen = new Map<string, Room>();
   for (const room of [...rooms].sort((a, b) => Number(a.price_per_night) - Number(b.price_per_night))) {
     if (!seen.has(room.room_type)) seen.set(room.room_type, room);
   }
-  return [...seen.values()].slice(0, 3).map((room) => ({
+  const liveCards = [...seen.values()].slice(0, 5).map((room) => ({
     type: room.room_type,
     description: room.description || 'A refined room designed for rest and slow stays.',
     price: room.price_per_night,
