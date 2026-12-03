@@ -123,3 +123,60 @@ export const housekeepingLabels: Record<HousekeepingStatus, string> = {
   cleaning: 'Cleaning',
   out_of_order: 'Out of order',
 };
+
+// ---------------------------------------------------------------------------
+// Status groups — one vocabulary for badges, Today boards, and quick filters.
+// ---------------------------------------------------------------------------
+export type StatusGroup = 'active' | 'upcoming' | 'done' | 'cancelled';
+
+export const statusLabels: Record<string, string> = {
+  pending: 'Awaiting',
+  confirmed: 'Confirmed',
+  checked_in: 'In progress',
+  checked_out: 'Completed',
+  arrived: 'Arrived',
+  seated: 'Seated',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+  no_show: 'No-show',
+  expired: 'Expired',
+  ...housekeepingLabels,
+};
+
+export function statusGroup(status: string): StatusGroup {
+  if (['checked_in', 'arrived', 'seated', 'confirmed'].includes(status)) return 'active';
+  if (['pending'].includes(status)) return 'upcoming';
+  if (['checked_out', 'completed', 'paid', 'clean', 'inspected'].includes(status)) return 'done';
+  if (['cancelled', 'no_show', 'expired', 'out_of_order'].includes(status)) return 'cancelled';
+  return 'upcoming';
+}
+
+/** Quick-filter chips on staff Today / lists — keep ordered for the desk. */
+export type StaffQuickFilterId =
+  | 'all'
+  | 'active'
+  | 'upcoming'
+  | 'done'
+  | 'cancelled'
+  | 'cleaning';
+
+export const staffQuickFilters: Array<{ id: StaffQuickFilterId; label: string; hint: string }> = [
+  { id: 'all', label: 'All', hint: 'Everything on the board' },
+  { id: 'active', label: 'Active', hint: 'In-house, seated, or confirmed now' },
+  { id: 'upcoming', label: 'Upcoming', hint: 'Awaiting confirmation or arrival' },
+  { id: 'done', label: 'Completed', hint: 'Finished stays and visits' },
+  { id: 'cancelled', label: 'Cancelled', hint: 'Cancelled, expired, or no-show' },
+  { id: 'cleaning', label: 'Need cleaning', hint: 'Rooms dirty, cleaning, or offline' },
+];
+
+export function matchesQuickFilter(
+  filter: StaffQuickFilterId,
+  status: string,
+  opts?: { housekeeping?: string },
+): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'cleaning') {
+    return ['dirty', 'cleaning', 'out_of_order'].includes(opts?.housekeeping ?? status);
+  }
+  return statusGroup(status) === filter;
+}

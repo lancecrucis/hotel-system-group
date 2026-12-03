@@ -75,10 +75,10 @@ export function OperationsActions({
               disabled={busy}
               className={`flex min-h-12 items-center justify-start rounded-lg border px-4 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed disabled:opacity-50 ${
                 destructive
-                  ? 'border-[#b54724] bg-white text-[#782c18] hover:bg-[#fff0e7]'
+                  ? 'border-danger bg-white text-danger hover:bg-danger-bg'
                   : positive
-                    ? 'border-[#1f7a4d] bg-[#1f7a4d] text-white hover:bg-[#18633e]'
-                    : 'border-[#d4c4b0] bg-white text-[#1e2d4a] hover:bg-[#f4f1ec]'
+                    ? 'border-gold bg-gold text-white hover:bg-gold-hover'
+                    : 'border-border bg-white text-navy hover:bg-cream'
               }`}
               onClick={() => onStatus(statusKey)}
             >
@@ -86,7 +86,7 @@ export function OperationsActions({
                 <strong className="block text-sm font-semibold">
                   {actionLabels[statusKey] ?? label(statusKey)}
                 </strong>
-                <small className={`mt-0.5 block text-xs ${destructive ? 'text-[#9b4b32]' : positive ? 'text-white/85' : 'text-[#5a6578]'}`}>
+                <small className={`mt-0.5 block text-xs ${destructive ? 'text-danger' : positive ? 'text-white/90' : 'text-muted'}`}>
                   {actionDescriptions[statusKey] ?? 'Update this reservation status.'}
                 </small>
               </span>

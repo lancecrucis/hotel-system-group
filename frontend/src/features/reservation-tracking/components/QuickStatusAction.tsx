@@ -48,7 +48,7 @@ export function QuickStatusAction({
         type="button"
         className={
           className ??
-          'inline-flex min-h-9 items-center justify-center rounded-lg border border-[#1f7a4d] bg-[#1f7a4d] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#18633e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed disabled:opacity-50'
+          'btn-primary min-h-9 rounded-lg px-3 py-2 text-xs no-underline'
         }
         disabled={busy}
         onClick={() => {
@@ -92,7 +92,7 @@ export function QuickStatusAction({
               />
             </label>
             <button
-              className="w-full rounded-lg border border-[#1f7a4d] bg-[#1f7a4d] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#18633e] disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-primary w-full rounded-lg px-5 py-3 text-sm no-underline disabled:cursor-not-allowed disabled:opacity-50"
               disabled={busy}
             >
               {busy ? 'Saving…' : actionLabels[action]}
