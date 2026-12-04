@@ -4,6 +4,7 @@ import { MotionConfig } from 'framer-motion';
 import { AuthProvider } from './app/providers/Auth';
 import { useAuth } from './app/providers/AuthContext';
 import { Layout } from './components/layout/Layout';
+import { StaffLayout } from './components/layout/StaffLayout';
 import { Loading, ErrorBox, Empty } from './components/ui/common';
 import { AuthPage } from './features/account-management/pages/AuthPage';
 import { ForgotPassword, ResetPassword, VerifyEmail } from './features/account-management/pages/PasswordReset';
@@ -12,10 +13,14 @@ import { Users } from './features/account-management/pages/Users';
 import { Rooms } from './features/hotel-reservations/pages/Rooms';
 import { PaymentResult } from './features/hotel-reservations/pages/PaymentResult';
 import { Dining } from './features/restaurant-reservations/pages/Dining';
-import { Tables } from './features/restaurant-reservations/pages/Tables';
 import { Reservations } from './features/reservation-tracking/pages/Reservations';
 import { ReservationDetail } from './features/reservation-tracking/pages/ReservationDetail';
-import { Overview } from './features/reservation-tracking/pages/Overview';
+import { Dashboard } from './features/reservation-tracking/pages/Dashboard';
+import { StaffRooms } from './features/reservation-tracking/pages/StaffRooms';
+import { StaffTables } from './features/reservation-tracking/pages/StaffTables';
+import { StaffCustomers } from './features/reservation-tracking/pages/StaffCustomers';
+import { StaffTransactions } from './features/reservation-tracking/pages/StaffTransactions';
+import { StaffActivity } from './features/reservation-tracking/pages/StaffActivity';
 import { WalkInReservation } from './features/reservation-tracking/pages/WalkInReservation';
 import { Landing } from './features/landing/pages/Landing';
 
@@ -31,6 +36,7 @@ function Guard({ staff = false, admin = false }: { staff?: boolean; admin?: bool
     );
   return <Outlet />;
 }
+
 function Start() {
   const { user } = useAuth();
   return <Navigate to={user && user.role !== 'customer' ? '/overview' : '/rooms'} replace />;
@@ -46,6 +52,26 @@ let hasLeftLanding = false;
 function LandingGate() {
   if (hasLeftLanding) return <Navigate to="/rooms" replace />;
   return <Landing />;
+}
+
+/** Customer/public chrome vs staff sidebar shell. */
+function Shell() {
+  const { user } = useAuth();
+  const location = useLocation();
+  const path = location.pathname;
+  const alwaysCustomer =
+    path === '/' ||
+    path.startsWith('/login') ||
+    path.startsWith('/register') ||
+    path.startsWith('/rooms') ||
+    path.startsWith('/dining') ||
+    path.startsWith('/forgot-password') ||
+    path.startsWith('/reset-password') ||
+    path.startsWith('/verify-email') ||
+    path.startsWith('/home');
+  if (alwaysCustomer) return <Layout />;
+  if (user && user.role !== 'customer') return <StaffLayout />;
+  return <Layout />;
 }
 
 function AppRoutes() {
@@ -70,30 +96,42 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<LandingGate />} />
-      <Route element={<Layout />}>
+      <Route element={<Shell />}>
         <Route path="home" element={<Start />} />
         <Route path="rooms" element={<Rooms />} />
         <Route path="dining" element={<Dining />} />
         <Route path="login" element={<AuthPage />} />
         <Route path="register" element={<AuthPage register />} />
         <Route path="forgot-password" element={<ForgotPassword />} />
-                <Route path="reset-password" element={<ResetPassword />} />
-                <Route path="verify-email" element={<VerifyEmail />} />
+        <Route path="reset-password" element={<ResetPassword />} />
+        <Route path="verify-email" element={<VerifyEmail />} />
+
+        {/* Shared signed-in pages (staff get sidebar, customers get header) */}
         <Route element={<Guard />}>
           <Route path="reservations" element={<Reservations />} />
           <Route path="reservations/:id" element={<ReservationDetail />} />
           <Route path="payment/result" element={<PaymentResult />} />
           <Route path="profile" element={<Profile />} />
         </Route>
+
+        {/* Staff operations */}
         <Route element={<Guard staff />}>
-          <Route path="overview" element={<Overview />} />
-          <Route path="overview/:board" element={<Overview />} />
+          <Route path="overview" element={<Dashboard />} />
+          <Route path="overview/:board" element={<Dashboard />} />
           <Route path="walk-in" element={<WalkInReservation />} />
-          <Route path="manage/tables" element={<Tables />} />
+          <Route path="staff/rooms" element={<StaffRooms />} />
+          <Route path="staff/tables" element={<StaffTables />} />
+          <Route path="staff/customers" element={<StaffCustomers />} />
+          <Route path="staff/transactions" element={<StaffTransactions />} />
+          <Route path="staff/activity" element={<StaffActivity />} />
+          <Route path="manage/tables" element={<Navigate to="/staff/tables" replace />} />
         </Route>
+
+        {/* Admin-only */}
         <Route element={<Guard admin />}>
           <Route path="manage/users" element={<Users />} />
         </Route>
+
         <Route
           path="*"
           element={
@@ -106,6 +144,7 @@ function AppRoutes() {
     </Routes>
   );
 }
+
 export default function App() {
   return (
     <BrowserRouter>

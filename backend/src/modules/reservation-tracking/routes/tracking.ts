@@ -19,7 +19,86 @@ import { peakOccupancy, minutes, clock, tableFree, type DiningTable, type TableB
 import { fitsOperatingHours } from '../../restaurant-reservations/repositories/dining.js';
 
 export const trackingRouter = Router();
-trackingRouter.use(['/reservations', '/notifications', '/dashboard', '/users'], requireUser);
+trackingRouter.use(
+  ['/reservations', '/notifications', '/dashboard', '/users', '/activity', '/customers', '/transactions'],
+  requireUser,
+);
+
+/** Desk scope for shared staff lists: hotel/restaurant staff only see their side. */
+function deskTypeOf(role: string): 'hotel' | 'restaurant' | null {
+  if (role === 'hotel_staff') return 'hotel';
+  if (role === 'restaurant_staff') return 'restaurant';
+  return null;
+}
+
+trackingRouter.get(
+  '/activity',
+  requireStaff,
+  route(async (req, res) => {
+    const desk = deskTypeOf(req.user!.role);
+    const result = await pool.query(
+      `SELECT a.id,a.action,a.entity_type,a.entity_id,a.description,a.created_at,
+              u.first_name,u.last_name,u.role
+       FROM admin_activity_logs a
+       JOIN users u ON u.id=a.user_id
+       WHERE (
+         (a.entity_type IN ('room','hotel_settings') AND ($1::text IS NULL OR $1='hotel'))
+         OR (a.entity_type IN ('dining_table','restaurant_settings') AND ($1::text IS NULL OR $1='restaurant'))
+         OR (a.entity_type='reservation' AND EXISTS (
+           SELECT 1 FROM reservations r
+           WHERE (r.id=a.entity_id OR a.description LIKE '%'||r.reservation_reference||'%')
+             AND ($1::text IS NULL OR r.reservation_type=$1)
+         ))       )
+       ORDER BY a.created_at DESC
+       LIMIT 200`,
+      [desk],
+    );
+    res.json({ activity: result.rows });
+  }),
+);
+
+trackingRouter.get(
+  '/customers',
+  requireStaff,
+  route(async (req, res) => {
+    const desk = deskTypeOf(req.user!.role);
+    const result = await pool.query(
+      `SELECT u.id,u.first_name,u.last_name,u.email,u.phone_number,
+              count(r.id)::int AS reservation_count,
+              max(r.created_at) AS last_booking_at,
+              count(r.id) FILTER (WHERE r.status IN ('pending','confirmed','checked_in','arrived','seated'))::int AS active_count
+       FROM users u
+       JOIN reservations r ON r.user_id=u.id
+       WHERE ($1::text IS NULL OR r.reservation_type=$1)
+       GROUP BY u.id,u.first_name,u.last_name,u.email,u.phone_number
+       ORDER BY last_booking_at DESC
+       LIMIT 500`,
+      [desk],
+    );
+    res.json({ customers: result.rows });
+  }),
+);
+
+trackingRouter.get(
+  '/transactions',
+  requireStaff,
+  route(async (req, res) => {
+    const desk = deskTypeOf(req.user!.role);
+    const result = await pool.query(
+      `SELECT p.id,p.amount,p.payment_method,p.transaction_reference,p.payment_status,p.paid_at,
+              r.id AS reservation_id,r.reservation_reference,r.contact_name,r.reservation_type,r.status,
+              COALESCE((SELECT sum(f.refund_amount) FROM refunds f WHERE f.payment_id=p.id),0)::text AS refunded_amount
+       FROM payments p
+       JOIN reservations r ON r.id=p.reservation_id
+       WHERE ($1::text IS NULL OR r.reservation_type=$1)
+       ORDER BY p.paid_at DESC NULLS LAST, p.created_at DESC
+       LIMIT 200`,
+      [desk],
+    );
+    res.json({ transactions: result.rows });
+  }),
+);
+
 trackingRouter.get(
   '/reservations',
   route(async (req, res) => {

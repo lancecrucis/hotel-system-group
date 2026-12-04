@@ -2,46 +2,19 @@ import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
 import {
   BedDouble,
   UtensilsCrossed,
-  LayoutDashboard,
   ClipboardList,
-  Users,
   LogOut,
-  UserPlus,
-  LayoutGrid,
-  Activity,
-  CheckCircle2,
-  Ban,
-  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../../app/providers/AuthContext';
 import { NotificationBell } from '../../features/reservation-tracking/components/NotificationBell';
 import { useState } from 'react';
 import { ErrorBox } from '../ui/common';
 
-const deskLabel = (role: string) =>
-  role === 'admin'
-    ? 'Hotel administration'
-    : role === 'restaurant_staff'
-      ? 'Restaurant desk'
-      : 'Hotel front desk';
-
-/** Staff navbar board pages — each filter is its own route. */
-function boardIsActive(pathname: string, path: string) {
-  return pathname === path;
-}
-
-function boardLinkClass(active: boolean) {
-  return `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft no-underline hover:text-white ${
-    active ? 'bg-navy-mid text-white' : ''
-  }`;
-}
-
 export function Layout() {
   const { user, logout } = useAuth(),
     location = useLocation(),
     [error, setError] = useState('');
   const staff = user && user.role !== 'customer';
-  const admin = user?.role === 'admin';
   const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
 
   if (isAuthPage) {
@@ -58,9 +31,9 @@ export function Layout() {
               <Link className="whitespace-nowrap text-[15px] font-medium text-cream/90" to="/register">Sign Up</Link>
             </nav>
             <div className="flex items-center gap-3 max-[800px]:hidden">
-              <Link className="shrink-0 whitespace-nowrap rounded-lg bg-gold px-4 py-2.5 text-[15px] font-semibold text-white no-underline hover:bg-gold-hover" to="/rooms">Book Now</Link>
-              <Link className="shrink-0 whitespace-nowrap rounded-lg border border-white/25 px-3.5 py-2.5 text-[15px] font-medium text-cream no-underline hover:bg-white/10" to="/login">Login</Link>
-              <Link className="shrink-0 whitespace-nowrap rounded-lg border border-white/25 px-3.5 py-2.5 text-[15px] font-medium text-cream no-underline hover:bg-white/10" to="/register">Sign Up</Link>
+              <Link className="whitespace-nowrap rounded-lg bg-gold px-4 py-2.5 text-[15px] font-semibold text-white no-underline hover:bg-gold-hover" to="/rooms">Book Now</Link>
+              <Link className="whitespace-nowrap rounded-lg border border-white/25 px-3.5 py-2.5 text-[15px] font-medium text-cream no-underline hover:bg-white/10" to="/login">Login</Link>
+              <Link className="whitespace-nowrap rounded-lg border border-white/25 px-3.5 py-2.5 text-[15px] font-medium text-cream no-underline hover:bg-white/10" to="/register">Sign Up</Link>
             </div>
           </div>
         </header>
@@ -83,20 +56,16 @@ export function Layout() {
                 <img className="block w-[clamp(7.5rem,13vw,10.625rem)] max-[500px]:w-[7.25rem]" src="/images/login%20elements/logo%20title%20white%20navbar.png" alt="LA Illustrada Hotel" />
               </Link>
             </div>
-            {staff ? (
-              <span className="justify-self-center text-sm font-medium text-gold-soft max-[800px]:hidden">{deskLabel(user!.role)}</span>
-            ) : (
-              <nav className="flex gap-1 max-[800px]:col-span-full max-[800px]:row-start-2 max-[800px]:justify-self-center max-[500px]:w-full max-[500px]:max-w-[360px]" aria-label="Booking type">
-                <NavLink className={({ isActive }) => `flex items-center justify-center gap-2 whitespace-nowrap border-b-2 px-4 py-2 text-[15px] font-medium text-gold-soft transition-colors hover:text-white max-[500px]:flex-1 max-[500px]:px-2.5 max-[500px]:text-[14px] ${isActive ? 'border-gold text-white' : 'border-transparent'}`} to="/rooms">
-                  <BedDouble size={18} aria-hidden="true" />
-                  Book a room
-                </NavLink>
-                <NavLink className={({ isActive }) => `flex items-center justify-center gap-2 whitespace-nowrap border-b-2 px-4 py-2 text-[15px] font-medium text-gold-soft transition-colors hover:text-white max-[500px]:flex-1 max-[500px]:px-2.5 max-[500px]:text-[14px] ${isActive ? 'border-gold text-white' : 'border-transparent'}`} to="/dining">
-                  <UtensilsCrossed size={18} aria-hidden="true" />
-                  Reserve a table
-                </NavLink>
-              </nav>
-            )}
+            <nav className="flex gap-1 max-[800px]:col-span-full max-[800px]:row-start-2 max-[800px]:justify-self-center max-[500px]:w-full max-[500px]:max-w-[360px]" aria-label="Booking type">
+              <NavLink className={({ isActive }) => `flex items-center justify-center gap-2 whitespace-nowrap border-b-2 px-4 py-2 text-[15px] font-medium text-gold-soft transition-colors hover:text-white max-[500px]:flex-1 max-[500px]:px-2.5 max-[500px]:text-[14px] ${isActive ? 'border-gold text-white' : 'border-transparent'}`} to="/rooms">
+                <BedDouble size={18} aria-hidden="true" />
+                Book a room
+              </NavLink>
+              <NavLink className={({ isActive }) => `flex items-center justify-center gap-2 whitespace-nowrap border-b-2 px-4 py-2 text-[15px] font-medium text-gold-soft transition-colors hover:text-white max-[500px]:flex-1 max-[500px]:px-2.5 max-[500px]:text-[14px] ${isActive ? 'border-gold text-white' : 'border-transparent'}`} to="/dining">
+                <UtensilsCrossed size={18} aria-hidden="true" />
+                Reserve a table
+              </NavLink>
+            </nav>
             <div className="flex min-w-0 items-center justify-end gap-4 max-[1200px]:gap-2.5 max-[800px]:col-start-2 max-[800px]:row-start-1 max-[500px]:gap-1.5">
               {!user && (
                 <>
@@ -139,7 +108,7 @@ export function Layout() {
                     <span>{user.first_name}</span>
                     {staff && (
                       <span className="hidden rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gold-soft max-[800px]:hidden">
-                        {admin ? 'Admin' : user.role === 'restaurant_staff' ? 'Restaurant' : 'Front desk'}
+                        {user.role === 'admin' ? 'Admin' : user.role === 'restaurant_staff' ? 'Restaurant' : 'Front desk'}
                       </span>
                     )}
                   </Link>
@@ -157,84 +126,6 @@ export function Layout() {
               )}
             </div>
           </div>
-          {staff && (
-            <nav
-              className="flex flex-wrap items-center justify-center gap-1 border-t border-white/15 px-4 pb-3.5 pt-2 max-[800px]:justify-start max-[800px]:flex-nowrap max-[800px]:gap-1 max-[800px]:overflow-auto max-[800px]:px-4"
-              aria-label="Staff navigation"
-            >
-              <NavLink className={() => boardLinkClass(boardIsActive(location.pathname, '/overview'))} to="/overview" title="All boards">
-                <LayoutDashboard size={15} />
-                Today
-              </NavLink>
-              <NavLink className={() => boardLinkClass(boardIsActive(location.pathname, '/overview/active'))} to="/overview/active" title="Active reservations">
-                <Activity size={15} />
-                Active
-              </NavLink>
-              <NavLink className={() => boardLinkClass(boardIsActive(location.pathname, '/overview/completed'))} to="/overview/completed" title="Completed">
-                <CheckCircle2 size={15} />
-                Completed
-              </NavLink>
-              <NavLink className={() => boardLinkClass(boardIsActive(location.pathname, '/overview/cancelled'))} to="/overview/cancelled" title="Cancelled">
-                <Ban size={15} />
-                Cancelled
-              </NavLink>
-              {(user.role === 'hotel_staff' || admin) && (
-                <NavLink className={() => boardLinkClass(boardIsActive(location.pathname, '/overview/cleaning'))} to="/overview/cleaning" title="Rooms needing cleaning">
-                  <Sparkles size={15} />
-                  Cleaning
-                </NavLink>
-              )}
-              <span className="mx-1 hidden h-4 w-px bg-white/20 sm:block" aria-hidden="true" />
-              <NavLink
-                className={({ isActive }) =>
-                  `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft no-underline hover:text-white ${
-                    isActive && location.pathname.startsWith('/reservations') ? 'bg-navy-mid text-white' : ''
-                  }`
-                }
-                to="/reservations"
-              >
-                <ClipboardList size={15} />
-                Reservations
-              </NavLink>
-              <NavLink
-                className={({ isActive }) =>
-                  `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft no-underline hover:text-white ${
-                    isActive ? 'bg-navy-mid text-white' : ''
-                  }`
-                }
-                to="/walk-in"
-              >
-                <UserPlus size={15} />
-                Walk-in
-              </NavLink>
-              {(user.role === 'restaurant_staff' || admin) && (
-                <NavLink
-                  className={({ isActive }) =>
-                    `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft no-underline hover:text-white ${
-                      isActive ? 'bg-navy-mid text-white' : ''
-                    }`
-                  }
-                  to="/manage/tables"
-                >
-                  <LayoutGrid size={15} />
-                  Tables
-                </NavLink>
-              )}
-              {admin && (
-                <NavLink
-                  className={({ isActive }) =>
-                    `flex items-center gap-[7px] whitespace-nowrap px-3 py-2 text-xs text-gold-soft no-underline hover:text-white ${
-                      isActive ? 'bg-navy-mid text-white' : ''
-                    }`
-                  }
-                  to="/manage/users"
-                >
-                  <Users size={15} />
-                  Team
-                </NavLink>
-              )}
-            </nav>
-          )}
         </header>
         <main className="mx-auto w-full max-w-[1280px] rounded-none px-9 pb-16 pt-10 font-sans text-navy max-[1200px]:p-7 max-[800px]:px-5 max-[800px]:py-[25px] max-[500px]:px-4 max-[500px]:py-[22px] [&_label:not([class*'flex-row'])]:flex [&_label:not([class*'flex-row'])]:flex-col [&_label:not([class*'flex-row'])]:gap-1.5">
           <ErrorBox message={error} />
