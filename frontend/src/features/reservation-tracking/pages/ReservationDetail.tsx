@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, Printer, Check, Clock } from 'lucide-react';
 import { useQuery } from '../../../hooks/useQuery';
 import { useAuth } from '../../../app/providers/AuthContext';
@@ -44,6 +44,13 @@ export function ReservationDetail() {
     [schedule, setSchedule] = useState({ check_in: '', check_out: '', reservation_date: '', start_time: '' }),
     [payAmount, setPayAmount] = useState(''),
     [refundAmount, setRefundAmount] = useState('');
+  const location = useLocation();
+  useEffect(() => {
+    const target = location.hash.replace('#', '');
+    if (!target) return;
+    const element = document.getElementById(target);
+    if (element) element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [location.hash, query.data]);
   async function mutate(path: string, method: string, data: unknown, message: string) {
     setBusy(true);
     setError('');
@@ -372,7 +379,7 @@ export function ReservationDetail() {
           </section>
         </div>
         <div className="flex flex-col gap-3">
-          <section className={`border border-[#d4c4b0] bg-[#ffffff] p-5 ${stopped ? 'opacity-80' : ''}`} aria-label="Reservation progress">
+          <section id="reservation-progress" className={`scroll-mt-24 border border-[#d4c4b0] bg-[#ffffff] p-5 ${stopped ? 'opacity-80' : ''}`} aria-label="Reservation progress">
             <div className="flex items-start justify-between gap-4"><div><h2 className="m-0 text-xl font-semibold">Reservation progress</h2></div><Badge status={r.status} /></div>
             <ol className="mt-[17px] list-none space-y-3 p-0">
               {stages.map((stage, index) => {
