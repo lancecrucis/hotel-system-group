@@ -16,17 +16,17 @@ const emptyCopy: Record<HistoryStageId, { title: string; body: string }> = {
     title: 'No reservations yet',
     body: 'Your hotel stays and restaurant bookings will appear here once you reserve.',
   },
-  pending: {
-    title: 'Nothing pending',
-    body: 'Reservations awaiting confirmation or payment will show up here.',
-  },
   confirmed: {
     title: 'No confirmed reservations',
     body: 'Confirmed hotel stays and dining bookings will appear here.',
   },
-  upcoming: {
-    title: 'No upcoming reservations',
-    body: 'Booked and in-progress reservations will show here until they finish.',
+  checked_in: {
+    title: 'No checked-in stays',
+    body: 'Hotel stays you are currently checked into will appear here.',
+  },
+  seated: {
+    title: 'No seated reservations',
+    body: 'Dining reservations where you are being seated will appear here.',
   },
   completed: {
     title: 'No completed visits yet',

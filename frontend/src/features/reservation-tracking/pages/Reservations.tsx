@@ -9,8 +9,15 @@ import { ReservationTable } from '../components/ReservationTable';
 import { MyReservationCards } from '../components/MyReservationCards';
 import {
   ReservationStatusHistory,
+  ReservationTypeFilters,
   filterByStage,
+  filterByType,
+  sortOptions,
+  sortReservations,
+  statusTabsFor,
+  type HistorySortId,
   type HistoryStageId,
+  type HistoryTypeId,
 } from '../components/ReservationStatusHistory';
 import { label } from '../../../utils/format';
 import { ChatWidget } from '../../landing/components/ChatWidget';
@@ -29,7 +36,9 @@ export function Reservations() {
   const initial = { search: '', type: 'all', status: 'all' };
   const [filters, setFilters] = useState(initial);
   const [search, setSearch] = useState(initial);
+  const [typeFilter, setTypeFilter] = useState<HistoryTypeId>('all');
   const [stage, setStage] = useState<HistoryStageId>('all');
+  const [sort, setSort] = useState<HistorySortId>('newest');
   const [searchOpen, setSearchOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -38,8 +47,13 @@ export function Reservations() {
   const visible = useMemo(() => {
     const list = query.data?.reservations ?? [];
     if (!isCustomer) return list;
-    return filterByStage(list, stage);
-  }, [query.data, isCustomer, stage]);
+    return sortReservations(filterByStage(filterByType(list, typeFilter), stage), sort);
+  }, [query.data, isCustomer, typeFilter, stage, sort]);
+
+  const changeTypeFilter = (next: HistoryTypeId) => {
+    setTypeFilter(next);
+    if (!statusTabsFor(next).some((tab) => tab.id === stage)) setStage('all');
+  };
 
   const goBack = () => {
     if (location.key !== 'default') navigate(-1);
@@ -88,7 +102,7 @@ export function Reservations() {
           </span>
         </label>
 
-        {(isCustomer || !deskType) && (
+        {!isCustomer && !deskType && (
           <label className="gap-1.5 text-xs font-semibold text-muted">
             Type
             <select
@@ -138,49 +152,71 @@ export function Reservations() {
     <>
       <div className={isCustomer ? 'mx-auto w-full max-w-[760px] space-y-4' : 'space-y-6'}>
         {isCustomer ? (
-          <div className="overflow-hidden rounded-2xl border border-border-soft bg-white shadow-sm">
-            <header className="flex items-center justify-between gap-3 px-2 py-1.5">
-              <div className="flex min-w-0 items-center gap-1">
-                <button
-                  type="button"
-                  onClick={goBack}
-                  aria-label="Go back"
-                  className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full text-navy transition-colors hover:bg-cream"
-                >
-                  <ChevronLeft size={22} aria-hidden="true" />
-                </button>
-                <h1 className="m-0 truncate text-[17px] font-semibold tracking-tight text-navy">
-                  My Reservations
-                </h1>
-              </div>
-              <div className="flex items-center gap-0.5">
-                <button
-                  type="button"
-                  onClick={() => setSearchOpen((open) => !open)}
-                  aria-label="Search reservations"
-                  aria-expanded={searchOpen}
-                  className="relative grid h-10 w-10 cursor-pointer place-items-center rounded-full text-navy transition-colors hover:bg-cream"
-                >
-                  <Search size={19} aria-hidden="true" />
-                  {searchApplied && !searchOpen && (
-                    <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" />
-                  )}
-                </button>
-                <Link
-                  to="/rooms"
-                  aria-label="New booking"
-                  title="New booking"
-                  className="grid h-10 w-10 place-items-center rounded-full text-navy transition-colors hover:bg-cream"
-                >
-                  <Plus size={20} aria-hidden="true" />
-                </Link>
-              </div>
-            </header>
+          <>
+            <div className="overflow-hidden rounded-2xl border border-border-soft bg-white shadow-sm">
+              <header className="flex items-center justify-between gap-3 border-b border-border-soft px-2 py-1.5">
+                <div className="flex min-w-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={goBack}
+                    aria-label="Go back"
+                    className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full text-navy transition-colors hover:bg-cream"
+                  >
+                    <ChevronLeft size={22} aria-hidden="true" />
+                  </button>
+                  <h1 className="m-0 truncate text-[17px] font-semibold tracking-tight text-navy">
+                    My Reservations
+                  </h1>
+                </div>
+                <div className="flex items-center gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setSearchOpen((open) => !open)}
+                    aria-label="Search reservations"
+                    aria-expanded={searchOpen}
+                    className="relative grid h-10 w-10 cursor-pointer place-items-center rounded-full text-navy transition-colors hover:bg-cream"
+                  >
+                    <Search size={19} aria-hidden="true" />
+                    {searchApplied && !searchOpen && (
+                      <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" />
+                    )}
+                  </button>
+                  <Link
+                    to="/rooms"
+                    aria-label="New booking"
+                    title="New booking"
+                    className="grid h-10 w-10 place-items-center rounded-full text-navy transition-colors hover:bg-cream"
+                  >
+                    <Plus size={20} aria-hidden="true" />
+                  </Link>
+                </div>
+              </header>
 
-            <ReservationStatusHistory active={stage} onChange={setStage} />
+              <ReservationTypeFilters active={typeFilter} onChange={changeTypeFilter} />
 
-            {searchOpen && <div className="border-t border-border-soft">{searchForm}</div>}
-          </div>
+              <ReservationStatusHistory type={typeFilter} active={stage} onChange={setStage} />
+
+              {searchOpen && <div className="border-t border-border-soft">{searchForm}</div>}
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5">
+              <label htmlFor="reservation-sort" className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">
+                Sort
+              </label>
+              <select
+                id="reservation-sort"
+                className="min-h-11 rounded-lg border border-border bg-white px-3 text-sm text-navy focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
+                value={sort}
+                onChange={(e) => setSort(e.target.value as HistorySortId)}
+              >
+                {sortOptions.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </>
         ) : (
           <>
             <header className="flex flex-wrap items-end justify-between gap-5">
