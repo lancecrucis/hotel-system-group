@@ -6,7 +6,7 @@ import { useQuery } from '../../../hooks/useQuery';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { api, send } from '../../../services/client';
 import type { Detail, DiningTable, HotelSettings, Invoice, Room } from '../../../types/models';
-import { tableDisplayLabel, SERVICE_LABELS } from '../../../types/models';
+import { tableDisplayLabel } from '../../../types/models';
 import { PageHeader, Badge, ErrorBox, Success, Loading, Modal } from '../../../components/ui/common';
 import { money, dateLabel, timestamp, label } from '../../../utils/format';
 import { actionLabels, notificationPreview } from '../lib/actions';
@@ -294,12 +294,6 @@ export function ReservationDetail() {
                       {r.restaurant!.start_time.slice(0, 5)}–{r.restaurant!.end_time.slice(0, 5)}
                     </dd>
                   </div>
-                  {r.restaurant!.service_period && (
-                    <div>
-                      <dt>Service</dt>
-                      <dd>{SERVICE_LABELS[r.restaurant!.service_period] ?? r.restaurant!.service_period}</dd>
-                    </div>
-                  )}
                   {r.restaurant!.table_name && (
                     <div>
                       <dt>Table</dt>

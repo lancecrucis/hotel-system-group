@@ -10,24 +10,19 @@ import { expireHolds, recordStatus, audit } from '../../reservation-tracking/rep
 import { peakOccupancy, minutes, clock, tableFree, type DiningTable, type TableBooking } from '../repositories/capacity.js';
 import {
   LOCATION_CATEGORIES,
-  SERVICE_LABELS,
-  SERVICE_PERIODS,
-  fitsServiceWindow,
+  fitsOperatingHours,
   locationLabel,
-  openServiceStarts,
-  servicePeriodFor,
+  openStartTimes,
   tableDisplayLabel,
-  type ServiceWindows,
-} from '../repositories/servicePeriods.js';
+  type OperatingHours,
+} from '../repositories/dining.js';
 
 export const restaurantRouter = Router();
 const search = z.object({
   date,
   guests: z.coerce.number().int().min(1).max(500),
   time: time.optional(),
-  service_period: z.enum(['morning', 'lunch', 'dinner']).optional(),
 });
-const visitMinutes = 60;
 const locationCategory = z.enum(['west_wing', 'east_wing', 'terrace', 'private']);
 // shape stays in the API for existing clients; the staff UI no longer collects it.
 const tableSchema = z.object({
@@ -38,7 +33,6 @@ const tableSchema = z.object({
   location_category: locationCategory.default('west_wing'),
   active: z.boolean().default(true),
 });
-const serviceWindows = (settings: ServiceWindows): ServiceWindows => settings;
 
 restaurantRouter.get(
   '/tables',
@@ -151,10 +145,14 @@ restaurantRouter.put(
         max_guest_per_booking: z.number().int().min(1),
         opening_time: time,
         closing_time: time,
+        reservation_duration_minutes: z.number().int().min(15).max(600),
       })
       .refine(
-        (d) => d.max_guest_per_booking <= d.max_capacity && d.opening_time < d.closing_time,
-        'Check capacity and opening hours.',
+        (d) =>
+          d.max_guest_per_booking <= d.max_capacity &&
+          d.opening_time < d.closing_time &&
+          minutes(d.closing_time) - minutes(d.opening_time) >= d.reservation_duration_minutes,
+        'Check capacity, opening hours, and reservation length.',
       )
       .parse(req.body);
     await transaction(async (c) => {
@@ -178,8 +176,14 @@ restaurantRouter.put(
       if (peak.rows[0].n > data.max_capacity)
         throw new HttpError(409, 'Existing reservations exceed the proposed capacity.');
       await c.query(
-        'UPDATE restaurant_settings SET max_capacity=$1,max_guest_per_booking=$2,opening_time=$3,closing_time=$4,updated_at=now() WHERE id=1',
-        [data.max_capacity, data.max_guest_per_booking, data.opening_time, data.closing_time],
+        'UPDATE restaurant_settings SET max_capacity=$1,max_guest_per_booking=$2,opening_time=$3,closing_time=$4,reservation_duration_minutes=$5,updated_at=now() WHERE id=1',
+        [
+          data.max_capacity,
+          data.max_guest_per_booking,
+          data.opening_time,
+          data.closing_time,
+          data.reservation_duration_minutes,
+        ],
       );
       await audit(
         c,
@@ -187,7 +191,7 @@ restaurantRouter.put(
         'update',
         'restaurant_settings',
         null,
-        'Updated restaurant capacity and operating hours.',
+        'Updated restaurant capacity, operating hours, and reservation length.',
       );
     });
     res.json({ ok: true });
@@ -198,16 +202,20 @@ restaurantRouter.get(
   route(async (req, res) => {
     const data = search.parse(req.query);
     const settings = (await pool.query('SELECT * FROM restaurant_settings WHERE id=1')).rows[0];
-    const windows = serviceWindows(settings);
-    const requestedMinutes = data.time ? minutes(data.time) : null;
-    if (requestedMinutes !== null && !fitsServiceWindow(data.time!, windows))
-      throw new HttpError(400, 'Choose a time inside a morning, lunch, or dinner service window.');
+    const hours = settings as OperatingHours;
+    const duration = Number(settings.reservation_duration_minutes);
+    const starts = openStartTimes(hours);
+    if (data.time && !starts.includes(data.time)) {
+      const lastStart = starts.length ? starts[starts.length - 1] : String(settings.opening_time).slice(0, 5);
+      throw new HttpError(
+        400,
+        `Choose a start time from ${String(settings.opening_time).slice(0, 5)} to ${lastStart}, every 30 minutes.`,
+      );
+    }
     const current = (
       await pool.query("SELECT CURRENT_DATE::text AS today,to_char(LOCALTIME,'HH24:MI') AS time")
     ).rows[0];
     if (data.date < current.today) throw new HttpError(400, 'Choose today or a future date.');
-    if (data.service_period && data.time && servicePeriodFor(data.time, windows) !== data.service_period)
-      throw new HttpError(400, 'That time does not belong to the selected service.');
     const tables = (await pool.query<DiningTable>('SELECT * FROM dining_tables WHERE active=true ORDER BY name')).rows;
     const bookings = (
       await pool.query<TableBooking>(
@@ -222,20 +230,17 @@ restaurantRouter.get(
       )
     ).rows;
     const slots = [];
-    for (const start of openServiceStarts(windows)) {
+    for (const start of starts) {
       const m = minutes(start);
-      if (requestedMinutes !== null && m !== requestedMinutes) continue;
-      const period = servicePeriodFor(start, windows);
-      if (!period) continue;
-      if (data.service_period && period !== data.service_period) continue;
-      const end = clock(m + visitMinutes);
+      if (data.time && m !== minutes(data.time)) continue;
+      const end = clock(m + duration);
       if (data.date === current.today && start <= current.time) continue;
-      const available = settings.max_capacity - (await peakOccupancy(pool, data.date, start, end));
-      const freeTables = tables.filter((table) => tableFree(bookings, table.id, m));
+      const availableSeats = settings.max_capacity - (await peakOccupancy(pool, data.date, start, end));
+      const freeTables = tables.filter((table) => tableFree(bookings, table.id, m, m + duration));
       const largestFreeTable = freeTables.reduce((max, table) => Math.max(max, table.capacity), 0);
       const maxPartySize = Math.max(
         0,
-        Math.min(Number(settings.max_guest_per_booking), largestFreeTable, Math.max(0, available)),
+        Math.min(Number(settings.max_guest_per_booking), largestFreeTable, Math.max(0, availableSeats)),
       );
       const slotTables = tables.map((table) => ({
         ...table,
@@ -245,16 +250,14 @@ restaurantRouter.get(
         display_label: tableDisplayLabel(table),
         available:
           table.capacity >= data.guests &&
-          tableFree(bookings, table.id, m) &&
-          data.guests <= available &&
+          tableFree(bookings, table.id, m, m + duration) &&
+          data.guests <= availableSeats &&
           data.guests <= settings.max_guest_per_booking,
       }));
       slots.push({
         start_time: start,
         end_time: end,
-        service_period: period,
-        service_label: SERVICE_LABELS[period],
-        available_seats: Math.max(0, available),
+        available_seats: Math.max(0, availableSeats),
         max_party_size: maxPartySize,
         available: slotTables.some((table) => table.available),
         tables: slotTables,
@@ -263,12 +266,6 @@ restaurantRouter.get(
     res.json({
       slots,
       settings,
-      service_periods: SERVICE_PERIODS.map((period) => ({
-        id: period,
-        label: SERVICE_LABELS[period],
-        open: period === 'morning' ? settings.morning_open : period === 'lunch' ? settings.lunch_open : settings.dinner_open,
-        close: period === 'morning' ? settings.morning_close : period === 'lunch' ? settings.lunch_close : settings.dinner_close,
-      })),
       locations: LOCATION_CATEGORIES.map((id) => ({ id, label: locationLabel(id) })),
     });
   }),
@@ -283,7 +280,6 @@ restaurantRouter.post(
         start_time: time,
         guest_count: z.number().int().min(1).max(500),
         table_id: z.string().uuid().optional(),
-        service_period: z.enum(['morning', 'lunch', 'dinner']).optional(),
         walk_in: z.boolean().default(false),
       })
       .parse(req.body);
@@ -291,22 +287,19 @@ restaurantRouter.post(
     if (data.walk_in && !staffWalkIn) throw new HttpError(403, 'Restaurant desk access required for walk-in bookings.');
     const result = await transaction(async (c) => {
       const settings = (await c.query('SELECT * FROM restaurant_settings WHERE id=1 FOR UPDATE')).rows[0];
-      const windows = serviceWindows(settings);
+      const duration = Number(settings.reservation_duration_minutes);
       const current = (
         await c.query("SELECT CURRENT_DATE::text AS today,to_char(LOCALTIME,'HH24:MI') AS time")
       ).rows[0];
       const start = minutes(data.start_time),
-        end = clock(start + visitMinutes);
+        end = clock(start + duration);
       if (
         data.reservation_date < current.today ||
         (data.reservation_date === current.today && data.start_time <= current.time)
       )
         throw new HttpError(400, 'Choose a future dining time.');
-      const period = servicePeriodFor(data.start_time, windows);
-      if (!period || !fitsServiceWindow(data.start_time, windows) || data.guest_count > settings.max_guest_per_booking)
+      if (!fitsOperatingHours(data.start_time, settings) || data.guest_count > settings.max_guest_per_booking)
         throw new HttpError(400, 'That time or party size is outside restaurant limits.');
-      if (data.service_period && data.service_period !== period)
-        throw new HttpError(400, 'That time does not belong to the selected service.');
       await expireHolds(c);
       const tables = (
         await c.query<DiningTable>(
@@ -314,21 +307,29 @@ restaurantRouter.post(
           [data.table_id ?? null, data.guest_count],
         )
       ).rows;
-      if (!tables.length) throw new HttpError(400, 'No table fits this party size.');
       const bookings = (
         await c.query<TableBooking>(
           `SELECT d.table_id,d.start_time,d.end_time,
                   to_char(d.completed_at,'HH24:MI') AS completed_time
            FROM restaurant_reservations d
-         JOIN reservations r ON r.id=d.reservation_id
-         WHERE d.reservation_date=$1 AND
-         (r.status IN ('confirmed','arrived','seated','completed') OR
-          (r.status='pending' AND r.hold_expires_at>now()))`,
+           JOIN reservations r ON r.id=d.reservation_id
+           WHERE d.reservation_date=$1 AND
+           (r.status IN ('confirmed','arrived','seated','completed') OR
+            (r.status='pending' AND r.hold_expires_at>now()))`,
           [data.reservation_date],
         )
       ).rows;
-      const table = tables.find((candidate) => tableFree(bookings, candidate.id, start));
-      if (!table) throw new HttpError(409, 'No tables are available at that time. Choose another time.');
+      let table: DiningTable | undefined;
+      if (data.table_id) {
+        table = tables.find((candidate) => candidate.id === data.table_id);
+        if (!table) throw new HttpError(404, 'That table is unavailable or cannot seat this party size.');
+        if (!tableFree(bookings, table.id, start, start + duration))
+          throw new HttpError(409, 'That table is already booked at this time. Choose another table or time.');
+      } else {
+        if (!tables.length) throw new HttpError(400, 'No table fits this party size.');
+        table = tables.find((candidate) => tableFree(bookings, candidate.id, start, start + duration));
+        if (!table) throw new HttpError(409, 'No tables are available at that time. Choose another time.');
+      }
       const occupied = await peakOccupancy(c, data.reservation_date, data.start_time, end);
       if (occupied + data.guest_count > settings.max_capacity)
         throw new HttpError(409, 'This time slot has filled up. Choose another time.');
@@ -348,8 +349,8 @@ restaurantRouter.post(
       );
       const r = inserted.rows[0];
       await c.query(
-        `INSERT INTO restaurant_reservations(reservation_id,reservation_date,start_time,end_time,guest_count,special_requests,table_id,service_period)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
+        `INSERT INTO restaurant_reservations(reservation_id,reservation_date,start_time,end_time,guest_count,special_requests,table_id)
+         VALUES($1,$2,$3,$4,$5,$6,$7)`,
         [
           r.id,
           data.reservation_date,
@@ -358,7 +359,6 @@ restaurantRouter.post(
           data.guest_count,
           data.special_requests,
           table.id,
-          period,
         ],
       );
       await recordStatus(

@@ -41,7 +41,7 @@ export const knowledgeBase: KnowledgeChunk[] = [
     id: 'restaurant',
     title: 'Restaurant and dining tables',
     keywords: ['restaurant', 'dining', 'table', 'eat', 'meal', 'seat', 'food'],
-    body: 'Tables have 2, 4, or 6 seats. The system assigns the smallest table that fits the group. A table is blocked for a 1-hour visit plus 30 minutes of cleaning. Booking start times are every 30 minutes. Online dining bookings are confirmed immediately. There is no visual floor plan.',
+    body: 'Tables seat different group sizes and the guest picks from the free tables that fit the party. Every reservation has a start and end time within opening hours, a table is never double-booked, and start times are every 30 minutes. Online dining bookings are confirmed immediately. There is no visual floor plan.',
   },
   {
     id: 'cancellation',

@@ -14,14 +14,12 @@ export type TableBooking = {
   end_time: string;
   completed_time: string | null;
 };
-export const tableFree = (bookings: TableBooking[], tableId: string, start: number) =>
+export const tableFree = (bookings: TableBooking[], tableId: string, start: number, end: number) =>
   !bookings.some(
     (booking) =>
       booking.table_id === tableId &&
-      minutes(booking.start_time) < start + 60 + 30 &&
-      (booking.completed_time
-        ? minutes(booking.completed_time) + 30
-        : minutes(booking.end_time) + 30) > start,
+      minutes(booking.start_time) < end &&
+      (booking.completed_time ? minutes(booking.completed_time) : minutes(booking.end_time)) > start,
   );
 export async function peakOccupancy(
   client: Pick<PoolClient, 'query'>,

@@ -5,8 +5,7 @@ import { BedDouble, Check, Clock3, UtensilsCrossed, Users } from 'lucide-react';
 import { useQuery } from '../../../hooks/useQuery';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { api, send } from '../../../services/client';
-import type { Reservation, Room, Settings, ServicePeriod } from '../../../types/models';
-import { SERVICE_LABELS } from '../../../types/models';
+import type { Reservation, Room, Settings } from '../../../types/models';
 import { ErrorBox, Loading } from '../../../components/ui/common';
 import { dateLabel, day, money, nights } from '../../../utils/format';
 
@@ -14,8 +13,6 @@ type BookingType = 'hotel' | 'restaurant';
 interface Slot {
   start_time: string;
   end_time: string;
-  service_period?: ServicePeriod;
-  service_label?: string;
   available: boolean;
   available_seats: number;
   tables: { capacity: number; available: boolean; display_label?: string }[];
@@ -34,13 +31,12 @@ export function WalkInReservation() {
   const [guests, setGuests] = useState('2');
   const [roomId, setRoomId] = useState('');
   const [time, setTime] = useState('');
-  const [servicePeriod, setServicePeriod] = useState<ServicePeriod>('dinner');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const roomParams = new URLSearchParams({ check_in: checkIn, check_out: checkOut, guests });
   const rooms = useQuery<{ rooms: Room[]; room_types: string[] }>(`/hotel/rooms?${roomParams}`);
-  const diningParams = new URLSearchParams({ date: diningDate, guests, service_period: servicePeriod });
+  const diningParams = new URLSearchParams({ date: diningDate, guests });
   const dining = useQuery<{ slots: Slot[]; settings: Settings }>(
     `/restaurant/availability?${diningParams}`,
   );
@@ -88,7 +84,6 @@ export function WalkInReservation() {
               reservation_date: diningDate,
               start_time: selectedTime!.start_time,
               guest_count: Number(guests),
-              service_period: selectedTime!.service_period ?? servicePeriod,
             };
       const { reservation } = await api<{ reservation: Reservation }>(
         `/${type === 'hotel' ? 'hotel' : 'restaurant'}/reservations`,
@@ -176,7 +171,7 @@ export function WalkInReservation() {
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#f4f1ec] text-sm font-semibold text-[#1e2d4a]">2</span>
               <div>
                 <h2 className="m-0 !font-sans text-lg !font-semibold text-[#1e2d4a]">{type === 'hotel' ? 'Stay and room' : 'Dining date and time'}</h2>
-                <p className="mb-0 mt-1 text-sm text-[#5a6578]">{type === 'hotel' ? 'Only rooms available for the full stay are shown.' : 'Visits last 1 hour with a 30-minute table buffer.'}</p>
+                <p className="mb-0 mt-1 text-sm text-[#5a6578]">{type === 'hotel' ? 'Only rooms available for the full stay are shown.' : 'Only times with a free table for this party size are shown.'}</p>
               </div>
             </div>
             {type === 'hotel' ? (
@@ -228,25 +223,6 @@ export function WalkInReservation() {
                     </select>
                   </label>
                 </div>
-                <div className="mb-[18px] flex flex-wrap gap-2" role="radiogroup" aria-label="Meal service">
-                  {(['morning', 'lunch', 'dinner'] as ServicePeriod[]).map((period) => (
-                    <label
-                      key={period}
-                      className={`cursor-pointer rounded-lg border px-3 py-2 text-sm transition-colors ${servicePeriod === period ? 'border-[#1f7a4d] bg-[#1f7a4d] text-white' : 'border-[#d4c4b0] bg-white text-[#5a6578] hover:border-[#d4c4b0]'}`}
-                    >
-                      <input
-                        className="sr-only"
-                        type="radio"
-                        name="service-period"
-                        value={period}
-                        checked={servicePeriod === period}
-                        onChange={() => { setServicePeriod(period); setTime(''); }}
-                        disabled={busy}
-                      />
-                      {SERVICE_LABELS[period]}
-                    </label>
-                  ))}
-                </div>
                 {dining.loading ? <Loading /> : <ErrorBox message={dining.error} />}
                 {!dining.loading && !dining.error && (
                   <div className="grid grid-cols-4 gap-2 max-[650px]:grid-cols-2" role="radiogroup" aria-label="Available dining times">
@@ -258,7 +234,7 @@ export function WalkInReservation() {
                         <small>until {slot.end_time.slice(0, 5)}</small>
                       </label>
                     ))}
-                    {!availableSlots.length && <p className="text-[#5a6578]">No dining times are available for this service, date, and party size.</p>}
+                    {!availableSlots.length && <p className="text-[#5a6578]">No dining times are available for this date and party size.</p>}
                   </div>
                 )}
               </>
@@ -298,10 +274,9 @@ export function WalkInReservation() {
             ) : (
               <>
                 <div className="flex items-start justify-between gap-4 border-b border-[#e8edf5] py-3 text-sm"><dt className="text-[#5a6578]">Date</dt><dd className="text-right text-[#1e2d4a]">{dateLabel(diningDate)}</dd></div>
-                <div className="flex items-start justify-between gap-4 border-b border-[#e8edf5] py-3 text-sm"><dt className="text-[#5a6578]">Service</dt><dd className="text-right text-[#1e2d4a]">{SERVICE_LABELS[servicePeriod]}</dd></div>
                 <div className="flex items-start justify-between gap-4 border-b border-[#e8edf5] py-3 text-sm"><dt className="text-[#5a6578]">Time</dt><dd className="text-right text-[#1e2d4a]">{selectedTime ? `${selectedTime.start_time.slice(0, 5)} – ${selectedTime.end_time.slice(0, 5)}` : 'Select a time'}</dd></div>
                 <div className="flex items-start justify-between gap-4 border-b border-[#e8edf5] py-3 text-sm"><dt className="text-[#5a6578]">Guests</dt><dd className="text-right text-[#1e2d4a]">{guests}</dd></div>
-                <div className="flex items-start justify-between gap-4 border-b-0 pt-4 text-sm font-semibold"><dt className="text-[#1e2d4a]">Charge</dt><dd className="max-w-[180px] text-right font-normal text-[#5a6578]">Meal billed at restaurant</dd></div>
+                <div className="flex items-start justify-between gap-4 border-b-0 pt-4 text-sm font-semibold"><dt className="text-[#1e2d4a]">Charge</dt><dd className="max-w-[180px] text-right font-normal text-[#5a6578]">Billed at restaurant</dd></div>
               </>
             )}
           </dl>

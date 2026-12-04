@@ -356,35 +356,67 @@ test('real PostgreSQL workflows: auth, concurrency, inventory, capacity, status,
       (await request(`/reservations/${first.id}/status`, 'PATCH', { status }, restStaff.cookie)).status,
       200,
     );
-  // A table needs 30 minutes after the one-hour visit before its next booking.
+  // Reservations run for the configured duration and cannot overlap on one table.
   const opening = minutes(settings.opening_time);
-  for (const start of [opening, opening + 90]) {
-    const result = await request(
-      '/restaurant/reservations',
-      'POST',
-      { ...dine, start_time: clock(start) },
-      owner.cookie,
-    );
-    assert.equal(result.status, 201);
-    reservationIds.push(result.body.reservation.id);
-  }
+  const duration = Number(settings.reservation_duration_minutes);
+  const firstSlot = await request(
+    '/restaurant/reservations',
+    'POST',
+    { ...dine, start_time: clock(opening) },
+    owner.cookie,
+  );
+  assert.equal(firstSlot.status, 201);
+  reservationIds.push(firstSlot.body.reservation.id);
   assert.equal(
     (
       await request(
         '/restaurant/reservations',
         'POST',
-        { ...dine, start_time: clock(opening + 60) },
+        { ...dine, start_time: clock(opening + duration - 30) },
         owner.cookie,
       )
     ).status,
     409,
+    'An overlapping reservation on the same table must be rejected.',
   );
-  assert.equal(await peakOccupancy(pool, today.distant, clock(opening + 60), clock(opening + 150)), party);
-  assert.equal(await peakOccupancy(pool, today.distant, clock(opening + 60), clock(opening + 90)), 0);
+  // A booking that starts exactly when the previous one ends is allowed.
+  const adjacentDine = await request(
+    '/restaurant/reservations',
+    'POST',
+    { ...dine, start_time: clock(opening + duration) },
+    owner.cookie,
+  );
+  assert.equal(adjacentDine.status, 201);
+  reservationIds.push(adjacentDine.body.reservation.id);
+  assert.equal(await peakOccupancy(pool, today.distant, clock(opening + 60), clock(opening + 90)), party);
+  assert.equal(
+    await peakOccupancy(pool, today.distant, clock(opening + duration * 2), clock(opening + duration * 2 + 30)),
+    0,
+  );
+  // A cancelled reservation no longer blocks its table.
+  assert.equal(
+    (
+      await request(
+        `/reservations/${firstSlot.body.reservation.id}/status`,
+        'PATCH',
+        { status: 'cancelled', reason: 'Release the table for the availability test.' },
+        restStaff.cookie,
+      )
+    ).status,
+    200,
+  );
+  const reopened = await request(
+    '/restaurant/reservations',
+    'POST',
+    { ...dine, start_time: clock(opening) },
+    owner.cookie,
+  );
+  assert.equal(reopened.status, 201);
+  reservationIds.push(reopened.body.reservation.id);
   const assigned = await request(
     '/restaurant/reservations',
     'POST',
-    { ...dine, start_time: clock(opening + 180), table_id: undefined },
+    { ...dine, start_time: clock(opening + duration * 2), table_id: undefined },
     owner.cookie,
   );
   assert.equal(assigned.status, 201);
@@ -417,6 +449,7 @@ test('real PostgreSQL workflows: auth, concurrency, inventory, capacity, status,
     max_guest_per_booking: settings.max_guest_per_booking,
     opening_time: settings.opening_time.slice(0, 5),
     closing_time: settings.closing_time.slice(0, 5),
+    reservation_duration_minutes: Number(settings.reservation_duration_minutes),
   };
   assert.equal((await request('/restaurant/settings', 'PUT', settingsPayload, other.cookie)).status, 403);
   assert.equal((await request('/restaurant/settings', 'PUT', settingsPayload, staff.cookie)).status, 403);

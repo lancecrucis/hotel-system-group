@@ -152,10 +152,10 @@ Use these only on your own machine with the demo data.
 
 **Restaurant**
 
-- Tables have **2, 4, or 6 seats**.
-- The system gives you the smallest table that fits your group.
-- A table is blocked for your **1-hour visit plus 30 minutes** of cleaning time.
-- Booking start times are every 30 minutes.
+- Tables seat **different group sizes**; you pick from the free tables that fit your party.
+- Every reservation has a **start and end time** based on the configured reservation length (default **2 hours**).
+- A table is never double-booked; a **cancelled** reservation releases its table immediately.
+- Booking start times are every 30 minutes within opening hours.
 - There is **no visual floor plan**.
 
 **Payments**

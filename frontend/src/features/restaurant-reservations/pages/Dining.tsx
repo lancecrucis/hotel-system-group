@@ -9,16 +9,14 @@ import {
   Clock,
   Contact,
   LoaderCircle,
-  RefreshCw,
   Timer,
   UsersRound,
-  UtensilsCrossed,
 } from 'lucide-react';
 import { useQuery } from '../../../hooks/useQuery';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { api, send } from '../../../services/client';
-import type { Settings, Reservation, ServicePeriod } from '../../../types/models';
-import { SERVICE_LABELS, tableDisplayLabel } from '../../../types/models';
+import type { Settings, Reservation } from '../../../types/models';
+import { tableDisplayLabel } from '../../../types/models';
 import { ErrorBox } from '../../../components/ui/common';
 import { ContactFields } from '../../hotel-reservations/components/ContactFields';
 import { day } from '../../../utils/format';
@@ -29,7 +27,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 
 function toDate(value: string) {
@@ -53,18 +50,10 @@ interface SlotTable {
 interface Slot {
   start_time: string;
   end_time: string;
-  service_period?: ServicePeriod;
-  service_label?: string;
   available: boolean;
   available_seats?: number;
   max_party_size?: number;
   tables: SlotTable[];
-}
-interface ServicePeriodOption {
-  id: ServicePeriod;
-  label: string;
-  open: string;
-  close: string;
 }
 
 function displayTime(time: string) {
@@ -75,23 +64,17 @@ function displayTime(time: string) {
   return `${hour12}:${minute} ${period}`;
 }
 
-function startTimes(opening: string, closing: string) {
-  const toMinutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
+function toMinutes(time: string) {
+  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+}
+
+/** Start times every 30 minutes where a full reservation still fits before closing. */
+function startTimes(opening: string, closing: string, duration: number) {
   const toTime = (value: number) => `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
-  const lastStart = toMinutes(closing) - 60;
+  const lastStart = toMinutes(closing) - duration;
   const options: string[] = [];
   for (let value = toMinutes(opening); value <= lastStart; value += 30) options.push(toTime(value));
   return options;
-}
-
-const DEFAULT_SERVICES: ServicePeriodOption[] = [
-  { id: 'morning', label: 'Morning', open: '08:00', close: '11:00' },
-  { id: 'lunch', label: 'Lunch', open: '11:00', close: '15:00' },
-  { id: 'dinner', label: 'Dinner', open: '17:00', close: '22:00' },
-];
-
-function serviceStartTimes(service: ServicePeriodOption) {
-  return startTimes(service.open, service.close);
 }
 
 const WHEEL_ITEM = 38;
@@ -390,64 +373,41 @@ function TimeWheel({
 export function Dining() {
   const [date, setDate] = useState(day(1));
   const [guests, setGuests] = useState('2');
-  const [servicePeriod, setServicePeriod] = useState<ServicePeriod>('dinner');
   const [time, setTime] = useState('');
+  const [tableId, setTableId] = useState('');
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState('');
   const [searchError, setSearchError] = useState('');
   const [searched, setSearched] = useState(false);
   const [availability, setAvailability] = useState<{ slots: Slot[]; settings: Settings } | null>(null);
-  const [timeLimit, setTimeLimit] = useState<number | null>(null);
   const { user } = useAuth();
   const navigate = useNavigate();
   const restaurantSettings = useQuery<{ settings: Settings }>('/restaurant/settings');
-  const services = DEFAULT_SERVICES;
-  const activeService = services.find((service) => service.id === servicePeriod) ?? services[2];
-  const serviceOptions = serviceStartTimes(activeService);
+  const settings = restaurantSettings.data?.settings;
+  const duration = Number(settings?.reservation_duration_minutes ?? 120);
+  const maxGuests = settings?.max_guest_per_booking ?? 10;
+  const timeOptions = useMemo(() => {
+    if (!settings) return [];
+    const options = startTimes(settings.opening_time, settings.closing_time, duration);
+    if (date !== day()) return options;
+    const now = new Date();
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    return options.filter((option) => toMinutes(option) > nowMinutes);
+  }, [settings, duration, date]);
   const slot = availability?.slots.find((item) => item.start_time === time);
-  const timeUnavailable = searched && Boolean(availability) && !slot?.available;
-  const settingsMax = restaurantSettings.data?.settings.max_guest_per_booking ?? 10;
-  const slotMax = slot?.max_party_size ?? timeLimit;
-  const maxGuests = time ? Math.max(1, slotMax ?? settingsMax) : settingsMax;
   const guestCount = Number(guests) || 0;
-  const freeTables = slot?.tables.filter((table) => table.available && table.capacity >= guestCount) ?? [];
-  const preferredTables = freeTables.slice(0, 4);
-
-  useEffect(() => {
-    if (!date || !time) {
-      setTimeLimit(null);
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      try {
-        const result = await api<{ slots: Slot[]; settings: Settings }>(
-          `/restaurant/availability?${new URLSearchParams({ date, guests: '1', time })}`,
-        );
-        if (cancelled) return;
-        const match = result.slots.find((item) => item.start_time === time);
-        setTimeLimit(match?.max_party_size ?? null);
-      } catch {
-        if (!cancelled) setTimeLimit(null);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [date, time]);
-
-  useEffect(() => {
-    if (slotMax != null && guestCount > slotMax) {
-      setGuests(String(Math.max(1, slotMax)));
-    }
-  }, [slotMax, guestCount]);
+  const freeTables = slot?.available
+    ? slot.tables.filter((table) => table.available && table.capacity >= guestCount)
+    : [];
+  const selectedTable = freeTables.find((table) => table.id === tableId) ?? null;
 
   function clearAvailability() {
     setAvailability(null);
     setSearched(false);
     setSearchError('');
     setError('');
+    setTableId('');
   }
 
   async function checkAvailability() {
@@ -456,13 +416,12 @@ export function Dining() {
     setSearched(false);
     setSearchError('');
     setError('');
+    setTableId('');
     try {
-      const params = new URLSearchParams({ date, guests, time, service_period: servicePeriod });
+      const params = new URLSearchParams({ date, guests, time });
       const result = await api<{ slots: Slot[]; settings: Settings }>(`/restaurant/availability?${params}`);
       setAvailability(result);
       setSearched(true);
-      const match = result.slots.find((item) => item.start_time === time);
-      setTimeLimit(match?.max_party_size ?? null);
     } catch (e) {
       setAvailability(null);
       setSearched(true);
@@ -474,8 +433,8 @@ export function Dining() {
 
   async function book(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!slot?.available || !date || !guests) {
-      setError('No tables are available for this date, time, and party size.');
+    if (!selectedTable) {
+      setError('Select an available table.');
       return;
     }
     const contact = Object.fromEntries(new FormData(e.currentTarget));
@@ -487,16 +446,15 @@ export function Dining() {
         send('POST', {
           ...contact,
           reservation_date: date,
-          start_time: slot.start_time,
-          guest_count: Number(guests),
-          service_period: slot.service_period ?? servicePeriod,
+          start_time: time,
+          guest_count: guestCount,
+          table_id: selectedTable.id,
         }),
       );
       navigate(`/reservations/${reservation.id}`);
     } catch (e) {
       setError((e as Error).message);
-      setAvailability(null);
-      setSearched(false);
+      clearAvailability();
       setTime('');
     } finally {
       setBusy(false);
@@ -515,9 +473,17 @@ export function Dining() {
               <p className="section-label">Restaurant</p>
               <h1 className="mt-2 text-4xl leading-tight text-navy max-[640px]:text-3xl">Reserve a table</h1>
               <p className="mt-2 flex flex-wrap items-center gap-3 text-sm text-muted">
-                <span className="inline-flex items-center gap-1.5"><Clock size={14} className="text-gold" /> 1-hour dining</span>
-                <span className="inline-flex items-center gap-1.5"><RefreshCw size={14} className="text-gold" /> 30-minute table reset</span>
-                <span className="inline-flex items-center gap-1.5"><UtensilsCrossed size={14} className="text-gold" /> Instant confirmation</span>
+                {settings && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Clock size={14} className="text-gold" /> Open {displayTime(settings.opening_time)} – {displayTime(settings.closing_time)}
+                  </span>
+                )}
+                {settings && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Timer size={14} className="text-gold" /> {duration}-minute reservations
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1.5"><BadgeCheck size={14} className="text-gold" /> Instant confirmation</span>
               </p>
             </div>
             <Badge variant="gold">Walk-ins welcome</Badge>
@@ -569,71 +535,28 @@ export function Dining() {
                     disabled={busy || checking}
                     onChange={(e) => {
                       const next = e.target.value;
-                      const capped = maxGuests != null && Number(next) > maxGuests ? String(maxGuests) : next;
+                      const capped = Number(next) > maxGuests ? String(maxGuests) : next;
                       setGuests(capped);
                       clearAvailability();
                     }}
                   />
-                  <span className="text-xs text-muted">
-                    {time && slotMax != null
-                      ? slotMax > 0
-                        ? `Max ${slotMax} at ${displayTime(time)}`
-                        : `No larger parties at ${displayTime(time)}`
-                      : `${settingsMax} max · drops for busy times`}
-                  </span>
+                  <span className="text-xs text-muted">{maxGuests} guests max</span>
                 </div>
 
-                <div className="flex flex-col gap-1.5 max-[700px]:col-span-full">
-                  <Label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
-                    <UtensilsCrossed size={13} /> Service
-                  </Label>
-                  <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Meal service">
-                    {services.map((service) => {
-                      const selected = servicePeriod === service.id;
-                      return (
-                        <button
-                          key={service.id}
-                          type="button"
-                          role="radio"
-                          aria-checked={selected}
-                          className={`rounded-lg border px-2 py-2.5 text-center transition ${selected ? 'border-navy bg-navy text-white' : 'border-border bg-white text-navy hover:border-navy/30'}`}
-                          disabled={busy || checking}
-                          onClick={() => {
-                            setServicePeriod(service.id);
-                            setTime('');
-                            clearAvailability();
-                          }}
-                        >
-                          <strong className="block text-sm">{service.label}</strong>
-                          <span className={`mt-0.5 block text-[11px] ${selected ? 'text-white/75' : 'text-muted'}`}>
-                            {displayTime(service.open)} – {displayTime(service.close)}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <span className="text-xs text-muted">{SERVICE_LABELS[servicePeriod]} seating · 1-hour dining</span>
-                </div>
-
-                <div className="flex flex-col gap-1.5 max-[700px]:col-span-full">
+                <div className="flex flex-col gap-1.5">
                   <Label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
                     <Timer size={13} /> Preferred time
                   </Label>
                   <TimeWheel
                     value={time}
-                    options={serviceOptions}
-                    unavailable={timeUnavailable}
-                    disabled={busy || checking || restaurantSettings.loading || !restaurantSettings.data}
+                    options={timeOptions}
+                    disabled={busy || checking || restaurantSettings.loading || !settings}
                     onChange={(next) => {
                       setTime(next);
                       clearAvailability();
                     }}
                   />
-                  <span className={cn('text-xs', timeUnavailable ? 'font-medium text-danger' : 'text-muted')}>
-                    {timeUnavailable
-                      ? `Fully booked at ${displayTime(time)}. Choose another time.`
-                      : `${activeService.label} times every 30 minutes.`}
-                  </span>
+                  <span className="text-xs text-muted">Every 30 minutes during opening hours.</span>
                 </div>
               </div>
               {restaurantSettings.error && <ErrorBox message={restaurantSettings.error} />}
@@ -645,65 +568,85 @@ export function Dining() {
                 disabled={checking || busy || restaurantSettings.loading || !date || !guests || !time}
               >
                 {checking ? <LoaderCircle className="animate-spin" size={16} /> : <CalendarClock size={16} />}
-                Show available times
+                Find a table
               </Button>
 
               {searchError && <ErrorBox message={searchError} />}
-              {searched && availability && slot?.available && (
+              {searched && availability && freeTables.length > 0 && slot && (
                 <div className="mt-5 rounded-xl border border-success/30 bg-success-bg p-4" role="status" aria-live="polite">
                   <p className="m-0 flex items-center gap-2 text-sm font-semibold text-success">
-                    <BadgeCheck size={16} /> A table is available
+                    <BadgeCheck size={16} /> {freeTables.length} {freeTables.length === 1 ? 'table is' : 'tables are'} available
                   </p>
                   <p className="mb-0 mt-1 text-sm text-muted">
-                    {freeTables.length} suitable tables for {guestCount} {guestCount === 1 ? 'guest' : 'guests'} on {new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} at {displayTime(time)} ({slot.service_label ?? SERVICE_LABELS[servicePeriod]} service). Dining ends at {displayTime(slot.end_time)}.
+                    {guestCount} {guestCount === 1 ? 'guest' : 'guests'} on {new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} at {displayTime(time)} – {displayTime(slot.end_time)}. Choose a table.
                   </p>
-                  {preferredTables.length > 0 && (
-                    <ul className="mb-0 mt-3 flex flex-wrap gap-2 p-0" aria-label="Sample available tables">
-                      {preferredTables.map((table) => (
-                        <li
+                  <div className="mt-3 grid grid-cols-2 gap-2 max-[500px]:grid-cols-1" role="radiogroup" aria-label="Available tables">
+                    {freeTables.map((table) => {
+                      const selected = tableId === table.id;
+                      return (
+                        <label
                           key={table.id}
-                          className="rounded-full border border-success/40 bg-white px-3 py-1 text-xs font-medium text-navy"
+                          className={`cursor-pointer rounded-lg border px-3 py-2.5 transition ${selected ? 'border-navy bg-white shadow-[inset_0_0_0_1px_#1e2d4a]' : 'border-border bg-white hover:border-navy/30'}`}
                         >
-                          {table.display_label || tableDisplayLabel(table)} · seats {table.capacity}
-                        </li>
-                      ))}
-                      {freeTables.length > preferredTables.length && (
-                        <li className="rounded-full border border-border bg-white px-3 py-1 text-xs text-muted">
-                          +{freeTables.length - preferredTables.length} more
-                        </li>
-                      )}
-                    </ul>
-                  )}
+                          <input
+                            className="sr-only"
+                            type="radio"
+                            name="selected-table"
+                            value={table.id}
+                            checked={selected}
+                            disabled={busy || checking}
+                            onChange={() => setTableId(table.id)}
+                          />
+                          <span className="flex items-center justify-between gap-2">
+                            <span>
+                              <strong className="block text-sm text-navy">{table.display_label || tableDisplayLabel(table)}</strong>
+                              <span className="mt-0.5 block text-xs text-muted">Seats {table.capacity}</span>
+                            </span>
+                            {selected && <BadgeCheck size={16} className="text-success" />}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
-              {searched && availability && !slot?.available && (
+              {searched && availability && freeTables.length === 0 && (
                 <div className="mt-5 rounded-xl border border-danger/30 bg-danger-bg p-4 text-sm text-danger" role="alert" aria-live="polite">
                   {slot
-                    ? `No table for ${guestCount} at ${displayTime(time)}. Choose another ${SERVICE_LABELS[servicePeriod].toLowerCase()} time and check again.`
-                    : 'That time is not available for this service. Choose a time inside the selected morning, lunch, or dinner window.'}
+                    ? `No table is available for ${guestCount} ${guestCount === 1 ? 'guest' : 'guests'} at ${displayTime(time)}${
+                        slot.max_party_size != null && slot.max_party_size > 0 && slot.max_party_size < guestCount
+                          ? ` (largest table free then seats ${slot.max_party_size})`
+                          : ''
+                      }. Try another time.`
+                    : 'That time cannot be booked right now. Choose another time.'}
                 </div>
               )}
               <ErrorBox message={error} />
 
-              {user && slot?.available ? (
+              {user && selectedTable ? (
                 <>
                   <div className="my-7 border-t border-border-soft" />
                   <h2 className="mb-4 flex items-center gap-2 text-2xl font-semibold text-navy">
-                    <Contact size={20} className="text-gold" /> Contact details
+                    <Contact size={20} className="text-gold" /> Your details
                   </h2>
                   <form onSubmit={book}>
                     <div className="grid grid-cols-2 gap-4 max-[500px]:grid-cols-1">
                       <ContactFields />
                     </div>
-                    <div className="mt-6 flex flex-col items-stretch gap-3">
+                    <p className="mb-0 mt-4 rounded-lg border border-border-soft bg-cream px-4 py-3 text-sm text-navy">
+                      {selectedTable.display_label || tableDisplayLabel(selectedTable)} · {guestCount} {guestCount === 1 ? 'guest' : 'guests'} · {displayTime(time)} – {displayTime(slot!.end_time)}
+                    </p>
+                    <div className="mt-4 flex flex-col items-stretch gap-3">
                       <span className="text-xs text-muted">Your table is confirmed as soon as you reserve. Pay at the restaurant when you arrive.</span>
-                      <Button type="submit" className="w-full bg-gold text-white hover:bg-gold-hover" disabled={busy || !slot?.available || !date || !guests}>
+                      <Button type="submit" className="w-full bg-gold text-white hover:bg-gold-hover" disabled={busy}>
                         {busy ? 'Booking your table…' : 'Reserve table'}
                       </Button>
                     </div>
                   </form>
                 </>
-              ) : !user && slot?.available ? (
+              ) : user && freeTables.length > 0 && !selectedTable ? (
+                <p className="mb-0 mt-4 text-sm text-muted">Select a table to continue.</p>
+              ) : !user && freeTables.length > 0 ? (
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
                   <Link className="btn-navy no-underline" to="/login" state={{ from: '/dining' }}>
                     Sign in to reserve
@@ -711,22 +654,6 @@ export function Dining() {
                 </div>
               ) : null}
             </CardContent>
-          </Card>
-
-          <Card className="mt-5 p-6">
-            <h2 className="mb-1 flex items-center gap-2 text-xl font-semibold text-navy">
-              <Clock size={18} className="text-gold" /> Service windows
-            </h2>
-            <p className="mb-4 text-sm text-muted">Each seating lasts 1 hour. Tables reset for 30 minutes between bookings.</p>
-            <div className="grid grid-cols-3 gap-3 max-[500px]:grid-cols-1">
-              {services.map((service) => (
-                <div key={service.id} className="rounded-xl border border-border-soft bg-cream px-4 py-3 text-center">
-                  <div className="text-sm font-semibold text-navy">{service.label}</div>
-                  <div className="mt-0.5 text-sm text-muted">{displayTime(service.open)} – {displayTime(service.close)}</div>
-                </div>
-              ))}
-            </div>
-            <p className="mb-0 mt-3 text-xs text-muted">Kitchen is closed between lunch and dinner (3:00 PM – 5:00 PM).</p>
           </Card>
         </div>
       </div>

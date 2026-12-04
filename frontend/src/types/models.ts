@@ -73,7 +73,6 @@ export interface Reservation {
     table_shape: string | null;
     table_number?: string | null;
     location_category?: string | null;
-    service_period?: 'morning' | 'lunch' | 'dinner' | null;
     special_requests: string;
     arrived_at: string | null;
     seated_at: string | null;
@@ -135,15 +134,9 @@ export interface Settings {
   max_guest_per_booking: number;
   opening_time: string;
   closing_time: string;
-  morning_open?: string;
-  morning_close?: string;
-  lunch_open?: string;
-  lunch_close?: string;
-  dinner_open?: string;
-  dinner_close?: string;
+  reservation_duration_minutes: number;
   updated_at: string;
 }
-export type ServicePeriod = 'morning' | 'lunch' | 'dinner';
 export type LocationCategory = 'west_wing' | 'east_wing' | 'terrace' | 'private';
 export interface DiningTable {
   id: string;
@@ -160,11 +153,6 @@ export const LOCATION_LABELS: Record<LocationCategory, string> = {
   east_wing: 'East Wing',
   terrace: 'Terrace',
   private: 'Private',
-};
-export const SERVICE_LABELS: Record<ServicePeriod, string> = {
-  morning: 'Morning',
-  lunch: 'Lunch',
-  dinner: 'Dinner',
 };
 export function tableDisplayLabel(table: {
   table_number?: string | null;

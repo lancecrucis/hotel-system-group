@@ -16,7 +16,7 @@ import { allowedActions, canManageType } from '../services/status.js';
 import { roomAvailable, validateStay } from '../../hotel-reservations/repositories/rooms.js';
 import { calculateHotelTotals } from '../../hotel-reservations/services/billing.js';
 import { peakOccupancy, minutes, clock, tableFree, type DiningTable, type TableBooking } from '../../restaurant-reservations/repositories/capacity.js';
-import { fitsServiceWindow, servicePeriodFor, type ServiceWindows } from '../../restaurant-reservations/repositories/servicePeriods.js';
+import { fitsOperatingHours } from '../../restaurant-reservations/repositories/dining.js';
 
 export const trackingRouter = Router();
 trackingRouter.use(['/reservations', '/notifications', '/dashboard', '/users'], requireUser);
@@ -290,18 +290,17 @@ trackingRouter.patch(
           )
         ).rows[0];
         const settings = (await c.query('SELECT * FROM restaurant_settings WHERE id=1 FOR UPDATE')).rows[0];
-        const windows = settings as ServiceWindows;
+        const duration = Number(settings.reservation_duration_minutes);
         const now = (await c.query("SELECT CURRENT_DATE::text AS today,to_char(LOCALTIME,'HH24:MI') AS time")).rows[0];
         const start = minutes(data.start_time);
-        const end = clock(start + 60);
+        const end = clock(start + duration);
         if (
           data.reservation_date < now.today ||
           (data.reservation_date === now.today && data.start_time <= now.time)
         )
           throw new HttpError(400, 'Choose a future dining time.');
-        if (!fitsServiceWindow(data.start_time, windows))
-          throw new HttpError(400, 'Choose a time inside a morning, lunch, or dinner service window.');
-        const newPeriod = servicePeriodFor(data.start_time, windows);
+        if (!fitsOperatingHours(data.start_time, settings) || start % 30 !== 0)
+          throw new HttpError(400, 'Choose a start time inside restaurant operating hours, every 30 minutes.');
 
         const tables = (
           await c.query<DiningTable>(
@@ -320,15 +319,16 @@ trackingRouter.patch(
           )
         ).rows;
         const table =
-          tables.find((candidate) => candidate.id === currentReservation.table_id && tableFree(bookings, candidate.id, start)) ??
-          tables.find((candidate) => tableFree(bookings, candidate.id, start));
+          tables.find(
+            (candidate) => candidate.id === currentReservation.table_id && tableFree(bookings, candidate.id, start, start + duration),
+          ) ?? tables.find((candidate) => tableFree(bookings, candidate.id, start, start + duration));
         if (!table) throw new HttpError(409, 'No table is available at the new time. Choose another time.');
         const occupied = await peakOccupancy(c, data.reservation_date, data.start_time, end, id);
         if (occupied + currentReservation.guest_count > settings.max_capacity)
           throw new HttpError(409, 'That time is at the restaurant capacity limit. Choose another time.');
         await c.query(
-          'UPDATE restaurant_reservations SET reservation_date=$1,start_time=$2,end_time=$3,table_id=$4,service_period=$5 WHERE reservation_id=$6',
-          [data.reservation_date, data.start_time, end, table.id, newPeriod, id],
+          'UPDATE restaurant_reservations SET reservation_date=$1,start_time=$2,end_time=$3,table_id=$4 WHERE reservation_id=$5',
+          [data.reservation_date, data.start_time, end, table.id, id],
         );
         await c.query('UPDATE reservations SET updated_at=now() WHERE id=$1', [id]);
         await audit(c, req.user!.id, 'reschedule', 'reservation', id, `${r.reservation_reference}: dining visit moved from ${currentReservation.reservation_date} ${currentReservation.start_time.slice(0, 5)} to ${data.reservation_date} ${data.start_time}.`);
@@ -420,7 +420,8 @@ trackingRouter.patch(
           )
         ).rows;
         const start = minutes(current.start_time);
-        const table = tables.find((candidate) => tableFree(bookings, candidate.id, start));
+        const end = minutes(current.end_time);
+        const table = tables.find((candidate) => tableFree(bookings, candidate.id, start, end));
         if (!table) throw new HttpError(409, 'No suitable table is available for the updated party size.');
         await c.query('UPDATE reservations SET contact_name=$1,contact_email=$2,contact_phone=$3,updated_at=now() WHERE id=$4', [data.contact_name, data.contact_email, data.contact_phone, id]);
         await c.query('UPDATE restaurant_reservations SET guest_count=$1,table_id=$2,special_requests=$3 WHERE reservation_id=$4', [guestCount, table.id, data.special_requests, id]);
