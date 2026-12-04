@@ -96,6 +96,8 @@ if (action === 'check') {
     }
   }
   if (run('pg_ctl', ['-D', data, 'status'], true) !== 0) {
+    // Crash recovery after an unclean shutdown can fsync the data directory for
+    // well over the default 60s wait; give it three minutes before failing.
     run('pg_ctl', [
       '-D',
       data,
@@ -104,6 +106,8 @@ if (action === 'check') {
       '-o',
       `-h 127.0.0.1 -p ${port}`,
       '-w',
+      '-t',
+      '180',
       'start',
     ]);
   }
