@@ -10,7 +10,6 @@ import {
   LayoutGrid,
   LogOut,
   Menu,
-  UserRound,
   Users,
   UserPlus,
   X,
@@ -48,14 +47,13 @@ function navFor(role: string): NavItem[] {
     { to: '/staff/transactions', label: 'Transactions', icon: CreditCard },
     { to: '/staff/activity', label: 'Activity', icon: History },
   );
-  if (role === 'admin') items.push({ to: '/manage/users', label: 'Team', icon: UserRound });
   items.push({ to: '/profile', label: 'Profile', icon: Activity });
   return items;
 }
 
 const deskLabel = (role: string) =>
   role === 'admin'
-    ? 'Administration'
+    ? 'Operations override'
     : role === 'restaurant_staff'
       ? 'Restaurant desk'
       : 'Hotel front desk';

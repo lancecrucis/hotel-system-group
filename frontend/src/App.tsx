@@ -5,11 +5,11 @@ import { AuthProvider } from './app/providers/Auth';
 import { useAuth } from './app/providers/AuthContext';
 import { Layout } from './components/layout/Layout';
 import { StaffLayout } from './components/layout/StaffLayout';
+import { AdminLayout } from './components/layout/AdminLayout';
 import { Loading, ErrorBox, Empty } from './components/ui/common';
 import { AuthPage } from './features/account-management/pages/AuthPage';
 import { ForgotPassword, ResetPassword, VerifyEmail } from './features/account-management/pages/PasswordReset';
 import { Profile } from './features/account-management/pages/Profile';
-import { Users } from './features/account-management/pages/Users';
 import { Rooms } from './features/hotel-reservations/pages/Rooms';
 import { PaymentResult } from './features/hotel-reservations/pages/PaymentResult';
 import { Dining } from './features/restaurant-reservations/pages/Dining';
@@ -22,6 +22,14 @@ import { StaffCustomers } from './features/reservation-tracking/pages/StaffCusto
 import { StaffTransactions } from './features/reservation-tracking/pages/StaffTransactions';
 import { StaffActivity } from './features/reservation-tracking/pages/StaffActivity';
 import { WalkInReservation } from './features/reservation-tracking/pages/WalkInReservation';
+import { AdminDashboard } from './features/admin/pages/AdminDashboard';
+import { AdminReports } from './features/admin/pages/AdminReports';
+import { AdminMonitor } from './features/admin/pages/AdminMonitor';
+import { AdminTeam } from './features/admin/pages/AdminTeam';
+import { AdminAnnouncements } from './features/admin/pages/AdminAnnouncements';
+import { AdminComplaints } from './features/admin/pages/AdminComplaints';
+import { AdminSettings } from './features/admin/pages/AdminSettings';
+import { AdminActivity } from './features/admin/pages/AdminActivity';
 import { Landing } from './features/landing/pages/Landing';
 
 function Guard({ staff = false, admin = false }: { staff?: boolean; admin?: boolean }) {
@@ -30,7 +38,7 @@ function Guard({ staff = false, admin = false }: { staff?: boolean; admin?: bool
   if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
   if ((admin && user.role !== 'admin') || (staff && user.role === 'customer'))
     return (
-      <Empty title="Staff access required">
+      <Empty title="Access required">
         <Link to="/rooms">Return to booking</Link>
       </Empty>
     );
@@ -39,7 +47,10 @@ function Guard({ staff = false, admin = false }: { staff?: boolean; admin?: bool
 
 function Start() {
   const { user } = useAuth();
-  return <Navigate to={user && user.role !== 'customer' ? '/overview' : '/rooms'} replace />;
+  if (!user) return <Navigate to="/rooms" replace />;
+  if (user.role === 'admin') return <Navigate to="/admin" replace />;
+  if (user.role !== 'customer') return <Navigate to="/overview" replace />;
+  return <Navigate to="/rooms" replace />;
 }
 
 /**
@@ -54,7 +65,7 @@ function LandingGate() {
   return <Landing />;
 }
 
-/** Customer/public chrome vs staff sidebar shell. */
+/** Public/customer chrome vs staff sidebar vs admin command panel. */
 function Shell() {
   const { user } = useAuth();
   const location = useLocation();
@@ -70,6 +81,7 @@ function Shell() {
     path.startsWith('/verify-email') ||
     path.startsWith('/home');
   if (alwaysCustomer) return <Layout />;
+  if (user?.role === 'admin' && path.startsWith('/admin')) return <AdminLayout />;
   if (user && user.role !== 'customer') return <StaffLayout />;
   return <Layout />;
 }
@@ -106,7 +118,7 @@ function AppRoutes() {
         <Route path="reset-password" element={<ResetPassword />} />
         <Route path="verify-email" element={<VerifyEmail />} />
 
-        {/* Shared signed-in pages (staff get sidebar, customers get header) */}
+        {/* Shared signed-in pages */}
         <Route element={<Guard />}>
           <Route path="reservations" element={<Reservations />} />
           <Route path="reservations/:id" element={<ReservationDetail />} />
@@ -114,7 +126,7 @@ function AppRoutes() {
           <Route path="profile" element={<Profile />} />
         </Route>
 
-        {/* Staff operations */}
+        {/* Staff day-to-day operations (admin may open for override) */}
         <Route element={<Guard staff />}>
           <Route path="overview" element={<Dashboard />} />
           <Route path="overview/:board" element={<Dashboard />} />
@@ -125,11 +137,19 @@ function AppRoutes() {
           <Route path="staff/transactions" element={<StaffTransactions />} />
           <Route path="staff/activity" element={<StaffActivity />} />
           <Route path="manage/tables" element={<Navigate to="/staff/tables" replace />} />
+          <Route path="manage/users" element={<Navigate to="/admin/team" replace />} />
         </Route>
 
-        {/* Admin-only */}
+        {/* Admin business oversight */}
         <Route element={<Guard admin />}>
-          <Route path="manage/users" element={<Users />} />
+          <Route path="admin" element={<AdminDashboard />} />
+          <Route path="admin/reports" element={<AdminReports />} />
+          <Route path="admin/monitor" element={<AdminMonitor />} />
+          <Route path="admin/team" element={<AdminTeam />} />
+          <Route path="admin/announcements" element={<AdminAnnouncements />} />
+          <Route path="admin/complaints" element={<AdminComplaints />} />
+          <Route path="admin/activity" element={<AdminActivity />} />
+          <Route path="admin/settings" element={<AdminSettings />} />
         </Route>
 
         <Route

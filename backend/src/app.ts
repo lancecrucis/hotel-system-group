@@ -12,6 +12,7 @@ import { restaurantRouter } from './modules/restaurant-reservations/routes/resta
 import { trackingRouter } from './modules/reservation-tracking/routes/tracking.js';
 import { assistantRouter } from './modules/assistant/routes/assistant.js';
 import { paymentsRouter } from './modules/payments/routes/payments.js';
+import { adminRouter } from './modules/admin/routes/admin.js';
 
 export function createApp(checkDatabase: () => Promise<unknown> = () => pool.query('SELECT 1')) {
   const app = express();
@@ -50,6 +51,7 @@ export function createApp(checkDatabase: () => Promise<unknown> = () => pool.que
   app.use('/api/restaurant', restaurantRouter);
   app.use('/api/assistant', assistantRouter);
   app.use('/api/payments', paymentsRouter);
+  app.use('/api/admin', adminRouter);
   app.use('/api', trackingRouter);
   app.use((_request, response) => {
     response.status(404).json({ error: 'Route not found' });

@@ -35,10 +35,10 @@ const STAFF_ONLY_PATH = /^\/(overview|walk-in|manage)(\/|$)/;
 
 /** Guests never inherit a prior staff `from` after logout; staff still return to it when allowed. */
 function postLoginPath(role: string, from: unknown): string {
-  const home = role === 'customer' ? '/rooms' : '/overview';
+  const home = role === 'admin' ? '/admin' : role === 'customer' ? '/rooms' : '/overview';
   if (typeof from !== 'string' || !from.startsWith('/')) return home;
-  if (role === 'customer' && STAFF_ONLY_PATH.test(from)) return home;
-  if (role !== 'admin' && from.startsWith('/manage')) return home;
+  if (role === 'customer' && (STAFF_ONLY_PATH.test(from) || from.startsWith('/admin'))) return home;
+  if (role !== 'admin' && (from.startsWith('/manage') || from.startsWith('/admin'))) return home;
   return from;
 }
 
