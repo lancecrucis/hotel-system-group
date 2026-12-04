@@ -65,7 +65,20 @@ function LandingGate() {
   return <Landing />;
 }
 
-/** Public/customer chrome vs staff sidebar vs admin command panel. */
+/** Paths where admins intentionally use the full staff operations shell. */
+function isStaffOpsPath(path: string) {
+  return (
+    path.startsWith('/overview') ||
+    path.startsWith('/walk-in') ||
+    path.startsWith('/staff/') ||
+    path.startsWith('/manage/')
+  );
+}
+
+/**
+ * Public/customer chrome vs staff sidebar vs admin command panel.
+ * Admins default to the AdminLayout everywhere except staff-ops override paths.
+ */
 function Shell() {
   const { user } = useAuth();
   const location = useLocation();
@@ -81,7 +94,9 @@ function Shell() {
     path.startsWith('/verify-email') ||
     path.startsWith('/home');
   if (alwaysCustomer) return <Layout />;
-  if (user?.role === 'admin' && path.startsWith('/admin')) return <AdminLayout />;
+  if (user?.role === 'admin') {
+    return isStaffOpsPath(path) ? <StaffLayout /> : <AdminLayout />;
+  }
   if (user && user.role !== 'customer') return <StaffLayout />;
   return <Layout />;
 }
