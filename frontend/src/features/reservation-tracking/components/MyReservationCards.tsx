@@ -154,8 +154,8 @@ export function MyReservationCards({
               : 'Table to be assigned';
           const image = hotel
             ? reservation.hotel?.image_url || '/images/landing/hero-800.webp'
-            : '/images/dining-table.jpg';
-          const fallbackImage = hotel ? '/images/landing/hero-800.webp' : '/images/dining-table.jpg';
+            : '/images/landing/dining-1280.jpg';
+          const fallbackImage = hotel ? '/images/landing/hero-800.webp' : '/images/landing/dining-1280.jpg';
           const payment = paymentSummary(reservation);
           const cancellable = ['pending', 'confirmed'].includes(reservation.status);
 
