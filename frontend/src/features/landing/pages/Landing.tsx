@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useQuery } from '../../../hooks/useQuery';
 import { useAuth } from '../../../app/providers/AuthContext';
+import { api, send } from '../../../services/client';
 import type { Room, Settings } from '../../../types/models';
 import { day, money } from '../../../utils/format';
 import { LandingNav } from '../components/LandingNav';
@@ -251,8 +252,26 @@ function HeroSearch() {
 export function Landing() {
   const rooms = useQuery<{ rooms: Room[] }>('/hotel/rooms?guests=1');
   const settings = useQuery<{ settings: Settings }>('/restaurant/settings');
-  const { user, loading } = useAuth();
+  const { user, loading, setUser } = useAuth();
   const { hash } = useLocation();
+
+  // Landing is always a signed-out public surface — drop any session on entry.
+  useEffect(() => {
+    if (loading || !user) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        await api('/auth/logout', send('POST'));
+      } catch {
+        // Session may already be invalid; still clear local auth below.
+      }
+      if (!cancelled) setUser(null);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, user, setUser]);
+
   useEffect(() => {
     if (!hash) return;
     const target = document.querySelector(hash);

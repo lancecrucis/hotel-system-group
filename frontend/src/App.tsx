@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, Link } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { AuthProvider } from './app/providers/Auth';
@@ -34,8 +35,25 @@ function Start() {
   const { user } = useAuth();
   return <Navigate to={user && user.role !== 'customer' ? '/overview' : '/rooms'} replace />;
 }
+
+/**
+ * Once the SPA has left `/` in this document load, block client-side returns
+ * to the landing page (links, browser back). Full page loads (fresh URL
+ * entry, reload) reset this module state.
+ */
+let hasLeftLanding = false;
+
+function LandingGate() {
+  if (hasLeftLanding) return <Navigate to="/rooms" replace />;
+  return <Landing />;
+}
+
 function AppRoutes() {
   const { loading, error } = useAuth();
+  const location = useLocation();
+  useEffect(() => {
+    if (location.pathname !== '/') hasLeftLanding = true;
+  }, [location.pathname]);
   if (loading)
     return (
       <div className="mx-auto my-[100px] max-w-[600px] p-6">
@@ -51,7 +69,7 @@ function AppRoutes() {
     );
   return (
     <Routes>
-      <Route path="/" element={<Landing />} />
+      <Route path="/" element={<LandingGate />} />
       <Route element={<Layout />}>
         <Route path="home" element={<Start />} />
         <Route path="rooms" element={<Rooms />} />
@@ -80,7 +98,7 @@ function AppRoutes() {
           path="*"
           element={
             <Empty title="Page not found">
-              <Link to="/">Go home</Link>
+              <Link to="/rooms">Go to rooms</Link>
             </Empty>
           }
         />

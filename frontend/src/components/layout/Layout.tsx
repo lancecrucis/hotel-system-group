@@ -49,14 +49,13 @@ export function Layout() {
       <div className="min-h-screen bg-cream text-navy">
        <header className="site-nav sticky top-0 z-20 border-b border-white/10 text-cream shadow-[0_4px_18px_rgba(30,45,74,.18)]">
           <div className="mx-auto flex h-full w-full items-center justify-between gap-4 px-[clamp(.75rem,5vw,14.5rem)] max-[800px]:gap-3 max-[800px]:px-4">
-            <Link className="flex w-[clamp(8rem,14vw,14.6875rem)] min-w-0 shrink items-center justify-center no-underline max-[600px]:justify-start" to="/" aria-label="La Illustrada Hotel home">
+            <Link className="flex w-[clamp(8rem,14vw,14.6875rem)] min-w-0 shrink items-center justify-center no-underline max-[600px]:justify-start" to="/rooms" aria-label="La Illustrada Hotel rooms">
               <img className="block w-[clamp(7.5rem,10.2vw,10.625rem)] max-[600px]:w-[clamp(7.25rem,34vw,9rem)]" src="/images/login%20elements/logo%20title%20white%20navbar.png" alt="La Illustrada Hotel" />
             </Link>
             <nav className="flex min-w-0 flex-1 items-center justify-center gap-[clamp(.75rem,3.25vw,3.4375rem)] max-[800px]:hidden" aria-label="Hotel navigation">
-              <Link className="whitespace-nowrap text-[15px] font-medium text-cream/90 underline underline-offset-4" to="/">Home</Link>
-              <Link className="whitespace-nowrap text-[15px] font-medium text-cream/90" to="/#rooms">Rooms</Link>
-              <Link className="whitespace-nowrap text-[15px] font-medium text-cream/90" to="/#restaurant">Restaurant</Link>
-              <Link className="whitespace-nowrap text-[15px] font-medium text-cream/90" to="/#contact">Contact Us</Link>
+              <Link className="whitespace-nowrap text-[15px] font-medium text-cream/90 underline underline-offset-4" to="/rooms">Rooms</Link>
+              <Link className="whitespace-nowrap text-[15px] font-medium text-cream/90" to="/dining">Restaurant</Link>
+              <Link className="whitespace-nowrap text-[15px] font-medium text-cream/90" to="/register">Sign Up</Link>
             </nav>
             <div className="flex items-center gap-3 max-[800px]:hidden">
               <Link className="shrink-0 whitespace-nowrap rounded-lg bg-gold px-4 py-2.5 text-[15px] font-semibold text-white no-underline hover:bg-gold-hover" to="/rooms">Book Now</Link>
