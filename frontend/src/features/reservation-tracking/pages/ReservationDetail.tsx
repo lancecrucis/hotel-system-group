@@ -9,8 +9,7 @@ import type { Detail, DiningTable, HotelSettings, Invoice, Room } from '../../..
 import { tableDisplayLabel } from '../../../types/models';
 import { PageHeader, Badge, ErrorBox, Success, Loading, Modal } from '../../../components/ui/common';
 import { money, dateLabel, timestamp, label } from '../../../utils/format';
-import { actionLabels, notificationPreview } from '../lib/actions';
-import { NotificationPreview } from '../components/NotificationPreview';
+import { actionLabels } from '../lib/actions';
 import { OperationsActions } from '../components/OperationsActions';
 import { ChatWidget } from '../../landing/components/ChatWidget';
 function timeLabel(value: string) {
@@ -503,7 +502,7 @@ export function ReservationDetail() {
         >
           <ErrorBox message={error} />
           <form className="flex flex-col gap-4" onSubmit={rescheduleSubmit}>
-            <p className="mb-1 text-sm leading-relaxed text-[#5a6578]">Choose a new time that is available. The guest is notified with the change below.</p>
+            <p className="mb-1 text-sm leading-relaxed text-[#5a6578]">Choose a new time that is available. The guest is notified of the new room or table schedule.</p>
             {r.hotel ? (
               <div className="grid grid-cols-2 gap-3 max-[500px]:grid-cols-1">
                 <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
@@ -527,14 +526,6 @@ export function ReservationDetail() {
                 </label>
               </div>
             )}
-            <NotificationPreview
-              title="Reservation rescheduled"
-              message={
-                r.hotel
-                  ? `Your hotel reservation ${r.reservation_reference} was moved to ${schedule.check_in}–${schedule.check_out}.`
-                  : `Your dining reservation ${r.reservation_reference} was moved to ${schedule.reservation_date} at ${schedule.start_time}.`
-              }
-            />
             <button className="w-full rounded-lg border border-[#1f7a4d] bg-[#1f7a4d] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#18633e] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy}>
               {busy ? 'Saving new schedule…' : 'Save new schedule'}
             </button>
@@ -570,10 +561,6 @@ export function ReservationDetail() {
               </label>
             )}
             <label>Special requests<textarea name="special_requests" defaultValue={r.hotel?.special_requests ?? r.restaurant?.special_requests ?? ''} maxLength={2000} rows={3} /></label>
-            <NotificationPreview
-              title="Reservation details updated"
-              message={`The front desk updated reservation ${r.reservation_reference}.`}
-            />
             <button className="w-full rounded-lg border border-[#1f7a4d] bg-[#1f7a4d] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#18633e] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy}>{busy ? 'Saving changes…' : 'Save reservation changes'}</button>
           </form>
         </Modal>
@@ -601,10 +588,9 @@ export function ReservationDetail() {
           >
             <p>
               {action === 'confirmed'
-                ? 'Confirm this reservation?'
-                : `Change status to ${label(action).toLowerCase()}?`}
+                ? 'Confirm this reservation? The guest will see the booking as confirmed.'
+                : `Change status to ${label(action).toLowerCase()}? The guest will see this update on their booking.`}
             </p>
-            <NotificationPreview {...notificationPreview(r.reservation_reference, action, note)} />
             <label>
               {action === 'cancelled' ? 'Cancellation reason' : 'Note (optional)'}
               <textarea
@@ -665,10 +651,6 @@ export function ReservationDetail() {
                     defaultValue={`CASH-${crypto.randomUUID().slice(0, 8).toUpperCase()}`}
                   />
                 </label>
-                <NotificationPreview
-                  title="Payment recorded"
-                  message={`Payment of ${Number(payAmount || 0)} recorded for ${r.reservation_reference}.`}
-                />
               </>
             ) : (
               <>
@@ -705,10 +687,6 @@ export function ReservationDetail() {
                   Reason
                   <textarea name="refund_reason" required minLength={3} maxLength={1000} />
                 </label>
-                <NotificationPreview
-                  title="Refund recorded"
-                  message={`A refund of ${Number(refundAmount || 0)} was recorded for ${r.reservation_reference}.`}
-                />
               </>
             )}
             <button disabled={busy}>

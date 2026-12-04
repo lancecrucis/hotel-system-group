@@ -1,17 +1,33 @@
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { Camera, KeyRound, Mail, Save, Trash2, User } from 'lucide-react';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { api, send } from '../../../services/client';
-import type { User } from '../../../types/models';
+import type { User as UserModel } from '../../../types/models';
 import { ErrorBox, Success, PageHeader } from '../../../components/ui/common';
+import { BTN_GHOST, BTN_PRIMARY, SECTION_LABEL } from '../../../lib/ui';
 import { day } from '../../../utils/format';
+
+const ROLE_LABEL: Record<string, string> = {
+  admin: 'Administrator',
+  hotel_staff: 'Hotel front desk',
+  restaurant_staff: 'Restaurant desk',
+  customer: 'Guest',
+};
+
+function roleLabel(role: string) {
+  return ROLE_LABEL[role] ?? role;
+}
+
 export function Profile() {
-  const { user, setUser } = useAuth(),
-    [error, setError] = useState(''),
-    [message, setMessage] = useState(''),
-    [busy, setBusy] = useState(false);
-    const photoInput = useRef<HTMLInputElement>(null);
-    const [photoBusy, setPhotoBusy] = useState(false);
+  const { user, setUser } = useAuth();
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(e.currentTarget));
@@ -19,199 +35,242 @@ export function Profile() {
     setError('');
     setMessage('');
     try {
-      const result = await api<{ user: User }>(
+      const result = await api<{ user: UserModel }>(
         '/auth/profile',
         send('PATCH', { ...d, date_of_birth: d.date_of_birth || null }),
       );
       setUser(result.user);
-      setMessage('Profile updated.');
+      setMessage('Profile saved.');
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
     }
   }
+
   async function updatePhoto(file: File | null) {
     setError('');
     setMessage('');
-
     if (file && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-    setError('Choose a JPG, PNG, or WebP image.');
-    return;
+      setError('Choose a JPG, PNG, or WebP image.');
+      return;
     }
-
     if (file && file.size > 12 * 1024 * 1024) {
-    setError('Choose an image smaller than 12 MB.');
-    return;
-   }
-
-    setPhotoBusy(true);
-
-    try {
-    let profile_image: string | null = null;
-
-    if (file) {
-      const bitmap = await createImageBitmap(file);
-      const side = Math.min(bitmap.width, bitmap.height, 512);
-      const canvas = document.createElement('canvas');
-      canvas.width = side;
-      canvas.height = side;
-
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('This image could not be processed.');
-
-      context.drawImage(
-        bitmap,
-        (bitmap.width - side) / 2,
-        (bitmap.height - side) / 2,
-        side,
-        side,
-        0,
-        0,
-        side,
-        side,
-      );
-      bitmap.close();
-
-      const blob = await new Promise<Blob>((resolve, reject) =>
-        canvas.toBlob(
-          (result) =>
-            result
-              ? resolve(result)
-              : reject(new Error('This image could not be processed.')),
-          'image/jpeg',
-          0.84,
-        ),
-      );
-
-      profile_image = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = () => reject(new Error('This image could not be read.'));
-        reader.readAsDataURL(blob);
-      });
+      setError('Choose an image smaller than 12 MB.');
+      return;
     }
-
-    const result = await api<{ user: User }>(
-      '/auth/profile/photo',
-      send('PATCH', { profile_image }),
-    );
-
-    setUser(result.user);
-    setMessage(file ? 'Profile picture updated.' : 'Profile picture removed.');
-  } catch (e) {
-    setError((e as Error).message);
-  } finally {
-    setPhotoBusy(false);
-    if (photoInput.current) photoInput.current.value = '';
+    setPhotoBusy(true);
+    try {
+      let profile_image: string | null = null;
+      if (file) {
+        const bitmap = await createImageBitmap(file);
+        const side = Math.min(bitmap.width, bitmap.height, 512);
+        const canvas = document.createElement('canvas');
+        canvas.width = side;
+        canvas.height = side;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('This image could not be processed.');
+        context.drawImage(
+          bitmap,
+          (bitmap.width - side) / 2,
+          (bitmap.height - side) / 2,
+          side,
+          side,
+          0,
+          0,
+          side,
+          side,
+        );
+        bitmap.close();
+        const blob = await new Promise<Blob>((resolve, reject) =>
+          canvas.toBlob(
+            (result) => (result ? resolve(result) : reject(new Error('This image could not be processed.'))),
+            'image/jpeg',
+            0.84,
+          ),
+        );
+        profile_image = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result as string);
+          reader.onerror = () => reject(new Error('This image could not be read.'));
+          reader.readAsDataURL(blob);
+        });
+      }
+      const result = await api<{ user: UserModel }>('/auth/profile/photo', send('PATCH', { profile_image }));
+      setUser(result.user);
+      setMessage(file ? 'Profile picture updated.' : 'Profile picture removed.');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setPhotoBusy(false);
+      if (photoInput.current) photoInput.current.value = '';
+    }
   }
-}
+
+  if (!user) return null;
+
+  const initials = `${user.first_name.charAt(0)}${user.last_name.charAt(0)}`.toUpperCase();
+  const accountId = user.id.replace(/-/g, '').slice(0, 8).toUpperCase();
+
   return (
     <>
       <PageHeader title="Profile" />
-      <div className="max-w-[720px] rounded-xl border border-[#e4dfd7] bg-white p-[26px] shadow-[0_10px_28px_rgba(84,34,14,.06)] max-[500px]:p-[19px]">
+      <div className="mx-auto flex max-w-[860px] flex-col gap-6">
         <ErrorBox message={error} />
         <Success message={message} />
-        <section className="mb-6 flex items-center gap-5 border-b border-[#e8edf5] pb-6">
-  {user!.profile_image ? (
-    <img
-      className="h-24 w-24 shrink-0 rounded-full border-2 border-[#b08d57] object-cover"
-      src={user!.profile_image}
-      alt="Your profile"
-    />
-  ) : (
-    <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-2 border-[#b08d57] bg-[#f4f1ec] font-sans text-3xl text-[#5a6578]">
-      {user!.first_name.charAt(0).toUpperCase()}
-    </div>
-  )}
 
-  <div>
-    <p className="m-0 text-xs font-semibold uppercase tracking-[.12em] text-[#b08d57]">
-      {user!.role === 'admin' ? 'Administrator' : user!.role === 'hotel_staff' ? 'Hotel front desk' : user!.role === 'restaurant_staff' ? 'Restaurant desk' : 'Guest account'}
-    </p>
-    <h2 className="mb-1 mt-1 font-sans text-2xl font-semibold text-[#1e2d4a]">
-      {user!.first_name} {user!.last_name}
-    </h2>
-    <p className="m-0 text-sm text-[#5a6578]">{user!.email}</p>
-    <p className="mb-0 mt-1 font-mono text-[11px] tracking-wide text-[#5a6578]">
-      Staff ID {user!.id.replace(/-/g, '').slice(0, 8).toUpperCase()}
-    </p>
-  </div>
-</section>
-        <section className="mb-6 border-b border-[#e8edf5] pb-6">
-          <h2 className="mb-1 font-sans text-lg font-semibold text-[#1e2d4a]">Profile picture</h2>
-          <p className="mb-3 text-sm text-[#5a6578]">JPG, PNG, or WebP, up to 12 MB.</p>
-          <input
-            ref={photoInput}
-            className="sr-only"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            aria-label="Choose a profile picture"
-            onChange={(event) =>
-              void updatePhoto(event.currentTarget.files?.[0] ?? null)
-            }
-          />
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="rounded-lg border border-[#1f7a4d] bg-[#1f7a4d] px-4 py-2 text-sm font-semibold text-white hover:bg-[#18633e] disabled:opacity-50"
-              disabled={photoBusy}
-              onClick={() => photoInput.current?.click()}
-            >
-              {photoBusy ? 'Saving…' : user!.profile_image ? 'Change photo' : 'Add photo'}
-            </button>
-            {user!.profile_image && (
+        {/* Account card */}
+        <section className="overflow-hidden rounded-2xl border border-border-soft bg-white shadow-[0_10px_28px_rgba(30,45,74,0.06)]">
+          <div className="flex items-center gap-5 bg-navy px-6 py-6 text-cream max-[500px]:flex-col max-[500px]:items-start max-[500px]:px-4">
+            <div className="relative shrink-0">
+              {user.profile_image ? (
+                <img
+                  className="h-20 w-20 rounded-full border-2 border-gold object-cover"
+                  src={user.profile_image}
+                  alt=""
+                />
+              ) : (
+                <div className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-gold bg-navy-mid text-2xl font-semibold text-gold-soft">
+                  {initials}
+                </div>
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className={`${SECTION_LABEL} !text-gold-soft`}>{roleLabel(user.role)}</p>
+              <h2 className="mt-1 truncate text-2xl font-semibold text-white">
+                {user.first_name} {user.last_name}
+              </h2>
+              <p className="mt-1 flex items-center gap-1.5 truncate text-sm text-cream/80">
+                <Mail size={14} aria-hidden="true" />
+                {user.email}
+              </p>
+            </div>
+            <div className="shrink-0 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-right max-[500px]:text-left">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-gold-soft">Member ID</p>
+              <p className="mt-0.5 font-mono text-sm text-white">{accountId}</p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-soft bg-surface px-6 py-4 max-[500px]:px-4">
+            <div className="flex items-center gap-2 text-sm text-muted">
+              <Camera size={15} aria-hidden="true" />
+              JPG, PNG, or WebP · max 12 MB · square works best
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <input
+                ref={photoInput}
+                className="sr-only"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                aria-label="Choose a profile picture"
+                onChange={(event) => void updatePhoto(event.currentTarget.files?.[0] ?? null)}
+              />
               <button
                 type="button"
-                className="rounded-lg border border-[#d4c4b0] bg-white px-4 py-2 text-sm font-semibold text-[#1e2d4a] hover:bg-[#f4f1ec] disabled:opacity-50"
+                className={BTN_PRIMARY}
                 disabled={photoBusy}
-                onClick={() => void updatePhoto(null)}
+                onClick={() => photoInput.current?.click()}
               >
-                Remove
+                <Camera size={15} aria-hidden="true" />
+                {photoBusy ? 'Saving…' : user.profile_image ? 'Change photo' : 'Add photo'}
               </button>
-            )}
+              {user.profile_image && (
+                <button
+                  type="button"
+                  className={BTN_GHOST}
+                  disabled={photoBusy}
+                  onClick={() => void updatePhoto(null)}
+                >
+                  <Trash2 size={15} aria-hidden="true" />
+                  Remove
+                </button>
+              )}
+            </div>
           </div>
         </section>
-        <form className="grid grid-cols-2 gap-[18px] max-[500px]:grid-cols-1" onSubmit={submit}>
-          <label>
-            First name
-            <input name="first_name" defaultValue={user!.first_name} required maxLength={80} />
-          </label>
-          <label>
-            Last name
-            <input name="last_name" defaultValue={user!.last_name} required maxLength={80} />
-          </label>
-          <label>
-            Phone number
-            <input
-              name="phone_number"
-              type="tel"
-              defaultValue={user!.phone_number.startsWith('+63') ? user!.phone_number : '+63 '}
-              placeholder="+63 917 123 4567"
-              pattern="\+63[0-9 ]{9,14}"
-              title="Use a Philippine number beginning with +63"
-              required
-              minLength={12}
-              maxLength={18}
-            />
-          </label>
-          <label>
-            Date of birth <span className="text-[#5a6578]">(optional)</span>
-            <input type="date" name="date_of_birth" defaultValue={user!.date_of_birth ?? ''} max={day()} />
-          </label>
-          <label className="col-span-full max-[500px]:col-span-auto">
-            Email
-            <input value={user!.email} disabled />
-          </label>
-          <div className="col-span-full max-[500px]:col-span-auto">
-            <button
-              className="rounded-lg border border-[#1f7a4d] bg-[#1f7a4d] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#18633e] disabled:opacity-50"
-              disabled={busy}
-            >
-              {busy ? 'Saving…' : 'Save profile'}
-            </button>
+
+        {/* Details form */}
+        <section className="rounded-2xl border border-border-soft bg-white p-6 shadow-[0_10px_28px_rgba(30,45,74,0.06)] max-[500px]:p-4">
+          <div className="mb-5 flex items-center gap-2">
+            <User size={16} className="text-gold" aria-hidden="true" />
+            <h3 className="m-0 text-lg font-semibold text-navy">Personal details</h3>
           </div>
-        </form>
+          <form className="grid grid-cols-2 gap-4 max-[560px]:grid-cols-1" onSubmit={submit}>
+            <label className="flex flex-col gap-1.5 text-sm font-semibold text-navy">
+              First name
+              <input
+                className="min-h-11 rounded-lg border border-border bg-white px-3 font-normal text-navy outline-none transition focus:border-gold focus:ring-2 focus:ring-gold/20"
+                name="first_name"
+                defaultValue={user.first_name}
+                required
+                maxLength={80}
+                autoComplete="given-name"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-semibold text-navy">
+              Last name
+              <input
+                className="min-h-11 rounded-lg border border-border bg-white px-3 font-normal text-navy outline-none transition focus:border-gold focus:ring-2 focus:ring-gold/20"
+                name="last_name"
+                defaultValue={user.last_name}
+                required
+                maxLength={80}
+                autoComplete="family-name"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-semibold text-navy">
+              Phone number
+              <input
+                className="min-h-11 rounded-lg border border-border bg-white px-3 font-normal text-navy outline-none transition focus:border-gold focus:ring-2 focus:ring-gold/20"
+                name="phone_number"
+                type="tel"
+                defaultValue={user.phone_number.startsWith('+63') ? user.phone_number : '+63 '}
+                placeholder="+63 917 123 4567"
+                pattern="\+63[0-9 ]{9,14}"
+                title="Use a Philippine number beginning with +63"
+                required
+                minLength={12}
+                maxLength={18}
+                autoComplete="tel"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-semibold text-navy">
+              Date of birth <span className="font-normal text-muted">(optional)</span>
+              <input
+                className="min-h-11 rounded-lg border border-border bg-white px-3 font-normal text-navy outline-none transition focus:border-gold focus:ring-2 focus:ring-gold/20"
+                type="date"
+                name="date_of_birth"
+                defaultValue={user.date_of_birth ?? ''}
+                max={day()}
+              />
+            </label>
+            <label className="col-span-full flex flex-col gap-1.5 text-sm font-semibold text-navy max-[560px]:col-span-auto">
+              Email
+              <input
+                className="min-h-11 rounded-lg border border-border bg-surface px-3 font-normal text-muted"
+                value={user.email}
+                disabled
+                readOnly
+              />
+              <span className="text-xs font-normal text-muted">
+                Contact the front desk to change your email.
+              </span>
+            </label>
+            <div className="col-span-full mt-1 flex flex-wrap items-center gap-3 max-[560px]:col-span-auto">
+              <button className={BTN_PRIMARY} disabled={busy}>
+                <Save size={15} aria-hidden="true" />
+                {busy ? 'Saving…' : 'Save profile'}
+              </button>
+              <Link
+                className={`${BTN_GHOST} no-underline`}
+                to="/forgot-password"
+              >
+                <KeyRound size={15} aria-hidden="true" />
+                Reset password
+              </Link>
+            </div>
+          </form>
+        </section>
       </div>
     </>
   );

@@ -278,8 +278,8 @@ trackingRouter.patch(
           await c.query('INSERT INTO notifications(user_id,reservation_id,title,message) VALUES($1,$2,$3,$4)', [
             r.user_id,
             id,
-            'Reservation rescheduled',
-            `Your hotel reservation ${r.reservation_reference} was moved to ${data.check_in}–${data.check_out}.`,
+            'Stay dates changed',
+            `${r.reservation_reference}: your hotel stay was moved to ${data.check_in}–${data.check_out}.`,
           ]);
       } else {
         const data = z.object({ reservation_date: date, start_time: time }).parse(req.body);
@@ -336,8 +336,8 @@ trackingRouter.patch(
           await c.query('INSERT INTO notifications(user_id,reservation_id,title,message) VALUES($1,$2,$3,$4)', [
             r.user_id,
             id,
-            'Reservation rescheduled',
-            `Your dining reservation ${r.reservation_reference} was moved to ${data.reservation_date} at ${data.start_time}.`,
+            'Table booking changed',
+            `${r.reservation_reference}: your table was moved to ${data.reservation_date} at ${data.start_time}.`,
           ]);
       }
     });
@@ -366,6 +366,7 @@ trackingRouter.patch(
         throw new HttpError(404, 'Reservation not found.');
       if (['cancelled', 'expired', 'no_show', 'checked_out', 'completed'].includes(r.status))
         throw new HttpError(409, 'This reservation is closed and cannot be edited.');
+      let assignmentNotice: { title: string; body: string } | null = null;
       if (r.reservation_type === 'hotel') {
         const current = (
           await c.query(
@@ -395,6 +396,11 @@ trackingRouter.patch(
           'UPDATE hotel_reservations SET room_id=$1,guest_count=$2,price_per_night=$3,special_requests=$4 WHERE reservation_id=$5',
           [roomId, guestCount, room.price_per_night, data.special_requests, id],
         );
+        if (roomId !== current.room_id)
+          assignmentNotice = {
+            title: 'Room assignment updated',
+            body: `${r.reservation_reference}: Room ${room.room_number} is now assigned to your booking.`,
+          };
       } else {
         const current = (
           await c.query('SELECT * FROM restaurant_reservations WHERE reservation_id=$1 FOR UPDATE', [id])
@@ -425,14 +431,19 @@ trackingRouter.patch(
         if (!table) throw new HttpError(409, 'No suitable table is available for the updated party size.');
         await c.query('UPDATE reservations SET contact_name=$1,contact_email=$2,contact_phone=$3,updated_at=now() WHERE id=$4', [data.contact_name, data.contact_email, data.contact_phone, id]);
         await c.query('UPDATE restaurant_reservations SET guest_count=$1,table_id=$2,special_requests=$3 WHERE reservation_id=$4', [guestCount, table.id, data.special_requests, id]);
+        if (table.id !== current.table_id)
+          assignmentNotice = {
+            title: 'Table assignment updated',
+            body: `${r.reservation_reference}: ${table.name} is now assigned to your booking.`,
+          };
       }
       await audit(c, req.user!.id, 'edit_reservation', 'reservation', id, `${r.reservation_reference}: reservation details updated.`);
-      if (r.user_id)
+      if (assignmentNotice && r.user_id)
         await c.query('INSERT INTO notifications(user_id,reservation_id,title,message) VALUES($1,$2,$3,$4)', [
           r.user_id,
           id,
-          'Reservation details updated',
-          `The front desk updated reservation ${r.reservation_reference}.`,
+          assignmentNotice.title,
+          assignmentNotice.body,
         ]);
     });
     res.json({ ok: true });
@@ -474,13 +485,6 @@ trackingRouter.post(
         id,
         `Recorded ${data.amount} via ${data.payment_method}.`,
       );
-      if (r.user_id)
-        await c.query('INSERT INTO notifications(user_id,reservation_id,title,message) VALUES($1,$2,$3,$4)', [
-          r.user_id,
-          id,
-          'Payment recorded',
-          `Payment of ${data.amount} recorded for ${r.reservation_reference}.`,
-        ]);
     });
     res.status(201).json({ ok: true });
   }),
@@ -534,13 +538,6 @@ trackingRouter.post(
         id,
         `Refund ${data.refund_amount}: ${data.refund_reason}`,
       );
-      if (r.user_id)
-        await c.query('INSERT INTO notifications(user_id,reservation_id,title,message) VALUES($1,$2,$3,$4)', [
-          r.user_id,
-          id,
-          'Refund recorded',
-          `A refund of ${data.refund_amount} was recorded for ${r.reservation_reference}.`,
-        ]);
     });
     res.status(201).json({ ok: true });
   }),

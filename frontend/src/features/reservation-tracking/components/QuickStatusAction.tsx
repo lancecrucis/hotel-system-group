@@ -5,8 +5,7 @@ import { api, send } from '../../../services/client';
 import type { Reservation } from '../../../types/models';
 import { ErrorBox, Modal } from '../../../components/ui/common';
 import { label } from '../../../utils/format';
-import { actionLabels, notificationPreview, primaryAction } from '../lib/actions';
-import { NotificationPreview } from './NotificationPreview';
+import { actionLabels, primaryAction } from '../lib/actions';
 import { BTN_PRIMARY, BTN_PRIMARY_SM } from '../../../lib/ui';
 
 export function QuickStatusAction({
@@ -25,7 +24,6 @@ export function QuickStatusAction({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   if (!action) return null;
-  const preview = notificationPreview(reservation.reservation_reference, action, note);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
@@ -72,8 +70,8 @@ export function QuickStatusAction({
               {action === 'confirmed'
                 ? `Confirm ${reservation.reservation_reference} for ${reservation.contact_name}?`
                 : `Change ${reservation.reservation_reference} to ${label(action).toLowerCase()}?`}
+              The guest will see this update on their booking.
             </p>
-            <NotificationPreview title={preview.title} message={preview.message} />
             <label className="text-sm font-semibold text-[#5a6578]">
               {action === 'cancelled' ? 'Cancellation reason' : 'Note (optional)'}
               <textarea

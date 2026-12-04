@@ -10,14 +10,11 @@ export const reservationSelect = `SELECT r.*,
   FROM reservations r`;
 
 export async function expireHolds(client: Pick<PoolClient, 'query'> = pool) {
+  // Silent: hold expiry is not a guest-facing room/table action notice.
   await client.query(`WITH expired AS (
     UPDATE reservations SET status='expired',updated_at=now() WHERE status='pending' AND hold_expires_at<=now() RETURNING *
-  ), history AS (
-    INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason)
-    SELECT id,'pending','expired','The 15-minute confirmation hold expired.' FROM expired
-  ) INSERT INTO notifications(user_id,reservation_id,title,message)
-    SELECT user_id,id,'Reservation hold expired','Your hold for ' || reservation_reference || ' expired. Please book again.' FROM expired
-    WHERE user_id IS NOT NULL`);
+  ) INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason)
+    SELECT id,'pending','expired','The 15-minute confirmation hold expired.' FROM expired`);
 }
 export async function lockedReservation(
   client: PoolClient,
@@ -42,13 +39,29 @@ export async function recordStatus(
     `INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason,changed_by) VALUES($1,$2,$3,$4,$5)`,
     [r.id, r.status || null, status, reason, actor ?? null],
   );
+  // Guest notices only for actions on the booked room/table (confirm, arrive, cancel, …).
   if (notify && r.user_id)
     await client.query(`INSERT INTO notifications(user_id,reservation_id,title,message) VALUES($1,$2,$3,$4)`, [
       r.user_id,
       r.id,
-      `Reservation ${status.replaceAll('_', ' ')}`,
+      statusMessageTitle(status),
       `${r.reservation_reference}: ${reason}`,
     ]);
+}
+
+function statusMessageTitle(status: string) {
+  const map: Record<string, string> = {
+    confirmed: 'Booking confirmed',
+    cancelled: 'Booking cancelled',
+    checked_in: 'Room check-in',
+    checked_out: 'Room checkout',
+    arrived: 'Table arrival recorded',
+    seated: 'Party seated',
+    completed: 'Dining visit completed',
+    no_show: 'Marked no-show',
+    expired: 'Booking hold expired',
+  };
+  return map[status] ?? `Booking ${status.replaceAll('_', ' ')}`;
 }
 export async function audit(
   client: Pick<PoolClient, 'query'>,

@@ -46,12 +46,6 @@ export function primaryAction(type: string, status: string, role: string) {
   );
 }
 
-/** Mirrors the guest notification the backend writes when this status is saved. */
-export function notificationPreview(reference: string, action: string, reason: string) {
-  const detail = reason.trim() || `Reservation ${action.replaceAll('_', ' ')}.`;
-  return { title: `Reservation ${action.replaceAll('_', ' ')}`, message: `${reference}: ${detail}` };
-}
-
 // ---------------------------------------------------------------------------
 // Room / housekeeping actions — single place to adjust desk room workflow.
 // `next` is the housekeeping_status sent to PATCH /hotel/rooms/:id/housekeeping.

@@ -285,13 +285,6 @@ export function MyReservationCards({
                   </button>
                 )}
                 <Link
-                  className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-white px-4 py-2 text-sm font-semibold text-navy no-underline transition-colors hover:border-navy/40 hover:bg-cream"
-                  to={`/reservations/${reservation.id}#reservation-progress`}
-                >
-                  <Clock3 size={15} aria-hidden="true" />
-                  Track Reservation
-                </Link>
-                <Link
                   className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white no-underline transition-colors hover:bg-navy-deep"
                   to={`/reservations/${reservation.id}`}
                 >
