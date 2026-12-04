@@ -171,12 +171,11 @@ function HeroSearch() {
       >
         <Popover>
           <PopoverTrigger asChild>
-            <button
+            <Button
               type="button"
-              className={cn(
-                "flex min-h-[76px] flex-col items-start justify-center gap-1.5 rounded-xl border-2 border-border px-5 text-left shadow-sm transition hover:border-navy/30",
-                !checkIn && "text-muted",
-              )}
+              size="choice"
+              variant="outline"
+              className={cn("w-full flex-col items-start justify-center gap-1.5 text-left shadow-sm hover:border-navy/30", !checkIn && "text-muted")}
             >
               <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted">
                 <CalendarDays size={13} /> Check-in
@@ -184,7 +183,7 @@ function HeroSearch() {
               <span className="text-[15px] font-semibold text-navy">
                 {checkIn ? format(checkIn, 'EEE, MMM d') : 'Pick a date'}
               </span>
-            </button>
+            </Button>
           </PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="start">
             <Calendar
@@ -198,12 +197,11 @@ function HeroSearch() {
 
         <Popover>
           <PopoverTrigger asChild>
-            <button
+            <Button
               type="button"
-              className={cn(
-                "flex min-h-[76px] flex-col items-start justify-center gap-1.5 rounded-xl border-2 border-border px-5 text-left shadow-sm transition hover:border-navy/30",
-                !checkOut && "text-muted",
-              )}
+              size="choice"
+              variant="outline"
+              className={cn("w-full flex-col items-start justify-center gap-1.5 text-left shadow-sm hover:border-navy/30", !checkOut && "text-muted")}
             >
               <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted">
                 <CalendarDays size={13} /> Check-out
@@ -211,7 +209,7 @@ function HeroSearch() {
               <span className="text-[15px] font-semibold text-navy">
                 {checkOut ? format(checkOut, 'EEE, MMM d') : 'Pick a date'}
               </span>
-            </button>
+            </Button>
           </PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="start">
             <Calendar
@@ -241,7 +239,7 @@ function HeroSearch() {
           </Select>
         </div>
 
-        <Button type="submit" size="lg" className="min-h-[64px] rounded-xl px-7 text-base">
+        <Button type="submit" size="choice" className="w-full">
           Search rooms
         </Button>
       </form>
@@ -350,7 +348,7 @@ export function Landing() {
           <div className="flex flex-wrap items-end justify-between gap-6">
             <Reveal>
               <div>
-                <p className="section-label">Stay</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">Stay</p>
                 <h2 className="mt-2 text-4xl leading-tight max-[640px]:text-3xl">Rooms made for unhurried stays</h2>
                 <p className="mt-2 max-w-[520px] text-base text-muted">
                   Real-time availability, clear pricing, and beds that actually fit your group.
@@ -390,7 +388,7 @@ export function Landing() {
                         <p className="text-xl font-semibold text-navy">{money(card.price)}</p>
                         <p className="text-xs text-muted">per night</p>
                       </div>
-                      <Button asChild className="min-h-10 px-4">
+                      <Button asChild size="sm">
                         <Link to="/rooms">View room</Link>
                       </Button>
                     </CardFooter>
@@ -461,7 +459,7 @@ export function Landing() {
         <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-12 px-8 max-[980px]:grid-cols-1 max-[820px]:px-5">
           <div>
             <Reveal>
-              <p className="section-label">Plan your visit</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">Plan your visit</p>
               <h2 className="mt-2 text-4xl leading-tight max-[640px]:text-3xl">Everything you need before you arrive</h2>
               <p className="mt-4 max-w-[460px] text-base leading-relaxed text-muted">
                 Most guests book a room in under two minutes. Prefer the table only? Dining reservations confirm instantly for available slots.

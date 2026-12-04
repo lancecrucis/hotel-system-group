@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, Link } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
@@ -16,18 +17,15 @@ import { Dining } from './features/restaurant-reservations/pages/Dining';
 import { Reservations } from './features/reservation-tracking/pages/Reservations';
 import { ReservationDetail } from './features/reservation-tracking/pages/ReservationDetail';
 import { Dashboard } from './features/reservation-tracking/pages/Dashboard';
-import { StaffRooms } from './features/reservation-tracking/pages/StaffRooms';
 import { StaffTables } from './features/reservation-tracking/pages/StaffTables';
-import { StaffCustomers } from './features/reservation-tracking/pages/StaffCustomers';
 import { StaffTransactions } from './features/reservation-tracking/pages/StaffTransactions';
 import { StaffActivity } from './features/reservation-tracking/pages/StaffActivity';
 import { WalkInReservation } from './features/reservation-tracking/pages/WalkInReservation';
 import { AdminDashboard } from './features/admin/pages/AdminDashboard';
 import { AdminReports } from './features/admin/pages/AdminReports';
+import { AdminRooms } from './features/admin/pages/AdminRooms';
 import { AdminMonitor } from './features/admin/pages/AdminMonitor';
 import { AdminTeam } from './features/admin/pages/AdminTeam';
-import { AdminAnnouncements } from './features/admin/pages/AdminAnnouncements';
-import { AdminComplaints } from './features/admin/pages/AdminComplaints';
 import { AdminSettings } from './features/admin/pages/AdminSettings';
 import { AdminActivity } from './features/admin/pages/AdminActivity';
 import { Landing } from './features/landing/pages/Landing';
@@ -117,7 +115,7 @@ function AppRoutes() {
     return (
       <div className="mx-auto my-[100px] max-w-[600px] p-6">
         <ErrorBox message="API unavailable. Start npm run dev and retry." />
-        <button onClick={() => window.location.reload()}>Retry connection</button>
+        <Button onClick={() => window.location.reload()}>Retry connection</Button>
       </div>
     );
   return (
@@ -146,9 +144,10 @@ function AppRoutes() {
           <Route path="overview" element={<Dashboard />} />
           <Route path="overview/:board" element={<Dashboard />} />
           <Route path="walk-in" element={<WalkInReservation />} />
-          <Route path="staff/rooms" element={<StaffRooms />} />
+          <Route path="staff/rooms" element={<Navigate to="/reservations" replace />} />
           <Route path="staff/tables" element={<StaffTables />} />
-          <Route path="staff/customers" element={<StaffCustomers />} />
+          {/* Keep old customer-page links working by forwarding to guest-aware reservation search. */}
+          <Route path="staff/customers" element={<Navigate to="/reservations" replace />} />
           <Route path="staff/transactions" element={<StaffTransactions />} />
           <Route path="staff/activity" element={<StaffActivity />} />
           <Route path="manage/tables" element={<Navigate to="/staff/tables" replace />} />
@@ -159,10 +158,11 @@ function AppRoutes() {
         <Route element={<Guard admin />}>
           <Route path="admin" element={<AdminDashboard />} />
           <Route path="admin/reports" element={<AdminReports />} />
+          <Route path="admin/rooms" element={<AdminRooms />} />
           <Route path="admin/monitor" element={<AdminMonitor />} />
           <Route path="admin/team" element={<AdminTeam />} />
-          <Route path="admin/announcements" element={<AdminAnnouncements />} />
-          <Route path="admin/complaints" element={<AdminComplaints />} />
+          <Route path="admin/announcements" element={<Navigate to="/admin" replace />} />
+          <Route path="admin/complaints" element={<Navigate to="/admin" replace />} />
           <Route path="admin/activity" element={<AdminActivity />} />
           <Route path="admin/settings" element={<AdminSettings />} />
         </Route>

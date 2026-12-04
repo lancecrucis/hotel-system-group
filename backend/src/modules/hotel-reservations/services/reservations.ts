@@ -38,7 +38,6 @@ export async function createHotelReservation(
   if (
     !room ||
     room.status !== 'available' ||
-    !['clean', 'inspected'].includes(room.housekeeping_status) ||
     room.capacity < data.guest_count
   )
     throw new HttpError(409, 'This room is not available for your party.');
@@ -56,10 +55,11 @@ export async function createHotelReservation(
     Number(billing.tax_rate),
     Number(billing.service_fee_rate),
   );
+  const depositAmount = Math.min(totals.total, Number(room.price_per_night));
   const initialStatus = onlinePayment ? 'pending' : 'confirmed';
   const inserted = await client.query(
-    `INSERT INTO reservations(user_id,created_by,booking_source,reservation_type,status,subtotal_amount,tax_amount,service_fee_amount,total_amount,contact_name,contact_email,contact_phone,reservation_reference,hold_expires_at)
-     VALUES($1,$2,$3,'hotel',$13,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+    `INSERT INTO reservations(user_id,created_by,booking_source,reservation_type,status,subtotal_amount,tax_amount,service_fee_amount,total_amount,deposit_amount,contact_name,contact_email,contact_phone,reservation_reference,hold_expires_at)
+     VALUES($1,$2,$3,'hotel',$14,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
     [
       staffWalkIn ? null : actor.id,
       actor.id,
@@ -68,6 +68,7 @@ export async function createHotelReservation(
       totals.tax,
       totals.serviceFee,
       totals.total,
+      depositAmount,
       data.contact_name,
       data.contact_email,
       data.contact_phone,

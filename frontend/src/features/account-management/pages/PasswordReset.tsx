@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -56,9 +57,9 @@ export function ForgotPassword() {
               onChange={(e) => setEmail(e.target.value)}
             />
           </label>
-          <button disabled={busy}>
+          <Button disabled={busy}>
             {busy ? 'Sending link…' : 'Send reset link'}
-          </button>
+          </Button>
         </form>
         <p>
           <Link to="/login">Back to login</Link>
@@ -109,7 +110,7 @@ export function ResetPassword() {
         {done ? (
           <>
             {message && <p className="text-[#5a6578]">{message}</p>}
-            <Link className="inline-flex min-h-11 items-center justify-center border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-3 font-sans font-bold text-[#ffffff] no-underline hover:bg-[#1e2d4a]" to="/login">Log in</Link>
+            <Button asChild><Link to="/login">Log in</Link></Button>
           </>
         ) : (
           <form className="flex flex-col gap-[18px]" onSubmit={submit}>
@@ -126,14 +127,16 @@ export function ResetPassword() {
                   onChange={(e) => setPassword(e.target.value)}
                   className="pr-11"
                 />
-                <button
+                <Button
                   type="button"
-                  className="absolute right-1 top-1/2 min-h-9 -translate-y-1/2 border-0 bg-transparent p-2 text-[#5a6578] hover:text-[#1e2d4a]"
+                  size="iconSm"
+                  variant="ghost"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 text-muted hover:text-navy"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
+                </Button>
               </div>
             </label>
             <label>
@@ -148,7 +151,7 @@ export function ResetPassword() {
                 onChange={(e) => setConfirm(e.target.value)}
               />
             </label>
-            <button disabled={busy || !token}>{busy ? 'Updating…' : 'Reset password'}</button>
+            <Button disabled={busy || !token}>{busy ? 'Updating…' : 'Reset password'}</Button>
           </form>
         )}
       </div>
@@ -207,7 +210,7 @@ export function VerifyEmail() {
         {message && (
           <div className="flex flex-col gap-[18px]">
             <div className="mb-5 border border-[#d4c4b0] bg-[#f4f1ec] px-[15px] py-[13px] text-[13px]"><span>{message}</span></div>
-            <Link className="inline-flex min-h-11 items-center justify-center border border-[#1e2d4a] bg-[#1e2d4a] px-5 py-3 font-sans font-bold text-[#ffffff] no-underline hover:bg-[#1e2d4a]" to="/login">Log in</Link>
+          <Button asChild><Link to="/login">Log in</Link></Button>
           </div>
         )}
         {resendMessage && <p className="text-[#5a6578]">{resendMessage}</p>}
@@ -230,7 +233,7 @@ export function VerifyEmail() {
                 onChange={(e) => setEmail(e.target.value)}
               />
             </label>
-            <button disabled={busy}>{busy ? 'Sending…' : 'Resend verification'}</button>
+            <Button disabled={busy}>{busy ? 'Sending…' : 'Resend verification'}</Button>
           </form>
         )}
         <p>

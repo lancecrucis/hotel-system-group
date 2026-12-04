@@ -53,7 +53,7 @@ export function PaymentResult() {
       >
         <div className="flex items-start justify-between gap-4 border-b border-border bg-surface px-6 py-5">
           <div>
-            <p className="section-label m-0">Reservation payment</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold m-0">Reservation payment</p>
             <h1 className="m-0 mt-1 font-sans text-xl font-semibold text-navy">
               {paid ? 'Booking confirmed' : pending ? 'Confirming your payment' : failed ? 'Payment not completed' : 'Reservation payment'}
             </h1>
@@ -64,22 +64,16 @@ export function PaymentResult() {
               </p>
             )}
           </div>
-          <Link
-            to="/rooms"
-            aria-label="Close"
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-white hover:text-navy"
-          >
-            <X size={18} />
-          </Link>
+          <Button asChild size="iconSm" variant="ghost" className="shrink-0">
+            <Link to="/rooms" aria-label="Close"><X size={18} /></Link>
+          </Button>
         </div>
 
         <div className="px-6 py-6">
           {!reference ? (
             <div className="flex flex-col items-center gap-3 text-center">
               <ErrorBox message="Missing reservation reference." />
-              <Link className="btn-primary" to="/rooms">
-                Back to rooms
-              </Link>
+              <Button asChild><Link to="/rooms">Back to rooms</Link></Button>
             </div>
           ) : query.loading && !query.data ? (
             <Loading />
@@ -118,15 +112,15 @@ export function PaymentResult() {
                         <dt className="text-muted">Amount paid</dt>
                         <dd className="m-0 font-semibold text-navy">{money(payment.amount)}</dd>
                       </div>
+                      <div className="flex justify-between gap-3 py-1">
+                        <dt className="text-muted">Remaining at property</dt>
+                        <dd className="m-0 font-semibold text-navy">{money(Math.max(0, Number(reservation.total_amount) - Number(payment.amount)))}</dd>
+                      </div>
                     </dl>
                   )}
                   <div className="mt-1 flex w-full flex-col gap-2.5">
-                    <Link className="btn-navy w-full" to={`/reservations/${reservation?.id ?? ''}`}>
-                      View my reservation
-                    </Link>
-                    <Link className="btn-ghost w-full" to="/rooms">
-                      Back to rooms
-                    </Link>
+                    <Button asChild variant="secondary" className="w-full"><Link to={`/reservations/${reservation?.id ?? ''}`}>View my reservation</Link></Button>
+                    <Button asChild variant="outline" className="w-full"><Link to="/rooms">Back to rooms</Link></Button>
                   </div>
                 </div>
               )}
@@ -147,16 +141,12 @@ export function PaymentResult() {
                   </p>
                   <div className="mt-1 flex w-full flex-col gap-2.5">
                     {payment.payment_link_url && (
-                      <a className="btn-primary w-full" href={payment.payment_link_url}>
-                        Complete payment
-                      </a>
+                      <Button asChild className="w-full"><a href={payment.payment_link_url}>Complete payment</a></Button>
                     )}
                     <Button variant="outline" onClick={() => query.reload()}>
                       <RotateCw size={15} /> Check again
                     </Button>
-                    <Link className="btn-ghost w-full" to="/rooms">
-                      Back to rooms
-                    </Link>
+                    <Button asChild variant="outline" className="w-full"><Link to="/rooms">Back to rooms</Link></Button>
                   </div>
                   <p className="m-0 text-[11px] text-muted">Status refreshes automatically every few seconds.</p>
                 </div>
@@ -173,9 +163,7 @@ export function PaymentResult() {
                     <strong className="text-navy">No charge was made.</strong>
                   </p>
                   <div className="mt-1 flex w-full flex-col gap-2.5">
-                    <Link className="btn-primary w-full" to="/rooms">
-                      Book another stay
-                    </Link>
+                    <Button asChild className="w-full"><Link to="/rooms">Book another stay</Link></Button>
                   </div>
                 </div>
               )}

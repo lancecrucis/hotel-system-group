@@ -18,9 +18,7 @@ export interface Room {
   bed_type: string;
   bed_count: number;
   status: string;
-  housekeeping_status: 'clean' | 'inspected' | 'dirty' | 'cleaning' | 'out_of_order';
-  housekeeping_notes: string;
-  housekeeping_updated_at: string;
+  front_desk_status?: string;
   image_url: string;
   has_wifi: boolean;
   breakfast_included: boolean;
@@ -39,6 +37,7 @@ export interface Reservation {
   reservation_type: 'hotel' | 'restaurant';
   status: string;
   total_amount: string;
+  deposit_amount: string;
   subtotal_amount: string;
   tax_amount: string;
   service_fee_amount: string;
@@ -55,7 +54,8 @@ export interface Reservation {
     room_number: string;
     room_type: string;
     image_url: string;
-    housekeeping_status: string;
+    room_id: string;
+    room_status: string;
     check_in: string;
     check_out: string;
     guest_count: number;
@@ -78,6 +78,21 @@ export interface Reservation {
     seated_at: string | null;
     completed_at: string | null;
   } | null;
+}
+export interface HotelOperations {
+  today: string;
+  arrivals: Reservation[];
+  occupied: Reservation[];
+  departures: Reservation[];
+  needs_cleaning: Array<{
+    id: string;
+    room_number: string;
+    room_type: string;
+    contact_name: string | null;
+    reservation_reference: string | null;
+    checked_out_at: string | null;
+  }>;
+  room_counts: Record<string, number>;
 }
 export interface HotelSettings {
   check_in_time: string;
@@ -108,6 +123,19 @@ export interface Payment {
   transaction_reference: string;
   paid_at: string;
 }
+export interface RefundTicket {
+  id: string;
+  reservation_id: string;
+  ticket_reference: string;
+  requested_amount: string;
+  refund_reason: string;
+  status: 'requested' | 'processing' | 'completed' | 'declined';
+  external_reference: string;
+  review_note: string;
+  requested_at: string;
+  processed_at: string | null;
+  allocations: { payment_id: string; amount: string }[];
+}
 export interface Refund {
   id: string;
   payment_id: string;
@@ -127,6 +155,7 @@ export interface Detail {
   }[];
   payments: Payment[];
   refunds: Refund[];
+  refund_tickets: RefundTicket[];
   allowed_actions: string[];
 }
 export interface Settings {

@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import type { ReactNode } from 'react';
 import { label } from '../../../utils/format';
 import { actionDescriptions, actionLabels, allowedActions } from '../lib/actions';
@@ -17,6 +18,8 @@ export function OperationsActions({
   footer,
   onStatus,
   utilityActions = [],
+  disabledStatuses = [],
+  statusDescriptions = {},
 }: {
   title?: string;
   eyebrow?: string;
@@ -34,9 +37,36 @@ export function OperationsActions({
     onClick: () => void;
     disabled?: boolean;
   }>;
+  disabledStatuses?: string[];
+  statusDescriptions?: Record<string, string>;
 }) {
   const statuses = allowedActions(reservationType, status, role);
   if (!statuses.length && !utilityActions.length) return null;
+  const mainStatuses = statuses.filter((statusKey) => statusKey !== 'cancelled' && statusKey !== 'no_show');
+  const extraStatuses = statuses.filter((statusKey) => statusKey === 'cancelled' || statusKey === 'no_show');
+
+  const renderStatus = (statusKey: string) => {
+    const destructive = statusKey === 'cancelled' || statusKey === 'no_show';
+    const positive = ['confirmed', 'checked_in', 'checked_out', 'arrived', 'seated', 'completed'].includes(statusKey);
+    return (
+      <Button
+        key={statusKey}
+        type="button"
+        size="lg"
+        variant={destructive ? 'outline' : positive ? 'default' : 'secondary'}
+        disabled={busy || disabledStatuses.includes(statusKey)}
+        className={`w-full justify-start whitespace-normal text-left ${destructive ? 'border-danger text-danger hover:bg-danger-bg' : ''}`}
+        onClick={() => onStatus(statusKey)}
+      >
+        <span>
+          <strong className="block text-sm font-semibold">{actionLabels[statusKey] ?? label(statusKey)}</strong>
+          <small className={`mt-0.5 block text-xs ${destructive ? 'text-danger' : positive ? 'text-white/90' : 'text-muted'}`}>
+            {statusDescriptions[statusKey] ?? actionDescriptions[statusKey] ?? 'Update this reservation status.'}
+          </small>
+        </span>
+      </Button>
+    );
+  };
 
   return (
     <section
@@ -51,48 +81,26 @@ export function OperationsActions({
         <p className="mb-0 mt-1.5 text-sm leading-relaxed text-[#5a6578]">{intro}</p>
       </div>
       <div className="grid gap-2.5">
-        {utilityActions.map((action) => (
-          <button
-            key={action.key}
-            type="button"
-            className="flex min-h-12 items-center justify-start rounded-lg border border-[#d4c4b0] bg-white px-4 py-2.5 text-left text-[#1e2d4a] transition-colors hover:border-[#b08d57] hover:bg-[#faf9f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed disabled:opacity-50"
-            disabled={busy || action.disabled}
-            onClick={action.onClick}
-          >
-            <span>
-              <strong className="block text-sm font-semibold">{action.title}</strong>
-              <small className="mt-0.5 block text-xs text-[#5a6578]">{action.description}</small>
-            </span>
-          </button>
-        ))}
-        {statuses.map((statusKey) => {
-          const destructive = statusKey === 'cancelled' || statusKey === 'no_show';
-          const positive = ['confirmed', 'checked_in', 'checked_out', 'arrived', 'seated', 'completed'].includes(statusKey);
-          return (
-            <button
-              key={statusKey}
-              type="button"
-              disabled={busy}
-              className={`flex min-h-12 items-center justify-start rounded-lg border px-4 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed disabled:opacity-50 ${
-                destructive
-                  ? 'border-danger bg-white text-danger hover:bg-danger-bg'
-                  : positive
-                    ? 'border-gold bg-gold text-white hover:bg-gold-hover'
-                    : 'border-border bg-white text-navy hover:bg-cream'
-              }`}
-              onClick={() => onStatus(statusKey)}
-            >
-              <span>
-                <strong className="block text-sm font-semibold">
-                  {actionLabels[statusKey] ?? label(statusKey)}
-                </strong>
-                <small className={`mt-0.5 block text-xs ${destructive ? 'text-danger' : positive ? 'text-white/90' : 'text-muted'}`}>
-                  {actionDescriptions[statusKey] ?? 'Update this reservation status.'}
-                </small>
-              </span>
-            </button>
-          );
-        })}
+        {mainStatuses.map(renderStatus)}
+        {(utilityActions.length > 0 || extraStatuses.length > 0) && (
+          <div className="grid gap-2.5 border-t border-border-soft pt-3 sm:grid-cols-2">
+              {utilityActions.map((action) => (
+                <Button
+                  key={action.key}
+                  type="button"
+                  size="lg"
+                  variant="outline"
+                  className="w-full justify-start whitespace-normal text-left"
+                  disabled={busy || action.disabled}
+                  onClick={action.onClick}
+                >
+                  <strong className="block text-sm font-semibold">{action.title}</strong>
+                  <small className="mt-0.5 block text-xs text-muted">{action.description}</small>
+                </Button>
+              ))}
+              {extraStatuses.map(renderStatus)}
+          </div>
+        )}
       </div>
       {footer && <div className="mt-4 border-t border-[#e8edf5] pt-3 text-xs text-[#5a6578]">{footer}</div>}
     </section>

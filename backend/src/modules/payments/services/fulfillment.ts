@@ -3,6 +3,7 @@ import { pool } from '../../../config/database.js';
 import { transaction } from '../../../shared/utils/transaction.js';
 import { recordStatus } from '../../reservation-tracking/repositories/reservations.js';
 import { roomAvailable } from '../../hotel-reservations/repositories/rooms.js';
+import { createTerminalRefundTicket } from '../../reservation-tracking/services/refunds.js';
 
 const CHANNEL_PAYMENT_METHOD: Record<string, string> = {
   GCASH: 'gcash',
@@ -115,7 +116,14 @@ export async function markPaymentSessionPaid(
           c,
           reservation,
           'cancelled',
-          'Payment was received, but these dates were no longer available. Contact the front desk to arrange your refund.',
+          'Payment arrived after the room dates were released. A refund ticket was created.',
+        );
+        await createTerminalRefundTicket(
+          c,
+          reservation.id,
+          reservation.user_id,
+          'cancelled',
+          'Payment arrived after the room dates were released.',
         );
       }
       return { handled: true as const, conflict: true as const };
@@ -140,7 +148,7 @@ export async function markPaymentSessionPaid(
     if (!invoice.rowCount) {
       await c.query(
         `INSERT INTO invoices(reservation_id,invoice_number,subtotal_amount,tax_amount,service_fee_amount,total_amount,status,paid_at)
-         VALUES($1,$2,$3,$4,$5,$6,'paid',now())`,
+         VALUES($1,$2,$3,$4,$5,$6,$7,CASE WHEN $7='paid' THEN now() ELSE NULL END)`,
         [
           reservation.id,
           `INV-${reservation.reservation_reference.replace(/[^A-Za-z0-9]/g, '')}`,
@@ -148,16 +156,18 @@ export async function markPaymentSessionPaid(
           reservation.tax_amount,
           reservation.service_fee_amount,
           reservation.total_amount,
+          Number(session.amount) >= Number(reservation.total_amount) ? 'paid' : 'issued',
         ],
       );
     } else if (invoice.rows[0].status !== 'paid') {
       await c.query(
-        `UPDATE invoices SET subtotal_amount=$1,tax_amount=$2,service_fee_amount=$3,total_amount=$4,status='paid',paid_at=now() WHERE id=$5`,
+        `UPDATE invoices SET subtotal_amount=$1,tax_amount=$2,service_fee_amount=$3,total_amount=$4,status=$5,paid_at=CASE WHEN $5='paid' THEN now() ELSE NULL END WHERE id=$6`,
         [
           reservation.subtotal_amount,
           reservation.tax_amount,
           reservation.service_fee_amount,
           reservation.total_amount,
+          Number(session.amount) >= Number(reservation.total_amount) ? 'paid' : 'issued',
           invoice.rows[0].id,
         ],
       );

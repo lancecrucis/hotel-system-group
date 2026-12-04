@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
@@ -93,6 +94,7 @@ export function RoomDetailsModal({
   const tax = roundMoney(subtotal * (taxRate / 100));
   const serviceFee = roundMoney(subtotal * (serviceFeeRate / 100));
   const total = roundMoney(subtotal + tax + serviceFee);
+  const deposit = Math.min(total, Number(room.price_per_night));
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -163,34 +165,40 @@ export function RoomDetailsModal({
               />
               {gallery.length > 1 && (
                 <div className="absolute bottom-3 right-3 flex items-center gap-1 rounded-full border border-white/70 bg-white/95 px-1.5 py-1 text-xs font-semibold text-navy shadow-sm backdrop-blur">
-                  <button
-                    className="grid h-8 w-8 place-items-center rounded-full border-0 bg-transparent p-0 text-navy hover:bg-cream"
+                  <Button
+                    size="iconSm"
+                    variant="ghost"
+                    className="rounded-full text-navy"
                     type="button"
                     aria-label="Previous photo"
                     onClick={() => setPhoto((photo - 1 + gallery.length) % gallery.length)}
                   >
                     <ChevronLeft size={18} />
-                  </button>
+                  </Button>
                   <span className="min-w-10 text-center">
                     {photo + 1} / {gallery.length}
                   </span>
-                  <button
-                    className="grid h-8 w-8 place-items-center rounded-full border-0 bg-transparent p-0 text-navy hover:bg-cream"
+                  <Button
+                    size="iconSm"
+                    variant="ghost"
+                    className="rounded-full text-navy"
                     type="button"
                     aria-label="Next photo"
                     onClick={() => setPhoto((photo + 1) % gallery.length)}
                   >
                     <ChevronRight size={18} />
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
             <div className="mt-3 flex gap-2 overflow-x-auto px-0.5 pb-1" aria-label="Room photos">
               {gallery.map((image, index) => (
-                <button
+                <Button
                   type="button"
                   key={`${image}-${index}`}
-                  className={`h-[62px] w-[86px] shrink-0 overflow-hidden rounded-lg border-2 bg-surface p-0 transition-opacity ${
+                  size="media"
+                  variant="outline"
+                  className={`shrink-0 overflow-hidden rounded-lg border-2 bg-surface transition-opacity ${
                     photo === index ? 'border-navy' : 'border-transparent opacity-70 hover:opacity-100'
                   }`}
                   aria-label={`Show room photo ${index + 1}`}
@@ -206,14 +214,14 @@ export function RoomDetailsModal({
                       event.currentTarget.src = roomImage(room);
                     }}
                   />
-                </button>
+                </Button>
               ))}
             </div>
 
             <div className="pt-5">
               <div className="mb-3 flex items-start justify-between gap-4">
                 <div>
-                  <p className="section-label mb-1">La Illustrada Hotel</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold mb-1">La Illustrada Hotel</p>
                   <h3 className="m-0 font-sans text-[25px] font-semibold leading-tight text-navy">{room.room_type}</h3>
                 </div>
                 <span className="shrink-0 rounded-full border border-border bg-surface px-3 py-1.5 text-[11px] font-semibold text-muted">
@@ -287,12 +295,8 @@ export function RoomDetailsModal({
               the details to your email and notifications.
             </p>
             <div className="mt-2 flex flex-wrap justify-center gap-3">
-              <Link className="btn-navy" to={`/reservations/${created.id}`}>
-                View my reservation
-              </Link>
-              <Link className="btn-ghost" to="/rooms" onClick={onClose}>
-                Back to rooms
-              </Link>
+              <Button asChild variant="secondary"><Link to={`/reservations/${created.id}`}>View my reservation</Link></Button>
+              <Button asChild variant="outline"><Link to="/rooms" onClick={onClose}>Back to rooms</Link></Button>
             </div>
           </div>
         ) : (
@@ -339,7 +343,7 @@ export function RoomDetailsModal({
                 <label className="mt-4 flex flex-col gap-1.5 text-xs font-semibold text-muted">
                   Guests
                   <select
-                    className="field font-medium"
+                    className="min-h-11 w-full rounded-lg border border-border bg-white px-3.5 py-2 text-sm font-medium text-ink focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
                     value={guests}
                     onChange={(event) => setGuests(Number(event.target.value))}
                   >
@@ -390,13 +394,13 @@ export function RoomDetailsModal({
                 <p className="my-2 text-[11px] text-muted">
                   {dateLabel(stay.checkIn)} – {stay.checkOut ? dateLabel(stay.checkOut) : 'Select check-out'}
                 </p>
-                <button
+                <Button
                   type="submit"
-                  className="btn-primary mt-1 w-full"
+                  className="mt-1 w-full"
                   disabled={!hasCompleteStay || availability.loading || !available}
                 >
                   Continue <ArrowRight size={16} />
-                </button>
+                </Button>
               </>
             )}
 
@@ -408,7 +412,7 @@ export function RoomDetailsModal({
                       Who’s checking in?
                     </h3>
                     <p className="mb-0 mt-1 text-sm text-muted">We’ll send the booking confirmation here.</p>
-                    <div className="mt-4 grid grid-cols-2 gap-3 max-[500px]:grid-cols-1 [&_label]:text-xs [&_label]:font-semibold [&_label]:text-muted [&_input]:field [&_textarea]:field">
+                    <div className="mt-4 grid grid-cols-2 gap-3 max-[500px]:grid-cols-1 [&_label]:text-xs [&_label]:font-semibold [&_label]:text-muted [&_input]:min-h-11 [&_input]:w-full [&_input]:rounded-lg [&_input]:border [&_input]:border-border [&_input]:bg-white [&_input]:px-3.5 [&_input]:py-2 [&_input]:text-sm [&_input]:text-ink [&_textarea]:min-h-11 [&_textarea]:w-full [&_textarea]:rounded-lg [&_textarea]:border [&_textarea]:border-border [&_textarea]:bg-white [&_textarea]:px-3.5 [&_textarea]:py-2 [&_textarea]:text-sm [&_textarea]:text-ink">
                       <ContactFields value={contact} onChange={setContact} />
                     </div>
                     <div className="mt-5 border-t border-border pt-4" aria-labelledby="guest-rules-title">
@@ -497,7 +501,7 @@ export function RoomDetailsModal({
                       <div className="mt-3 flex items-end justify-between gap-3 border-t border-border pt-3">
                         <div>
                           <p className="m-0 text-[10px] font-semibold uppercase tracking-[.1em] text-muted">
-                            Total due now
+                            Total stay estimate
                           </p>
                           <p className="m-0 mt-0.5 text-[11px] text-muted">Philippine pesos</p>
                         </div>
@@ -507,14 +511,13 @@ export function RoomDetailsModal({
 
                     <div className="rounded-xl border border-border bg-surface p-4">
                       <p className="m-0 text-xs font-semibold uppercase tracking-wide text-muted">
-                        Payment — full amount due now
+                        Payment — one-night deposit
                       </p>
                       <div className="mt-2 flex items-center gap-2 text-sm font-semibold text-navy">
                         <CreditCard size={15} /> Pay online to confirm your booking
                       </div>
                       <p className="m-0 mt-1 text-xs leading-relaxed text-muted">
-                        GCash, Maya, QR Ph, or credit/debit card on Xendit’s secure checkout. The room is confirmed the
-                        moment payment completes — there is no pay-later option.
+                        Pay {money(deposit)} through Xendit to confirm your booking. The remaining {money(Math.max(0, total - deposit))} is due at the property before checkout.
                       </p>
                       <p className="m-0 mt-3 flex items-start gap-1.5 rounded-lg bg-navy px-3 py-2 text-[11px] leading-relaxed text-cream">
                         <ShieldCheck size={14} className="mt-0.5 shrink-0 text-gold-soft" />
@@ -527,9 +530,9 @@ export function RoomDetailsModal({
 
                 <ErrorBox message={error} />
                 <div className="mt-5 flex items-center justify-between gap-3 max-[500px]:flex-col-reverse max-[500px]:items-stretch">
-                  <button
+                  <Button
                     type="button"
-                    className="btn-ghost"
+                    variant="outline"
                     disabled={busy}
                     onClick={() => {
                       setError('');
@@ -537,11 +540,11 @@ export function RoomDetailsModal({
                     }}
                   >
                     Back
-                  </button>
-                  <button type="submit" className="btn-primary" disabled={busy || !available}>
+                  </Button>
+                  <Button type="submit" disabled={busy || !available}>
                     {busy ? 'Redirecting to secure payment…' : `Pay & book — ${money(total)}`}
                     {!busy && <ArrowRight size={16} />}
-                  </button>
+                  </Button>
                 </div>
               </>
             )}

@@ -1,14 +1,15 @@
+import { Button } from '@/components/ui/button';
 import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { X, AlertCircle, CheckCircle2, Inbox } from 'lucide-react';
 import { label } from '../../utils/format';
 export function Badge({ status }: { status: string }) {
   // Green = active/done, amber = waiting, red = closed — matches staff status groups.
-  const tone = ['confirmed', 'completed', 'checked_in', 'checked_out', 'seated', 'paid', 'inspected', 'clean', 'arrived'].includes(status)
+  const tone = ['confirmed', 'completed', 'checked_in', 'checked_out', 'seated', 'paid', 'arrived', 'occupied'].includes(status)
     ? 'border-success/35 bg-success-bg text-success'
-    : ['pending', 'refunded', 'partially_refunded', 'cleaning', 'dirty'].includes(status)
+    : ['pending', 'requested', 'processing', 'needs_preparation', 'reserved', 'refunded', 'partially_refunded'].includes(status)
       ? 'border-gold/40 bg-gold/10 text-navy'
-      : ['cancelled', 'no_show', 'maintenance', 'expired', 'out_of_order'].includes(status)
+      : ['cancelled', 'no_show', 'maintenance', 'inactive', 'declined', 'expired'].includes(status)
         ? 'border-danger/30 bg-danger-bg text-danger'
         : status === 'admin' || status === 'hotel_staff' || status === 'restaurant_staff' || status === 'customer'
           ? 'border-border bg-white text-navy'
@@ -17,7 +18,7 @@ export function Badge({ status }: { status: string }) {
 }
 export function ErrorBox({ message }: { message: string }) {
   return message ? (
-    <div className="mb-5 flex items-start gap-2.5 overflow-wrap-anywhere rounded-lg border border-danger/30 bg-danger-bg px-[15px] py-[13px] text-[13px] text-danger" role="alert">
+    <div className="mb-5 flex items-start gap-2.5 break-words rounded-lg border border-danger/30 bg-danger-bg px-[15px] py-[13px] text-[13px] text-danger" role="alert">
       <AlertCircle size={18} />
       <span>{message}</span>
     </div>
@@ -85,9 +86,9 @@ export function Modal({
     <dialog ref={ref} className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[600px] overflow-y-auto rounded-xl border border-border bg-white p-6 text-navy shadow-[0_22px_70px_rgba(30,45,74,.18)] backdrop:bg-[rgba(18,26,44,.55)] ${className ?? ''}`} onCancel={onClose} aria-labelledby={id}>
       <div className="mb-[22px] flex items-center justify-between gap-[15px]">
         <h2 className="m-0 font-sans text-xl font-semibold text-navy" id={id}>{title}</h2>
-        <button className="min-h-9 rounded-lg border-0 bg-transparent p-2 text-muted hover:bg-cream hover:text-navy" onClick={onClose} aria-label="Close dialog">
+        <Button size="iconSm" variant="ghost" className="text-muted hover:bg-cream hover:text-navy" onClick={onClose} aria-label="Close dialog">
           <X size={20} />
-        </button>
+        </Button>
       </div>
       {children}
     </dialog>

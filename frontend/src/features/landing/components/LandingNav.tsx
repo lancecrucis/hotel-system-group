@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
@@ -41,7 +42,7 @@ export function LandingNav() {
     <>
       <header
         className={cn(
-          'site-nav sticky top-0 z-50 border-b border-white/10 transition-shadow duration-300',
+          'bg-navy text-cream shadow-[0_8px_28px_rgba(18,26,44,0.12)] sticky top-0 z-50 border-b border-white/10 transition-shadow duration-300',
           scrolled && 'shadow-[0_14px_36px_rgba(18,26,44,0.3)]',
         )}
       >
@@ -62,24 +63,24 @@ export function LandingNav() {
             <Link className="hidden text-sm font-medium text-cream/85 transition hover:text-white max-[900px]:inline-flex" to="/login">
               Sign in
             </Link>
-            <Link className="btn-primary min-h-10 px-4 max-[900px]:hidden" to="/rooms">
-              Book now
-            </Link>
-            <button
+            <Button asChild size="sm" className="max-[900px]:hidden"><Link to="/rooms">Book now</Link></Button>
+            <Button
               type="button"
-              className="grid h-11 w-11 place-items-center rounded-lg text-cream hover:bg-white/10 max-[900px]:inline-flex hidden"
+              size="icon"
+              variant="ghost"
+              className="hidden text-cream hover:bg-white/10 max-[900px]:inline-flex"
               aria-expanded={open}
               aria-label={open ? 'Close menu' : 'Open menu'}
               onClick={() => setOpen(!open)}
             >
               {open ? <X size={20} /> : <Menu size={20} />}
-            </button>
+            </Button>
           </div>
         </div>
       </header>
 
       {open && (
-        <div className="site-nav fixed inset-x-0 top-[72px] z-40 max-h-[calc(100vh-72px)] overflow-y-auto border-t border-white/10 px-5 py-4 shadow-2xl">
+        <div className="bg-navy text-cream shadow-[0_8px_28px_rgba(18,26,44,0.12)] fixed inset-x-0 top-[72px] z-40 max-h-[calc(100vh-72px)] overflow-y-auto border-t border-white/10 px-5 py-4 shadow-2xl">
           <nav className="grid gap-1" aria-label="Mobile">
             {links.map((link) => (
               <Link
@@ -93,15 +94,9 @@ export function LandingNav() {
             ))}
           </nav>
           <div className="mt-4 grid gap-2">
-            <Link className="btn-primary w-full" to="/rooms" onClick={() => setOpen(false)}>
-              Book now
-            </Link>
-            <Link className="btn-secondary w-full" to="/login" onClick={() => setOpen(false)}>
-              Sign in
-            </Link>
-            <Link className="btn-secondary w-full" to="/register" onClick={() => setOpen(false)}>
-              Create account
-            </Link>
+            <Button asChild className="w-full"><Link to="/rooms" onClick={() => setOpen(false)}>Book now</Link></Button>
+            <Button asChild variant="inverse" className="w-full"><Link to="/login" onClick={() => setOpen(false)}>Sign in</Link></Button>
+            <Button asChild variant="inverse" className="w-full"><Link to="/register" onClick={() => setOpen(false)}>Create account</Link></Button>
           </div>
         </div>
       )}

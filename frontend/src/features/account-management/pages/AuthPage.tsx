@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -189,14 +190,16 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                   placeholder={register ? undefined : 'Password'}
                   className={`!min-h-0 !w-full !border-0 !bg-transparent !p-[10px_42px_10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none ${register ? '' : '!pl-[44px]'} [&:-webkit-autofill]:!bg-white [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#ffffff_inset]`}
                 />
-                <button
+                <Button
                   type="button"
-                  className="absolute right-1 top-1/2 min-h-9 -translate-y-1/2 border-0 bg-transparent p-2 text-[#5a6578] hover:text-[#1e2d4a]"
+                  size="iconSm"
+                  variant="ghost"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 text-muted hover:text-navy"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
+                </Button>
               </div>
             </label>
             {register && (
@@ -217,14 +220,16 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                       onChange={(e) => setConfirm(e.target.value)}
                       autoComplete="new-password"
                     />
-                    <button
+                    <Button
                       type="button"
-                      className="absolute right-1 top-1/2 min-h-9 -translate-y-1/2 border-0 bg-transparent p-2 text-[#5a6578] hover:text-[#1e2d4a]"
+                      size="iconSm"
+                      variant="ghost"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 text-muted hover:text-navy"
                       onClick={() => setShowPassword(!showPassword)}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
                     >
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
+                    </Button>
                   </div>
                 </label>
               </>
@@ -237,9 +242,9 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                 <Link className="text-xs text-[#1e2d4a] underline underline-offset-2" to="/forgot-password">Forgot password</Link>
               </div>
             )}
-            <button className="min-h-10 w-full rounded-lg border-0 bg-[#1e2d4a] px-4 py-2 font-sans text-lg font-bold text-[#ffffff] hover:bg-[#1e2d4a]" type="submit" disabled={busy}>
+            <Button className="w-full font-sans text-lg" type="submit" disabled={busy}>
               {busy ? (register ? 'Creating account…' : 'Logging in…') : register ? 'Create account' : 'Login'}
-            </button>
+            </Button>
           </form>
         )}
         {!register && !success && (
@@ -248,10 +253,12 @@ export function AuthPage({ register = false }: { register?: boolean }) {
               <div className="absolute bottom-14 right-0 grid w-40 gap-1 border border-[#d4c4b0] bg-white p-2 shadow-[0_12px_28px_rgba(30,45,74,.16)]" role="menu" aria-label="Choose a demo account">
                 <span className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[.12em] text-[#8c8174]">Demo account</span>
                 {(['guest', 'hotel', 'restaurant', 'admin'] as const).map((role) => (
-                  <button
+                  <Button
                     key={role}
                     type="button"
-                    className="min-h-8 rounded px-2 text-left text-xs font-medium text-[#1e2d4a] hover:bg-[#f4f1ec]"
+                    size="sm"
+                    variant="ghost"
+                    className="min-h-8 justify-start rounded px-2 text-left text-navy"
                     role="menuitem"
                     onClick={() => {
                       setEmail(`${role}@example.com`);
@@ -261,20 +268,22 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                     }}
                   >
                     {role === 'guest' ? 'Guest' : role === 'hotel' ? 'Hotel desk' : role === 'restaurant' ? 'Restaurant desk' : 'Admin'}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
-            <button
+            <Button
               type="button"
-              className="grid h-10 w-10 place-items-center rounded-full border border-[#d4c4b0] bg-white/80 text-[11px] font-semibold text-[#6f665d] shadow-[0_8px_20px_rgba(30,45,74,.12)] hover:bg-white"
+              size="icon"
+              variant="outline"
+              className="rounded-full bg-white/80 text-[11px] font-semibold text-[#6f665d] shadow-[0_8px_20px_rgba(30,45,74,.12)] hover:bg-white"
               aria-expanded={demoOpen}
               aria-haspopup="menu"
               aria-label="Choose a demo account"
               onClick={() => setDemoOpen((open) => !open)}
             >
               Demo
-            </button>
+            </Button>
           </div>
         )}
         <p className="mt-3 text-center font-sans text-sm text-[#1e2d4a]">

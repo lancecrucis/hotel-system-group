@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronLeft, Filter, Plus, Search } from 'lucide-react';
@@ -94,8 +95,8 @@ export function Reservations() {
             <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
             <input
               className="min-h-11 w-full rounded-lg border border-border bg-white pl-10 pr-3 text-sm text-navy placeholder:text-muted focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
-              aria-label="Search by reference or guest name"
-              placeholder="Reference or guest name"
+              aria-label="Search by reference, guest name, email, or phone"
+              placeholder="Reference, guest, email, or phone"
               value={filters.search}
               onChange={(e) => setFilters({ ...filters, search: e.target.value })}
             />
@@ -135,15 +136,12 @@ export function Reservations() {
           </label>
         )}
 
-        <button
-          className={[
-            'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#1f7a4d] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#18633e]',
-            isCustomer ? '' : 'max-[900px]:col-span-2 max-[500px]:col-span-1',
-          ].join(' ')}
+        <Button
+          className={`w-full ${isCustomer ? '' : 'max-[900px]:col-span-2 max-[500px]:col-span-1'}`}
         >
           <Search size={16} aria-hidden="true" />
           Apply
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -156,39 +154,36 @@ export function Reservations() {
             <div className="overflow-hidden rounded-2xl border border-border-soft bg-white shadow-sm">
               <header className="flex items-center justify-between gap-3 border-b border-border-soft px-2 py-1.5">
                 <div className="flex min-w-0 items-center gap-1">
-                  <button
+                  <Button
                     type="button"
+                    size="icon"
+                    variant="ghost"
                     onClick={goBack}
                     aria-label="Go back"
-                    className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full text-navy transition-colors hover:bg-cream"
+                    className="shrink-0 cursor-pointer rounded-full"
                   >
                     <ChevronLeft size={22} aria-hidden="true" />
-                  </button>
+                  </Button>
                   <h1 className="m-0 truncate text-[17px] font-semibold tracking-tight text-navy">
                     My Reservations
                   </h1>
                 </div>
                 <div className="flex items-center gap-0.5">
-                  <button
+                  <Button
                     type="button"
+                    size="icon"
+                    variant="ghost"
                     onClick={() => setSearchOpen((open) => !open)}
                     aria-label="Search reservations"
                     aria-expanded={searchOpen}
-                    className="relative grid h-10 w-10 cursor-pointer place-items-center rounded-full text-navy transition-colors hover:bg-cream"
+                    className="relative cursor-pointer rounded-full"
                   >
                     <Search size={19} aria-hidden="true" />
                     {searchApplied && !searchOpen && (
                       <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" />
                     )}
-                  </button>
-                  <Link
-                    to="/rooms"
-                    aria-label="New booking"
-                    title="New booking"
-                    className="grid h-10 w-10 place-items-center rounded-full text-navy transition-colors hover:bg-cream"
-                  >
-                    <Plus size={20} aria-hidden="true" />
-                  </Link>
+                  </Button>
+                  <Button asChild size="icon" variant="ghost"><Link to="/rooms" aria-label="New booking" title="New booking"><Plus size={20} aria-hidden="true" /></Link></Button>
                 </div>
               </header>
 
@@ -219,7 +214,7 @@ export function Reservations() {
           </>
         ) : (
           <>
-            <header className="flex flex-wrap items-end justify-between gap-5">
+            <header>
               <div>
                 <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-gold">Reservations desk</p>
                 <h1 className="m-0 text-[34px] font-semibold leading-tight tracking-tight text-navy max-[650px]:text-[29px]">
@@ -233,13 +228,6 @@ export function Reservations() {
                       : 'Search and manage hotel stays and dining reservations.'}
                 </p>
               </div>
-              <Link
-                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-gold px-5 py-2.5 text-sm font-semibold text-white no-underline transition-colors hover:bg-gold-hover max-[650px]:w-full"
-                to="/walk-in"
-              >
-                <Plus size={17} aria-hidden="true" />
-                New walk-in
-              </Link>
             </header>
             {searchForm}
           </>

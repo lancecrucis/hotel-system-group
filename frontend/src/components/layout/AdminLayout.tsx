@@ -1,17 +1,15 @@
+import { Button } from '@/components/ui/button';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
 import {
   BarChart3,
-  Building2,
+  BedDouble,
   History,
   LayoutDashboard,
   LogOut,
-  Megaphone,
   Menu,
   Monitor,
   Settings,
-  ShieldCheck,
-  TriangleAlert,
   Users,
   X,
 } from 'lucide-react';
@@ -30,10 +28,9 @@ type NavItem = {
 const NAV: NavItem[] = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/admin/reports', label: 'Reports', icon: BarChart3 },
+  { to: '/admin/rooms', label: 'Rooms', icon: BedDouble },
   { to: '/admin/monitor', label: 'Monitor', icon: Monitor },
   { to: '/admin/team', label: 'Team accounts', icon: Users },
-  { to: '/admin/announcements', label: 'Announcements', icon: Megaphone },
-  { to: '/admin/complaints', label: 'Complaints', icon: TriangleAlert },
   { to: '/admin/activity', label: 'Staff activity', icon: History },
   { to: '/admin/settings', label: 'Settings', icon: Settings },
 ];
@@ -52,15 +49,13 @@ export function AdminLayout() {
 
   const sidebar = (
     <div className="flex h-full flex-col bg-navy-deep text-cream">
-      <div className="flex items-center gap-3 border-b border-white/10 px-5 py-5">
-        <Link to="/admin" className="flex min-w-0 items-center gap-2 no-underline">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-gold text-white">
-            <ShieldCheck size={18} aria-hidden="true" />
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-semibold text-white">Admin command</span>
-            <span className="block truncate text-[11px] text-gold-soft">La Illustrada</span>
-          </span>
+      <div className="flex items-center border-b border-white/10 px-5 py-5">
+        <Link to="/admin" className="flex min-w-0 items-center no-underline">
+          <img
+            className="block w-[132px] max-w-full"
+            src="/images/login%20elements/logo%20title%20white%20navbar.png"
+            alt="La Illustrada"
+          />
         </Link>
       </div>
       <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Admin">
@@ -77,7 +72,7 @@ export function AdminLayout() {
                   cn(
                     'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium no-underline transition-colors',
                     isActive
-                      ? 'bg-navy-mid text-white shadow-[inset_3px_0_0_0_var(--color-gold)]'
+                      ? 'bg-navy-mid text-white'
                       : 'text-cream/75 hover:bg-white/5 hover:text-white',
                   )
                 }
@@ -88,18 +83,6 @@ export function AdminLayout() {
             </li>
           ))}
         </ul>
-        <div className="mt-4 border-t border-white/10 px-1 pt-4">
-          <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-gold-soft">
-            Operations override
-          </p>
-          <NavLink
-            to="/overview"
-            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-cream/70 no-underline hover:bg-white/5 hover:text-white"
-          >
-            <Building2 size={17} aria-hidden="true" />
-            Staff operations
-          </NavLink>
-        </div>
       </nav>
       <div className="border-t border-white/10 px-4 py-4">
         <Link
@@ -125,71 +108,64 @@ export function AdminLayout() {
             <span className="block truncate text-[11px] text-cream/60">Administrator</span>
           </span>
         </Link>
-        <button
+        <Button
           type="button"
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm font-semibold text-cream transition hover:bg-white/10"
+          size="sm"
+          variant="inverse"
+          className="w-full"
           onClick={() => {
             void logout().catch((e) => setError(e.message));
           }}
         >
           <LogOut size={15} aria-hidden="true" />
           Sign out
-        </button>
+        </Button>
       </div>
     </div>
   );
 
   return (
     <div className="min-h-screen bg-cream text-navy">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[256px] lg:block">{sidebar}</aside>
+      <aside className="print:hidden fixed inset-y-0 left-0 z-30 hidden w-[248px] lg:block">{sidebar}</aside>
       {open && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <button
+        <div className="print:hidden fixed inset-0 z-40 lg:hidden">
+          <Button
             type="button"
-            className="absolute inset-0 bg-navy-deep/50"
+            variant="ghost"
+            className="absolute inset-0 h-full w-full rounded-none bg-navy-deep/50 p-0 hover:bg-navy-deep/50"
             aria-label="Close menu"
             onClick={() => setOpen(false)}
           />
-          <aside className="absolute inset-y-0 left-0 w-[268px] shadow-2xl">{sidebar}</aside>
+          <aside className="absolute inset-y-0 left-0 w-[260px] shadow-2xl">{sidebar}</aside>
         </div>
       )}
-      <div className="lg:pl-[256px]">
-        <header className="sticky top-0 z-20 border-b border-border-soft bg-white/95 backdrop-blur">
+      <div className="lg:pl-[248px]">
+        <header className="print:hidden sticky top-0 z-20 border-b border-border-soft bg-white/95 backdrop-blur">
           <div className="flex min-h-[60px] items-center justify-between gap-3 px-4 py-2 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
-              <button
+              <Button
                 type="button"
-                className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-white text-navy lg:hidden"
+                size="icon"
+                variant="outline"
+                className="lg:hidden"
                 aria-label={open ? 'Close menu' : 'Open menu'}
                 onClick={() => setOpen(!open)}
               >
                 {open ? <X size={18} /> : <Menu size={18} />}
-              </button>
+              </Button>
               <div className="min-w-0">
                 <p className="m-0 truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">
                   Admin panel
                 </p>
-                <p className="m-0 truncate text-sm font-semibold text-navy">
-                  Manage · Monitor · Coordinate
-                </p>
+                <p className="m-0 truncate text-sm font-semibold text-navy">Business oversight</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <span className="hidden rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-gold sm:inline">
-                <Megaphone size={11} className="mr-1 inline" aria-hidden="true" />
-                Oversight
-              </span>
               <NotificationBell />
-              <Link
-                to="/profile"
-                className="hidden items-center gap-2 rounded-lg border border-border bg-white px-3 py-2 text-xs font-semibold text-navy no-underline hover:bg-surface sm:inline-flex"
-              >
-                Profile
-              </Link>
             </div>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-[1320px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8 [&_label:not([class*'flex-row'])]:flex [&_label:not([class*'flex-row'])]:flex-col [&_label:not([class*'flex-row'])]:gap-1.5">
+        <main className="mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8 print:mx-0 print:max-w-none print:p-0 [&_label:not(.flex-row)]:flex [&_label:not(.flex-row)]:flex-col [&_label:not(.flex-row)]:gap-1.5">
           <ErrorBox message={error} />
           <Outlet />
         </main>

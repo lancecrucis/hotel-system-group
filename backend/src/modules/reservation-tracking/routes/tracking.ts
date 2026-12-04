@@ -17,10 +17,11 @@ import { roomAvailable, validateStay } from '../../hotel-reservations/repositori
 import { calculateHotelTotals } from '../../hotel-reservations/services/billing.js';
 import { peakOccupancy, minutes, clock, tableFree, type DiningTable, type TableBooking } from '../../restaurant-reservations/repositories/capacity.js';
 import { fitsOperatingHours } from '../../restaurant-reservations/repositories/dining.js';
+import { createTerminalRefundTicket } from '../services/refunds.js';
 
 export const trackingRouter = Router();
 trackingRouter.use(
-  ['/reservations', '/notifications', '/dashboard', '/users', '/activity', '/customers', '/transactions'],
+  ['/reservations', '/notifications', '/dashboard', '/users', '/activity', '/transactions'],
   requireUser,
 );
 
@@ -54,28 +55,6 @@ trackingRouter.get(
       [desk],
     );
     res.json({ activity: result.rows });
-  }),
-);
-
-trackingRouter.get(
-  '/customers',
-  requireStaff,
-  route(async (req, res) => {
-    const desk = deskTypeOf(req.user!.role);
-    const result = await pool.query(
-      `SELECT u.id,u.first_name,u.last_name,u.email,u.phone_number,
-              count(r.id)::int AS reservation_count,
-              max(r.created_at) AS last_booking_at,
-              count(r.id) FILTER (WHERE r.status IN ('pending','confirmed','checked_in','arrived','seated'))::int AS active_count
-       FROM users u
-       JOIN reservations r ON r.user_id=u.id
-       WHERE ($1::text IS NULL OR r.reservation_type=$1)
-       GROUP BY u.id,u.first_name,u.last_name,u.email,u.phone_number
-       ORDER BY last_booking_at DESC
-       LIMIT 500`,
-      [desk],
-    );
-    res.json({ customers: result.rows });
   }),
 );
 
@@ -121,7 +100,7 @@ trackingRouter.get(
     const result = await pool.query(
       `${reservationSelect} WHERE ($1::uuid IS NULL OR r.user_id=$1)
     AND ($2='all' OR r.reservation_type=$2) AND ($3='all' OR r.status=$3)
-    AND ($4='' OR r.reservation_reference ILIKE '%'||$4||'%' OR r.contact_name ILIKE '%'||$4||'%') ORDER BY r.created_at DESC LIMIT 500`,
+    AND ($4='' OR r.reservation_reference ILIKE '%'||$4||'%' OR r.contact_name ILIKE '%'||$4||'%' OR r.contact_email ILIKE '%'||$4||'%' OR r.contact_phone ILIKE '%'||$4||'%') ORDER BY r.created_at DESC LIMIT 500`,
       [req.user!.role === 'customer' ? req.user!.id : null, type, filter.status, filter.search],
     );
     res.json({ reservations: result.rows });
@@ -140,7 +119,7 @@ trackingRouter.get(
     if (!reservation) throw new HttpError(404, 'Reservation not found.');
     if (req.user!.role !== 'customer' && !canManageType(req.user!.role, reservation.reservation_type))
       throw new HttpError(404, 'Reservation not found.');
-    const [history, payments, refunds] = await Promise.all([
+    const [history, payments, refunds, refundTickets] = await Promise.all([
       pool.query(
         'SELECT h.*,u.first_name AS changed_by_name FROM reservation_status_history h LEFT JOIN users u ON u.id=h.changed_by WHERE reservation_id=$1 ORDER BY changed_at,id',
         [id],
@@ -150,12 +129,20 @@ trackingRouter.get(
         'SELECT f.* FROM refunds f JOIN payments p ON p.id=f.payment_id WHERE p.reservation_id=$1 ORDER BY f.created_at',
         [id],
       ),
+      pool.query(
+        `SELECT t.*,coalesce(json_agg(json_build_object('payment_id',a.payment_id,'amount',a.amount))
+          FILTER (WHERE a.payment_id IS NOT NULL),'[]') AS allocations
+         FROM refund_tickets t LEFT JOIN refund_ticket_allocations a ON a.ticket_id=t.id
+         WHERE t.reservation_id=$1 GROUP BY t.id ORDER BY t.requested_at`,
+        [id],
+      ),
     ]);
     res.json({
       reservation,
       history: history.rows,
       payments: payments.rows,
       refunds: refunds.rows,
+      refund_tickets: refundTickets.rows,
       allowed_actions: allowedActions(reservation.reservation_type, reservation.status, req.user!.role),
     });
   }),
@@ -217,31 +204,31 @@ trackingRouter.patch(
         if (req.user!.role === 'customer' || !data.reason.trim())
           throw new HttpError(400, 'Hotel check-in starts at 3:00 PM. Staff must record an early check-in approval note.');
       }
-      if (
-        data.status === 'no_show' &&
-        visit.day === current.day &&
-        minutes(current.time) <
-          minutes(r.reservation_type === 'hotel' ? policy.check_in_time : visit.time) +
-            Number(policy.no_show_grace_minutes)
-      )
-        throw new HttpError(400, `The no-show grace period has not passed yet (${policy.no_show_grace_minutes} minutes).`);
-      if (data.status === 'cancelled' && req.user!.role === 'customer' && r.status !== 'pending') {
-        const cutoff =
-          r.reservation_type === 'hotel'
-            ? (
-                await c.query(
-                  `SELECT (h.check_in + s.check_in_time - (s.cancellation_notice_hours * interval '1 hour')) <= timezone('Asia/Taipei', now()) AS closed
-                   FROM hotel_reservations h CROSS JOIN hotel_settings s WHERE h.reservation_id=$1`,
-                  [id],
-                )
-              ).rows[0]
-            : (
-                await c.query(
-                  `SELECT (d.reservation_date + d.start_time - (s.cancellation_notice_hours * interval '1 hour')) <= timezone('Asia/Taipei', now()) AS closed
-                   FROM restaurant_reservations d CROSS JOIN restaurant_settings s WHERE d.reservation_id=$1`,
-                  [id],
-                )
-              ).rows[0];
+      if (data.status === 'no_show') {
+        const grace = r.reservation_type === 'hotel'
+          ? await c.query(
+              `SELECT timezone('Asia/Taipei',now()) >=
+                (h.check_in + s.check_in_time + (s.no_show_grace_minutes * interval '1 minute')) AS passed
+               FROM hotel_reservations h CROSS JOIN hotel_settings s WHERE h.reservation_id=$1`,
+              [id],
+            )
+          : await c.query(
+              `SELECT timezone('Asia/Taipei',now()) >=
+                (d.reservation_date + d.start_time + (s.no_show_grace_minutes * interval '1 minute')) AS passed
+               FROM restaurant_reservations d CROSS JOIN restaurant_settings s WHERE d.reservation_id=$1`,
+              [id],
+            );
+        if (!grace.rows[0]?.passed)
+          throw new HttpError(400, `The no-show grace period has not passed yet (${policy.no_show_grace_minutes} minutes).`);
+      }
+      if (data.status === 'cancelled' && req.user!.role === 'customer' && r.status !== 'pending' && r.reservation_type === 'restaurant') {
+        const cutoff = (
+          await c.query(
+            `SELECT (d.reservation_date + d.start_time - (s.cancellation_notice_hours * interval '1 hour')) <= timezone('Asia/Taipei', now()) AS closed
+             FROM restaurant_reservations d CROSS JOIN restaurant_settings s WHERE d.reservation_id=$1`,
+            [id],
+          )
+        ).rows[0];
         if (cutoff?.closed) throw new HttpError(409, 'The cancellation deadline has passed. Please contact the front desk.');
       }
       if (req.user!.role === 'customer' && visit.day < current.day)
@@ -257,9 +244,9 @@ trackingRouter.patch(
       if (data.status === 'checked_in') {
         const roomId = (await c.query('SELECT room_id FROM hotel_reservations WHERE reservation_id=$1', [id])).rows[0].room_id;
         await c.query('SELECT id FROM rooms WHERE id=$1 FOR UPDATE', [roomId]);
-        const roomState = (await c.query('SELECT status,housekeeping_status FROM rooms WHERE id=$1', [roomId])).rows[0];
-        if (!['clean', 'inspected'].includes(roomState.housekeeping_status))
-          throw new HttpError(409, 'The room must be cleaned and inspected before check-in.');
+        const roomState = (await c.query('SELECT status FROM rooms WHERE id=$1', [roomId])).rows[0];
+        if (roomState.status !== 'available')
+          throw new HttpError(409, 'The assigned room is unavailable.');
         const occupied = await c.query(
           "SELECT 1 FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id WHERE h.room_id=$1 AND r.status='checked_in' AND r.id<>$2",
           [roomId, id],
@@ -288,10 +275,7 @@ trackingRouter.patch(
         );
       if (data.status === 'checked_out' && r.reservation_type === 'hotel') {
         const roomId = (await c.query('SELECT room_id FROM hotel_reservations WHERE reservation_id=$1', [id])).rows[0].room_id;
-        await c.query(
-          "UPDATE rooms SET housekeeping_status='dirty',housekeeping_notes='Checkout requires room turnover.',housekeeping_updated_at=now() WHERE id=$1",
-          [roomId],
-        );
+        await c.query("UPDATE rooms SET status='needs_preparation' WHERE id=$1 AND status='available'", [roomId]);
         const invoice = (await c.query('SELECT id FROM invoices WHERE reservation_id=$1 FOR UPDATE', [id])).rows[0];
         if (invoice) {
           await c.query(
@@ -307,6 +291,8 @@ trackingRouter.patch(
       }
       const reason = data.reason || `Reservation ${data.status.replaceAll('_', ' ')}.`;
       await recordStatus(c, r, data.status, reason, req.user!.id);
+      if (r.reservation_type === 'hotel' && (data.status === 'cancelled' || data.status === 'no_show'))
+        await createTerminalRefundTicket(c, id, req.user!.id, data.status, reason);
       if (req.user!.role !== 'customer')
         await audit(
           c,
@@ -458,8 +444,8 @@ trackingRouter.patch(
         if (r.status === 'checked_in' && (roomId !== current.room_id || guestCount !== current.guest_count))
           throw new HttpError(409, 'Room assignment and guest count cannot change after check-in.');
         const room = (await c.query('SELECT * FROM rooms WHERE id=$1 FOR UPDATE', [roomId])).rows[0];
-        if (!room || room.status !== 'available' || !['clean', 'inspected'].includes(room.housekeeping_status) || room.capacity < guestCount)
-          throw new HttpError(409, 'The selected room is not ready or cannot fit this party.');
+        if (!room || room.status !== 'available' || room.capacity < guestCount)
+          throw new HttpError(409, 'The selected room is unavailable or cannot fit this party.');
         if (r.status !== 'checked_in' && !(await roomAvailable(c, roomId, current.check_in, current.check_out, id)))
           throw new HttpError(409, 'The selected room is not available for these dates.');
         const billing = (await c.query('SELECT tax_rate,service_fee_rate FROM hotel_settings WHERE id=1 FOR UPDATE')).rows[0];
@@ -568,57 +554,69 @@ trackingRouter.post(
     res.status(201).json({ ok: true });
   }),
 );
-trackingRouter.post(
-  '/reservations/:id/refunds',
+trackingRouter.patch(
+  '/refund-tickets/:id',
   requireStaff,
   route(async (req, res) => {
     const id = uuid.parse(req.params.id);
     const data = z
-      .object({ payment_id: uuid, refund_amount: money, refund_reason: text(1000).min(3) })
+      .object({ status: z.enum(['processing', 'completed', 'declined']), external_reference: text(120).default(''), note: text(1000).default('') })
       .parse(req.body);
-    await transaction(async (c) => {
-      const r = await lockedReservation(c, id, req.user);
+    const ticket = await transaction(async (c) => {
+      const current = (await c.query('SELECT * FROM refund_tickets WHERE id=$1 FOR UPDATE', [id])).rows[0];
+      if (!current) throw new HttpError(404, 'Refund ticket not found.');
+      const r = await lockedReservation(c, current.reservation_id, req.user);
       if (!canManageType(req.user!.role, r.reservation_type))
         throw new HttpError(404, 'Reservation not found.');
-      if (!['cancelled', 'checked_out', 'completed', 'no_show'].includes(r.status))
-        throw new HttpError(409, 'Finish or cancel the reservation before recording a refund.');
-      const p = (
-        await c.query('SELECT * FROM payments WHERE id=$1 AND reservation_id=$2 FOR UPDATE', [
-          data.payment_id,
-          id,
-        ])
-      ).rows[0];
-      if (!p) throw new HttpError(404, 'Payment not found.');
-      const prior = (
-        await c.query('SELECT coalesce(sum(refund_amount),0) AS n FROM refunds WHERE payment_id=$1', [p.id])
-      ).rows[0];
-      const remaining = Math.round(Number(p.amount) * 100) - Math.round(Number(prior.n) * 100);
-      if (Math.round(data.refund_amount * 100) > remaining)
-        throw new HttpError(409, 'Refund exceeds the unrefunded payment amount.');
-      await c.query(
-        'INSERT INTO refunds(payment_id,refund_amount,refund_reason,refund_reference,processed_by) VALUES($1,$2,$3,$4,$5)',
-        [
-          p.id,
-          data.refund_amount,
-          data.refund_reason,
-          `REF-${randomBytes(6).toString('hex').toUpperCase()}`,
-          req.user!.id,
-        ],
+      if (!['requested', 'processing'].includes(current.status))
+        throw new HttpError(409, 'This refund ticket has already been closed.');
+      if (data.status === 'processing' && current.status !== 'requested')
+        throw new HttpError(409, 'This ticket is already being processed.');
+      if (data.status === 'completed' && data.external_reference.trim().length < 3)
+        throw new HttpError(400, 'Enter the bank or payment-provider refund reference.');
+      if (data.status === 'declined' && data.note.trim().length < 3)
+        throw new HttpError(400, 'Add a short reason for declining this refund ticket.');
+
+      if (data.status === 'completed') {
+        const allocations = (await c.query(
+          `SELECT a.payment_id,a.amount,p.amount AS paid FROM refund_ticket_allocations a
+           JOIN payments p ON p.id=a.payment_id WHERE a.ticket_id=$1 FOR UPDATE OF p`, [id],
+        )).rows;
+        for (const [index, allocation] of allocations.entries()) {
+          const prior = (await c.query('SELECT coalesce(sum(refund_amount),0) AS amount FROM refunds WHERE payment_id=$1', [allocation.payment_id])).rows[0];
+          if (Math.round((Number(prior.amount) + Number(allocation.amount)) * 100) > Math.round(Number(allocation.paid) * 100))
+            throw new HttpError(409, 'This ticket exceeds the payment amount still refundable.');
+          await c.query(
+            `INSERT INTO refunds(payment_id,refund_amount,refund_reason,refund_reference,processed_by)
+             VALUES($1,$2,$3,$4,$5)`,
+            [allocation.payment_id, allocation.amount, current.refund_reason, `${current.ticket_reference}-${index + 1}`, req.user!.id],
+          );
+          const newRefunded = Number(prior.amount) + Number(allocation.amount);
+          await c.query('UPDATE payments SET payment_status=$1,updated_at=now() WHERE id=$2', [
+            Math.round(newRefunded * 100) >= Math.round(Number(allocation.paid) * 100) ? 'refunded' : 'partially_refunded',
+            allocation.payment_id,
+          ]);
+        }
+      }
+      const updated = (await c.query(
+        `UPDATE refund_tickets SET status=$1,reviewed_by=$2,external_reference=$3,review_note=$4,
+         processed_at=CASE WHEN $1='completed' THEN now() ELSE processed_at END,updated_at=now()
+         WHERE id=$5 RETURNING *`,
+        [data.status, req.user!.id, data.external_reference, data.note, id],
+      )).rows[0];
+      const message = data.status === 'completed'
+        ? `Refund ${current.ticket_reference} has been returned. Reference: ${data.external_reference}.`
+        : data.status === 'declined'
+          ? `Refund ${current.ticket_reference} was declined. ${data.note}`
+          : `Refund ${current.ticket_reference} is being processed. It is expected within 24 hours.`;
+      if (r.user_id) await c.query(
+        'INSERT INTO notifications(user_id,reservation_id,title,message) VALUES($1,$2,$3,$4)',
+        [r.user_id, r.id, data.status === 'completed' ? 'Refund completed' : data.status === 'declined' ? 'Refund request update' : 'Refund processing', message],
       );
-      await c.query('UPDATE payments SET payment_status=$1,updated_at=now() WHERE id=$2', [
-        Math.round(data.refund_amount * 100) === remaining ? 'refunded' : 'partially_refunded',
-        p.id,
-      ]);
-      await audit(
-        c,
-        req.user!.id,
-        'record_refund',
-        'reservation',
-        id,
-        `Refund ${data.refund_amount}: ${data.refund_reason}`,
-      );
+      await audit(c, req.user!.id, 'refund_ticket_update', 'reservation', r.id, `${current.ticket_reference}: ${data.status}. ${data.note}`);
+      return updated;
     });
-    res.status(201).json({ ok: true });
+    res.json({ ticket });
   }),
 );
 trackingRouter.get(
@@ -671,7 +669,6 @@ trackingRouter.get(
     (CASE WHEN $1::text IS NULL OR $1='restaurant' THEN (SELECT coalesce(sum(d.guest_count),0) FROM restaurant_reservations d JOIN reservations r ON r.id=d.reservation_id WHERE d.reservation_date=CURRENT_DATE AND r.status IN ('confirmed','arrived','seated')) ELSE 0 END)::integer AS diners,
     ((SELECT coalesce(sum(p.amount),0) FROM payments p JOIN reservations pr ON pr.id=p.reservation_id WHERE p.paid_at::date=CURRENT_DATE AND ($1::text IS NULL OR pr.reservation_type=$1))
      -(SELECT coalesce(sum(f.refund_amount),0) FROM refunds f JOIN payments p ON p.id=f.payment_id JOIN reservations pr ON pr.id=p.reservation_id WHERE f.processed_at::date=CURRENT_DATE AND ($1::text IS NULL OR pr.reservation_type=$1))) AS receipts,
-    (CASE WHEN $1::text IS NULL OR $1='hotel' THEN (SELECT count(*) FROM rooms WHERE housekeeping_status IN ('dirty','cleaning')) ELSE 0 END)::integer AS needs_cleaning,
     CURRENT_DATE::text AS today`,
       [desk],
     );
@@ -685,7 +682,7 @@ trackingRouter.get(
     res.json({
       users: (
         await pool.query(
-          'SELECT id,role,first_name,last_name,email,phone_number,created_at FROM users ORDER BY created_at DESC LIMIT 500',
+          "SELECT id,role,first_name,last_name,email,phone_number,created_at FROM users WHERE role IN ('admin','hotel_staff','restaurant_staff') ORDER BY created_at DESC LIMIT 500",
         )
       ).rows,
     });
@@ -697,7 +694,7 @@ trackingRouter.patch(
   route(async (req, res) => {
     const id = uuid.parse(req.params.id),
       data = z
-        .object({ role: z.enum(['customer', 'hotel_staff', 'restaurant_staff', 'admin']) })
+        .object({ role: z.enum(['hotel_staff', 'restaurant_staff', 'admin']) })
         .parse(req.body);
     if (id === req.user!.id) throw new HttpError(400, 'You cannot change your own role.');
     await transaction(async (c) => {

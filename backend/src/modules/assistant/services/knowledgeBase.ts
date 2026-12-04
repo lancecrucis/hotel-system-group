@@ -11,7 +11,7 @@ export const knowledgeBase: KnowledgeChunk[] = [
     id: 'overview',
     title: 'Hotel overview',
     keywords: ['hotel', 'illustrada', 'la illustrada', 'about', 'stay', 'location', 'what is'],
-    body: 'LA Illustrada is a hotel and restaurant reservation prototype. Guests can browse rooms, book hotel stays, and book dining tables online. Reception staff manage arrivals, payments, and housekeeping. Prices are shown in Philippine pesos (₱).',
+    body: 'LA Illustrada is a hotel and restaurant reservation system. Guests can browse rooms, book hotel stays, and book dining tables online. Reception staff manage bookings, guest arrivals, payments, and room readiness. Prices are shown in Philippine pesos (₱).',
   },
   {
     id: 'checkin',
@@ -29,13 +29,13 @@ export const knowledgeBase: KnowledgeChunk[] = [
     id: 'booking-flow',
     title: 'How booking works',
     keywords: ['book', 'booking', 'reserve', 'reservation', 'confirm', 'how to'],
-    body: 'Online room bookings are confirmed immediately after the guest reviews the confirmation card and clicks Confirm booking. Confirming a room booking does not require payment. Cancelled and completed bookings cannot be brought back.',
+    body: 'To confirm an online room booking, pay the first-night deposit through the secure checkout. The remaining stay balance is due at the property before checkout. Cancelled and completed bookings cannot be brought back.',
   },
   {
     id: 'payment',
     title: 'Payments',
     keywords: ['pay', 'payment', 'card', 'gcash', 'cash', 'price', 'cost', 'bill'],
-    body: 'There is no online payment in this system. No cards, no GCash, no automatic charging. Payments and refunds are staff records for cash, bank transfer, or card terminal only. The app does not move money. Dining bills are not part of this system.',
+    body: 'Online room bookings collect a first-night deposit through Xendit. The remaining stay balance is paid at the property by cash, bank transfer, or card terminal and recorded by staff. Payment receipts are available on the reservation. Refund requests receive a ticket; staff return money through the original payment channel and record the completed return. The guest is notified that processing is expected within 24 hours. Dining bills are paid at the restaurant.',
   },
   {
     id: 'restaurant',
@@ -47,7 +47,7 @@ export const knowledgeBase: KnowledgeChunk[] = [
     id: 'cancellation',
     title: 'Cancellation',
     keywords: ['cancel', 'cancellation', 'refund', 'change'],
-    body: 'Customers can cancel their own hotel reservations through the assistant or reservations page when rules allow. A refund only records that money was returned outside the system. Past stays and some statuses cannot be cancelled online; contact reception for those cases.',
+    body: 'Guests may cancel before check-in, including inside the 24-hour cutoff. Before the cutoff, eligible amounts paid are returned. Inside the cutoff or for a no-show, up to one night’s room charge is retained; any eligible remainder gets a refund ticket. The booking is shown as refunded only after staff record that the money was returned. Contact reception if a past stay needs review.',
   },
   {
     id: 'rooms',

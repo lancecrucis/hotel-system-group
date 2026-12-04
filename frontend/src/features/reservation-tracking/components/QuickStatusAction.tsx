@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useAuth } from '../../../app/providers/AuthContext';
@@ -6,7 +7,6 @@ import type { Reservation } from '../../../types/models';
 import { ErrorBox, Modal } from '../../../components/ui/common';
 import { label } from '../../../utils/format';
 import { actionLabels, primaryAction } from '../lib/actions';
-import { BTN_PRIMARY, BTN_PRIMARY_SM } from '../../../lib/ui';
 
 export function QuickStatusAction({
   reservation,
@@ -43,11 +43,10 @@ export function QuickStatusAction({
   }
   return (
     <>
-      <button
+      <Button
         type="button"
-        className={
-          className ?? `${BTN_PRIMARY_SM} rounded-lg`
-        }
+        size="sm"
+        className={className}
         disabled={busy}
         onClick={() => {
           setError('');
@@ -56,7 +55,7 @@ export function QuickStatusAction({
         }}
       >
         {actionLabels[action] ?? label(action)}
-      </button>
+      </Button>
       {open && (
         <Modal
           title={actionLabels[action] ?? label(action)}
@@ -69,6 +68,10 @@ export function QuickStatusAction({
             <p className="text-sm leading-relaxed text-[#5a6578]">
               {action === 'confirmed'
                 ? `Confirm ${reservation.reservation_reference} for ${reservation.contact_name}?`
+                : action === 'checked_in'
+                  ? `Check in ${reservation.contact_name} to Room ${reservation.hotel?.room_number}? The room will be marked occupied.`
+                  : action === 'checked_out'
+                    ? `Check out ${reservation.contact_name} from Room ${reservation.hotel?.room_number}? The room will move to Needs cleaning. Any unpaid balance must be settled first.`
                 : `Change ${reservation.reservation_reference} to ${label(action).toLowerCase()}?`}
               The guest will see this update on their booking.
             </p>
@@ -89,12 +92,12 @@ export function QuickStatusAction({
                 }
               />
             </label>
-            <button
-              className={`${BTN_PRIMARY} w-full rounded-lg disabled:cursor-not-allowed disabled:opacity-50`}
+            <Button
+              className="w-full"
               disabled={busy}
             >
               {busy ? 'Saving…' : actionLabels[action]}
-            </button>
+            </Button>
           </form>
         </Modal>
       )}

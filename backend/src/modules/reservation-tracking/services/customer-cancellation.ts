@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg';
 import { HttpError, text, uuid } from '../../../shared/utils/http.js';
 import { lockedReservation, recordStatus, reservationSelect } from '../repositories/reservations.js';
 import { allowedActions } from './status.js';
+import { createTerminalRefundTicket } from './refunds.js';
 
 export const customerCancellationInput = {
   reservation_id: uuid,
@@ -26,16 +27,6 @@ export async function prepareCustomerHotelCancellation(
   const current = (await client.query("SELECT CURRENT_DATE::text AS day")).rows[0];
   if (reservation.hotel?.check_in < current.day)
     throw new HttpError(400, 'Please contact reception to change a past reservation.');
-  if (reservation.status !== 'pending') {
-    const cutoff = (
-      await client.query(
-        `SELECT (h.check_in + s.check_in_time - (s.cancellation_notice_hours * interval '1 hour')) <= timezone('Asia/Taipei', now()) AS closed
-         FROM hotel_reservations h CROSS JOIN hotel_settings s WHERE h.reservation_id=$1`,
-        [reservation.id],
-      )
-    ).rows[0];
-    if (cutoff?.closed) throw new HttpError(409, 'The cancellation deadline has passed. Please contact the front desk.');
-  }
   return reservation;
 }
 
@@ -59,21 +50,11 @@ export async function cancelCustomerHotelReservation(
   ).rows[0];
   const current = (await client.query("SELECT CURRENT_DATE::text AS day")).rows[0];
   if (visit?.day < current.day) throw new HttpError(400, 'Please contact reception to change a past reservation.');
-  if (reservation.status !== 'pending') {
-    const cutoff = (
-      await client.query(
-        `SELECT (h.check_in + s.check_in_time - (s.cancellation_notice_hours * interval '1 hour')) <= timezone('Asia/Taipei', now()) AS closed
-         FROM hotel_reservations h CROSS JOIN hotel_settings s WHERE h.reservation_id=$1`,
-        [reservationId],
-      )
-    ).rows[0];
-    if (cutoff?.closed) throw new HttpError(409, 'The cancellation deadline has passed. Please contact the front desk.');
-  }
-
   await client.query(
     `UPDATE reservations SET status='cancelled',updated_at=now(),hold_expires_at=NULL,cancelled_at=now(),cancellation_reason=$1 WHERE id=$2`,
     [reason, reservationId],
   );
   await recordStatus(client, reservation, 'cancelled', reason, userId);
+  await createTerminalRefundTicket(client, reservationId, userId, 'cancelled', reason);
   return (await client.query(`${reservationSelect} WHERE r.id=$1`, [reservationId])).rows[0];
 }

@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -109,24 +110,28 @@ export function WalkInReservation() {
         </div>
         <div className="flex gap-1 rounded-lg border border-[#d4c4b0] bg-[#f4f1ec] p-1 max-[650px]:w-full" role="group" aria-label="Reservation type">
           {(!fixedType || fixedType === 'hotel') && (
-            <button
+            <Button
               type="button"
-              className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg border-0 bg-transparent px-4 py-2 text-sm font-semibold text-[#5a6578] transition-colors ${type === 'hotel' ? 'bg-[#1f7a4d] text-white shadow-sm' : 'hover:bg-[#e8edf5]'}`}
+              size="tab"
+              variant={type === 'hotel' ? 'default' : 'ghost'}
+              className="flex-1"
               aria-pressed={type === 'hotel'}
               onClick={() => switchType('hotel')}
             >
               <BedDouble size={18} aria-hidden="true" /> Hotel
-            </button>
+            </Button>
           )}
           {(!fixedType || fixedType === 'restaurant') && (
-            <button
+            <Button
               type="button"
-              className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg border-0 bg-transparent px-4 py-2 text-sm font-semibold text-[#5a6578] transition-colors ${type === 'restaurant' ? 'bg-[#1f7a4d] text-white shadow-sm' : 'hover:bg-[#e8edf5]'}`}
+              size="tab"
+              variant={type === 'restaurant' ? 'default' : 'ghost'}
+              className="flex-1"
               aria-pressed={type === 'restaurant'}
               onClick={() => switchType('restaurant')}
             >
               <UtensilsCrossed size={18} aria-hidden="true" /> Restaurant
-            </button>
+            </Button>
           )}
         </div>
       </header>
@@ -282,9 +287,9 @@ export function WalkInReservation() {
           </dl>
           <div className="mb-4 flex items-center gap-2 rounded-lg border border-dashed border-[#b08d57] bg-[#f4f1ec] p-3 text-xs text-[#1e2d4a]"><Check size={16} aria-hidden="true" /><span>This walk-in will be confirmed immediately.</span></div>
           <ErrorBox message={error} />
-          <button className="w-full rounded-lg border border-[#1f7a4d] bg-[#1f7a4d] px-5 py-3 font-sans text-sm font-semibold text-white transition-colors hover:bg-[#18633e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy || (type === 'hotel' ? !selectedRoom : !selectedTime)}>
+          <Button className="w-full" disabled={busy || (type === 'hotel' ? !selectedRoom : !selectedTime)}>
             {busy ? 'Creating reservation…' : 'Create confirmed reservation'}
-          </button>
+          </Button>
           <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-[#5a6578]"><Users size={14} aria-hidden="true" /> Your staff account will be recorded as the creator.</p>
         </aside>
       </form>

@@ -1,26 +1,21 @@
-import { Link } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import {
-  Ban,
   BedDouble,
-  CalendarCheck,
-  Check,
   Clock,
-  LogIn,
-  LogOut,
-  Plus,
-  Sparkles,
+  Brush,
   UtensilsCrossed,
   Users,
-  Wallet,
 } from 'lucide-react';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useQuery } from '../../../hooks/useQuery';
-import type { Reservation } from '../../../types/models';
-import { ErrorBox, Loading, Empty } from '../../../components/ui/common';
+import type { HotelOperations, Reservation } from '../../../types/models';
+import { ErrorBox, Loading, Empty, Success } from '../../../components/ui/common';
 import { ReservationTable } from '../components/ReservationTable';
-import { RoomsBoard } from '../components/RoomsBoard';
-import { SECTION_LABEL, BTN_PRIMARY, BTN_GHOST, PANEL } from '../../../lib/ui';
-import { dateLabel, money } from '../../../utils/format';
+import { SECTION_LABEL, PANEL } from '../../../lib/ui';
+import { dateLabel } from '../../../utils/format';
+import { api, send } from '../../../services/client';
 
 interface Summary {
   pending: number;
@@ -28,19 +23,7 @@ interface Summary {
   departures: number;
   in_house: number;
   diners: number;
-  receipts: string;
-  needs_cleaning: number;
   today: string;
-}
-
-interface ActivityRow {
-  id: string;
-  action: string;
-  entity_type: string;
-  description: string;
-  created_at: string;
-  first_name: string;
-  last_name: string;
 }
 
 function Stat({
@@ -51,7 +34,7 @@ function Stat({
 }: {
   label: string;
   value: string | number | undefined;
-  icon: typeof LogIn;
+  icon: typeof Clock;
   tone?: 'default' | 'active' | 'done' | 'alert';
 }) {
   const toneClass =
@@ -102,47 +85,147 @@ function Section({
   );
 }
 
+type HotelQueue = 'arrivals' | 'occupied' | 'departures' | 'needs_cleaning';
+type HotelQueueView = HotelQueue | 'all';
+const queueLabels: Record<HotelQueue, string> = {
+  arrivals: 'Arrivals',
+  occupied: 'Occupied rooms',
+  departures: 'Departures',
+  needs_cleaning: 'Room turnaround',
+};
+
+function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: HotelQueueView }) {
+  const operations = useQuery<HotelOperations>('/hotel/operations', 20000);
+  const [busyRoom, setBusyRoom] = useState('');
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const data = operations.data;
+  const queues: HotelQueue[] = ['arrivals', 'occupied', 'departures', 'needs_cleaning'];
+
+  async function markReady(roomId: string, roomNumber: string) {
+    setBusyRoom(roomId);
+    setError('');
+    setSuccess('');
+    try {
+      await api(`/hotel/rooms/${roomId}/ready`, send('PATCH', {}));
+      setSuccess(`Room ${roomNumber} is ready for the next guest.`);
+      operations.reload();
+      onDone();
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusyRoom('');
+    }
+  }
+
+  const queueRooms: Record<HotelQueue, HotelOperations['arrivals']> = {
+    arrivals: data?.arrivals ?? [],
+    occupied: data?.occupied ?? [],
+    departures: data?.departures ?? [],
+    needs_cleaning: [],
+  };
+  const queueCounts: Record<HotelQueue, number> = {
+    arrivals: queueRooms.arrivals.length,
+    occupied: queueRooms.occupied.length,
+    departures: queueRooms.departures.length,
+    needs_cleaning: data?.needs_cleaning.length ?? 0,
+  };
+
+  function queueContent(key: HotelQueue) {
+    if (operations.loading && !data) return <Loading />;
+    if (key === 'needs_cleaning') {
+      return data?.needs_cleaning.length ? (
+        <div className="divide-y divide-border-soft">
+          {data.needs_cleaning.map((room) => (
+            <div key={room.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+              <div className="min-w-0">
+                <strong className="block text-sm text-navy">Room {room.room_number} <span className="font-normal text-muted">· {room.room_type}</span></strong>
+                <span className="mt-1 block text-xs text-muted">
+                  {room.contact_name ? `Last guest: ${room.contact_name}` : 'Checkout completed'}
+                  {room.reservation_reference ? ` · ${room.reservation_reference}` : ''}
+                </span>
+              </div>
+              <Button type="button" size="sm" disabled={busyRoom === room.id} className="disabled:cursor-wait" onClick={() => void markReady(room.id, room.room_number)}>
+                {busyRoom === room.id ? 'Saving…' : 'Mark room ready'}
+              </Button>
+            </div>
+          ))}
+        </div>
+      ) : <Empty title="No rooms are waiting for turnaround" />;
+    }
+    const reservations: Reservation[] = queueRooms[key] ?? [];
+    return reservations.length
+      ? <ReservationTable reservations={reservations} onDone={() => { operations.reload(); onDone(); }} />
+      : <Empty title={key === 'arrivals' ? 'No arrivals due today' : key === 'occupied' ? 'No guests are checked in' : 'No departures due today'} />;
+  }
+
+  const cards = [
+    { label: 'Available', count: data?.room_counts.available, icon: BedDouble },
+    { label: 'Reserved', count: data?.room_counts.reserved, icon: Clock },
+    { label: 'Occupied', count: data?.room_counts.occupied, icon: Users },
+    { label: 'Needs turnaround', count: data?.room_counts.needs_preparation, icon: Brush },
+  ];
+  const visibleQueues = queue === 'all' ? queues : [queue];
+
+  return (
+    <div className="space-y-4">
+      <ErrorBox message={operations.error || error} />
+      <Success message={success} />
+      {queue === 'all' && (
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          {cards.map(({ label, count, icon: Icon }) => (
+            <div key={label} className="flex items-center gap-3 rounded-xl border border-border-soft bg-white px-4 py-3 shadow-[0_8px_24px_rgba(30,45,74,0.04)]">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-cream text-gold"><Icon size={17} aria-hidden="true" /></span>
+              <span><span className="block text-xs font-medium text-muted">{label}</span><strong className="text-lg font-semibold text-navy">{count ?? '—'}</strong></span>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className={queue === 'all' ? 'grid gap-4 2xl:grid-cols-2' : ''}>
+        {visibleQueues.map((key) => (
+          <section key={key} className={`${PANEL} min-w-0`} aria-label={queueLabels[key]}>
+            <header className="flex items-center justify-between gap-3 border-b border-border-soft px-4 py-3 sm:px-5">
+              <h2 className="m-0 text-base font-semibold text-navy">{queueLabels[key]}</h2>
+              <span className="rounded-full bg-cream px-2.5 py-1 text-xs font-semibold text-gold">{queueCounts[key]}</span>
+            </header>
+            <div className="overflow-x-auto p-4 sm:p-5">{queueContent(key)}</div>
+          </section>
+        ))}
+      </div>
+      {data?.today && <p className="m-0 text-right text-xs text-muted">Today · {dateLabel(data.today)}</p>}
+    </div>
+  );
+}
+
 export function Dashboard() {
   const { user } = useAuth();
+  const { board } = useParams<{ board?: string }>();
   const role = user?.role ?? 'customer';
   const isHotel = role === 'hotel_staff' || role === 'admin';
   const isRestaurant = role === 'restaurant_staff' || role === 'admin';
+  const hotelQueue: HotelQueue =
+    board === 'occupied' || board === 'departures' || board === 'needs-cleaning'
+      ? board === 'needs-cleaning' ? 'needs_cleaning' : board
+      : 'arrivals';
+  const roomPage = board === 'all-rooms' || board === 'arrivals' || board === 'occupied' || board === 'departures' || board === 'needs-cleaning';
 
   const stats = useQuery<{ summary: Summary }>('/dashboard', 30000);
   const bookings = useQuery<{ reservations: Reservation[] }>('/reservations', 20000);
-  const activity = useQuery<{ activity: ActivityRow[] }>('/activity', 30000);
   const reload = () => {
     stats.reload();
     bookings.reload();
-    activity.reload();
   };
 
   const s = stats.data?.summary;
   const list = bookings.data?.reservations ?? [];
   const today = s?.today ?? '';
 
-  const arrivals = list.filter(
-    (r) => r.hotel?.check_in === today && ['pending', 'confirmed'].includes(r.status),
-  );
-  const departures = list.filter(
-    (r) => r.hotel && r.hotel.check_out <= today && r.status === 'checked_in',
-  );
   const pending = list.filter((r) => r.status === 'pending');
   const diningToday = list.filter(
     (r) => r.restaurant?.reservation_date === today && ['pending', 'confirmed', 'arrived', 'seated'].includes(r.status),
   );
 
-  const recent = (activity.data?.activity ?? []).slice(0, 8);
-
-  const cards: Array<{ name: string; value: string | number | undefined; icon: typeof LogIn; tone?: 'default' | 'active' | 'done' | 'alert' }> = [];
-  if (isHotel) {
-    cards.push(
-      { name: 'Arrivals today', value: bookings.data ? arrivals.length : undefined, icon: LogIn },
-      { name: 'Departures due', value: bookings.data ? departures.length : undefined, icon: LogOut },
-      { name: 'In-house rooms', value: s?.in_house, icon: BedDouble, tone: 'active' },
-      { name: 'Need cleaning', value: s?.needs_cleaning, icon: Sparkles, tone: 'alert' },
-    );
-  }
+  const cards: Array<{ name: string; value: string | number | undefined; icon: typeof Clock; tone?: 'default' | 'active' | 'done' | 'alert' }> = [];
   if (isRestaurant) {
     cards.push(
       {
@@ -156,34 +239,41 @@ export function Dashboard() {
   }
   cards.push(
     { name: 'Pending attention', value: bookings.data ? pending.length : undefined, icon: Clock, tone: 'alert' },
-    { name: 'Net receipts', value: s ? money(s.receipts) : undefined, icon: Wallet },
   );
+
+  if (isHotel && roomPage) {
+    const pageQueue: HotelQueueView = board === 'all-rooms' ? 'all' : hotelQueue;
+    const title = pageQueue === 'all' ? 'All room operations' : queueLabels[pageQueue];
+    return (
+      <div className="space-y-5">
+        <header>
+          <p className={SECTION_LABEL}>Hotel front desk</p>
+          <h1 className="mb-2 mt-2 text-[32px] font-semibold leading-tight tracking-tight text-navy max-[650px]:text-[26px]">{title}</h1>
+          <p className="m-0 max-w-[560px] text-sm text-muted">
+            {pageQueue === 'all' ? 'See arrivals, in-house guests, departures, and rooms ready for turnaround in one place.' : `Manage ${title.toLowerCase()} from this room operations page.`}
+          </p>
+        </header>
+        <HotelOperationsSection onDone={reload} queue={pageQueue} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header>
         <div>
           <p className={SECTION_LABEL}>Operations</p>
           <h1 className="mb-2 mt-2 text-[32px] font-semibold leading-tight tracking-tight text-navy max-[650px]:text-[26px]">
             Staff dashboard
           </h1>
           <p className="m-0 max-w-[520px] text-sm text-muted">
-            Daily hotel and restaurant operations — arrivals, tables, pending work, and recent activity.
+            Track today’s arrivals, departures, and reservations.
             {s?.today ? ` · ${dateLabel(s.today)}` : ''}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link className={`${BTN_PRIMARY} no-underline`} to="/walk-in">
-            <Plus size={16} aria-hidden="true" />
-            New walk-in
-          </Link>
-          <Link className={`${BTN_GHOST} no-underline`} to="/reservations">
-            All reservations
-          </Link>
-        </div>
       </header>
 
-      <ErrorBox message={stats.error || bookings.error || activity.error} />
+      <ErrorBox message={stats.error || bookings.error} />
 
       <section aria-label="Summary">
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
@@ -193,147 +283,46 @@ export function Dashboard() {
         </div>
       </section>
 
-      <div className="grid gap-8 xl:grid-cols-[1.4fr_1fr]">
-        <div className="space-y-8">
-          {isHotel && (
-            <Section
-              eyebrow="Hotel"
-              title="Arrivals & departures"
-              action={
-                <Link className={`${BTN_GHOST} min-h-9 px-3 text-xs no-underline`} to="/staff/rooms">
-                  Rooms board
-                </Link>
-              }
-            >
-              <div className={PANEL}>
-                {bookings.loading && !bookings.data ? (
-                  <Loading />
-                ) : (
-                  <ReservationTable
-                    reservations={[...arrivals, ...departures].slice(0, 8)}
-                    onDone={reload}
-                  />
-                )}
-              </div>
-            </Section>
-          )}
+      <div className="space-y-8">
+        {isHotel && <HotelOperationsSection onDone={reload} queue="arrivals" />}
 
-          {isRestaurant && (
-            <Section
-              eyebrow="Restaurant"
-              title="Today’s dining"
-              action={
-                <Link className={`${BTN_GHOST} min-h-9 px-3 text-xs no-underline`} to="/staff/tables">
-                  Tables floor
-                </Link>
-              }
-            >
-              <div className={PANEL}>
-                {bookings.loading && !bookings.data ? (
-                  <Loading />
-                ) : (
-                  <ReservationTable reservations={diningToday.slice(0, 8)} onDone={reload} />
-                )}
-              </div>
-            </Section>
-          )}
-
+        {isRestaurant && (
           <Section
-            eyebrow="Attention"
-            title="Pending reservations"
+            eyebrow="Restaurant"
+            title="Today’s dining"
             action={
-              <Link className={`${BTN_GHOST} min-h-9 px-3 text-xs no-underline`} to="/reservations">
-                Open desk
-              </Link>
+              <Button asChild size="sm" variant="outline"><Link to="/staff/tables">Tables floor</Link></Button>
             }
           >
             <div className={PANEL}>
               {bookings.loading && !bookings.data ? (
                 <Loading />
-              ) : pending.length === 0 ? (
-                <div className="px-6 py-6">
-                  <Empty title="Nothing waiting for confirmation" />
-                </div>
               ) : (
-                <ReservationTable reservations={pending.slice(0, 8)} onDone={reload} />
+                <ReservationTable reservations={diningToday.slice(0, 8)} onDone={reload} />
               )}
             </div>
           </Section>
+        )}
 
-          {isHotel && (
-            <Section eyebrow="Housekeeping" title="Rooms board">
-              <RoomsBoard onChanged={reload} />
-            </Section>
-          )}
-        </div>
-
-        <div className="space-y-8">
-          <Section
-            eyebrow="Audit"
-            title="Recent activity"
-            action={
-              <Link className={`${BTN_GHOST} min-h-9 px-3 text-xs no-underline`} to="/staff/activity">
-                Full history
-              </Link>
-            }
-          >
-            <div className={PANEL}>
-              {activity.loading && !activity.data ? (
-                <div className="px-5 py-6">
-                  <Loading />
-                </div>
-              ) : recent.length === 0 ? (
-                <div className="px-5 py-6">
-                  <Empty title="No recent staff activity" />
-                </div>
-              ) : (
-                <ul className="m-0 list-none divide-y divide-border-soft p-0">
-                  {recent.map((row) => (
-                    <li key={row.id} className="px-5 py-3.5">
-                      <p className="m-0 text-sm font-medium text-navy">{row.description}</p>
-                      <p className="mt-1 text-xs text-muted">
-                        {row.first_name} {row.last_name} ·{' '}
-                        {new Date(row.created_at).toLocaleString()}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </Section>
-
-          <Section eyebrow="Quick" title="Shortcuts">
-            <div className="grid gap-2">
-              <Link className={`${BTN_GHOST} justify-start no-underline`} to="/walk-in">
-                <Plus size={15} /> Process walk-in booking
-              </Link>
-              <Link className={`${BTN_GHOST} justify-start no-underline`} to="/staff/transactions">
-                <Wallet size={15} /> Review payments
-              </Link>
-              <Link className={`${BTN_GHOST} justify-start no-underline`} to="/staff/customers">
-                <Users size={15} /> Customer list
-              </Link>
-              {isHotel && (
-                <Link className={`${BTN_GHOST} justify-start no-underline`} to="/staff/rooms">
-                  <CalendarCheck size={15} /> Check-in / check-out
-                </Link>
-              )}
-              {!isHotel && (
-                <Link className={`${BTN_GHOST} justify-start no-underline`} to="/staff/tables">
-                  <Check size={15} /> Table occupancy
-                </Link>
-              )}
-              {pending[0] && (
-                <Link
-                  className={`${BTN_GHOST} justify-start no-underline`}
-                  to={`/reservations/${pending[0].id}`}
-                >
-                  <Ban size={15} /> Open next pending · {pending[0].reservation_reference}
-                </Link>
-              )}
-            </div>
-          </Section>
-        </div>
+        <Section
+          eyebrow="Attention"
+          title="Pending reservations"
+          action={
+            <Button asChild size="sm" variant="outline"><Link to="/reservations">Open desk</Link></Button>
+          }
+        >
+          <div className={PANEL}>
+            {bookings.loading && !bookings.data ? (
+              <Loading />
+            ) : pending.length === 0 ? (
+              <div className="px-6 py-6">
+                <Empty title="Nothing waiting for confirmation" />
+              </div>
+            ) : (
+              <ReservationTable reservations={pending.slice(0, 8)} onDone={reload} />
+            )}
+          </div>
+        </Section>
       </div>
     </div>
   );

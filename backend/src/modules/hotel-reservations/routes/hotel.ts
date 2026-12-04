@@ -5,7 +5,7 @@ import { requireUser, requireHotelStaff, isHotelDesk } from '../../../middleware
 import { transaction } from '../../../shared/utils/transaction.js';
 import { route, uuid, text, date, time, money, HttpError } from '../../../shared/utils/http.js';
 import { roomAvailable, validateStay } from '../repositories/rooms.js';
-import { audit } from '../../reservation-tracking/repositories/reservations.js';
+import { audit, expireHolds, reservationSelect } from '../../reservation-tracking/repositories/reservations.js';
 import { createHotelReservation, hotelReservationInput } from '../services/reservations.js';
 import { xenditConfigured } from '../../payments/services/xendit.js';
 import { createOnlineCheckout } from '../../payments/services/checkout.js';
@@ -23,7 +23,7 @@ const roomSchema = z.object({
   capacity: z.number().int().min(1).max(20),
   bed_type: text(80).min(1),
   bed_count: z.number().int().min(1).max(10),
-  status: z.enum(['available', 'maintenance', 'inactive']),
+  status: z.enum(['available', 'needs_preparation', 'maintenance', 'inactive']),
   image_url: safeImage,
   has_wifi: z.boolean(),
   breakfast_included: z.boolean(),
@@ -65,6 +65,82 @@ hotelRouter.put(
   }),
 );
 hotelRouter.get(
+  '/operations',
+  requireUser,
+  requireHotelStaff,
+  route(async (_req, res) => {
+    await expireHolds();
+    const [arrivals, occupied, departures, needsCleaning, roomCounts] = await Promise.all([
+      pool.query(
+        `${reservationSelect}
+         JOIN hotel_reservations h ON h.reservation_id=r.id
+         WHERE r.reservation_type='hotel' AND r.status IN ('pending','confirmed')
+           AND h.check_in=CURRENT_DATE
+         ORDER BY CASE r.status WHEN 'confirmed' THEN 0 ELSE 1 END,h.check_in,r.created_at`,
+      ),
+      pool.query(
+        `${reservationSelect}
+         JOIN hotel_reservations h ON h.reservation_id=r.id
+         WHERE r.reservation_type='hotel' AND r.status='checked_in'
+         ORDER BY h.check_out,h.room_id`,
+      ),
+      pool.query(
+        `${reservationSelect}
+         JOIN hotel_reservations h ON h.reservation_id=r.id
+         WHERE r.reservation_type='hotel' AND r.status='checked_in'
+           AND h.check_out<=CURRENT_DATE
+         ORDER BY h.check_out,h.room_id`,
+      ),
+      pool.query(
+        `SELECT rm.id,rm.room_number,rm.room_type,
+                recent.contact_name,recent.reservation_reference,recent.checked_out_at
+         FROM rooms rm
+         LEFT JOIN LATERAL (
+           SELECT r.contact_name,r.reservation_reference,h.checked_out_at
+           FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id
+           WHERE h.room_id=rm.id AND r.status='checked_out'
+           ORDER BY h.checked_out_at DESC NULLS LAST,r.updated_at DESC LIMIT 1
+         ) recent ON true
+         WHERE rm.status='needs_preparation'
+         ORDER BY rm.room_number`,
+      ),
+      pool.query(
+        `SELECT CASE
+           WHEN rm.status<>'available' THEN rm.status
+           WHEN EXISTS (
+             SELECT 1 FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id
+             WHERE h.room_id=rm.id AND r.status='checked_in'
+           ) THEN 'occupied'
+           WHEN EXISTS (
+             SELECT 1 FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id
+             WHERE h.room_id=rm.id AND h.check_in<=CURRENT_DATE AND h.check_out>CURRENT_DATE
+               AND (r.status='confirmed' OR (r.status='pending' AND r.hold_expires_at>now()))
+           ) THEN 'reserved'
+           ELSE 'available'
+         END AS status,count(*)::int AS count
+         FROM rooms rm GROUP BY 1`,
+      ),
+    ]);
+    const rooms: Record<string, number> = {
+      available: 0,
+      reserved: 0,
+      occupied: 0,
+      needs_preparation: 0,
+      maintenance: 0,
+      inactive: 0,
+    };
+    for (const row of roomCounts.rows) rooms[row.status] = row.count;
+    res.json({
+      today: (await pool.query('SELECT CURRENT_DATE::text AS today')).rows[0].today,
+      arrivals: arrivals.rows,
+      occupied: occupied.rows,
+      departures: departures.rows,
+      needs_cleaning: needsCleaning.rows,
+      room_counts: rooms,
+    });
+  }),
+);
+hotelRouter.get(
   '/rooms',
   route(async (req, res) => {
     const filter = z
@@ -82,10 +158,14 @@ hotelRouter.get(
       throw new HttpError(400, 'Choose a future stay between 1 and 30 nights.');
     const result = await pool.query(
       `SELECT rm.*,
+        CASE WHEN rm.status <> 'available' THEN rm.status
+             WHEN EXISTS (SELECT 1 FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id WHERE h.room_id=rm.id AND r.status='checked_in') THEN 'occupied'
+             WHEN EXISTS (SELECT 1 FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id WHERE h.room_id=rm.id AND h.check_in<=CURRENT_DATE AND h.check_out>CURRENT_DATE AND (r.status='confirmed' OR (r.status='pending' AND r.hold_expires_at>now()))) THEN 'reserved'
+             ELSE 'available' END AS front_desk_status,
         COALESCE((SELECT json_agg(i ORDER BY i.display_order) FROM room_images i WHERE i.room_id=rm.id),'[]') AS images,
         COALESCE((SELECT round(avg(rr.rating)::numeric,1) FROM room_ratings rr WHERE rr.room_id=rm.id),0)::float AS rating,
         (SELECT count(*)::int FROM room_ratings rr WHERE rr.room_id=rm.id) AS rating_count
-    FROM rooms rm WHERE ($1::boolean OR $2::boolean OR (status='available' AND housekeeping_status IN ('clean','inspected'))) AND capacity>=$3
+    FROM rooms rm WHERE ($1::boolean OR $2::boolean OR status='available') AND capacity>=$3
     AND ($4::text='' OR room_type=$4) ORDER BY price_per_night,room_number`,
       [isHotelDesk(req.user?.role), filter.include_unavailable, filter.guests, filter.room_type],
     );
@@ -93,13 +173,14 @@ hotelRouter.get(
     for (const room of result.rows) {
       const available =
         room.status === 'available' &&
-        ['clean', 'inspected'].includes(room.housekeeping_status) &&
-        (!filter.check_in || (await roomAvailable(pool, room.id, filter.check_in, filter.check_out!)));
+        (!filter.check_in
+          ? room.front_desk_status === 'available'
+          : await roomAvailable(pool, room.id, filter.check_in, filter.check_out!));
       if (available || filter.include_unavailable || (req.user?.role !== 'customer' && req.user)) {
         rooms.push({
           ...room,
           available,
-          availability_reason: available ? null : room.status === 'available' ? 'fully_booked' : 'unavailable',
+          availability_reason: available ? null : room.status !== 'available' || (!filter.check_in && room.front_desk_status !== 'available') ? 'unavailable' : 'fully_booked',
         });
       }
     }
@@ -176,33 +257,44 @@ hotelRouter.patch(
     res.json({ room: await saveRoom(uuid.parse(req.params.id), roomSchema.parse(req.body), req.user!.id) });
   }),
 );
-hotelRouter.patch(
-  '/rooms/:id/housekeeping',
+hotelRouter.delete(
+  '/rooms/:id',
   requireUser,
   requireHotelStaff,
   route(async (req, res) => {
-    const data = z
-      .object({
-        housekeeping_status: z.enum(['clean', 'inspected', 'dirty', 'cleaning', 'out_of_order']),
-        housekeeping_notes: text(1000).default(''),
-      })
-      .parse(req.body);
+    const id = uuid.parse(req.params.id);
+    await transaction(async (c) => {
+      const room = (await c.query('SELECT room_number FROM rooms WHERE id=$1 FOR UPDATE', [id])).rows[0];
+      if (!room) throw new HttpError(404, 'Room not found.');
+      const hasHistory = await c.query('SELECT 1 FROM hotel_reservations WHERE room_id=$1 LIMIT 1', [id]);
+      if (hasHistory.rowCount)
+        throw new HttpError(409, 'This room has reservation history. Mark it inactive to archive it.');
+      await c.query('DELETE FROM rooms WHERE id=$1', [id]);
+      await audit(c, req.user!.id, 'delete', 'room', id, `Deleted unused room ${room.room_number}.`);
+    });
+    res.json({ ok: true });
+  }),
+);
+hotelRouter.patch(
+  '/rooms/:id/ready',
+  requireUser,
+  requireHotelStaff,
+  route(async (req, res) => {
+    const id = uuid.parse(req.params.id);
     const room = await transaction(async (c) => {
-      const current = (await c.query('SELECT * FROM rooms WHERE id=$1 FOR UPDATE', [uuid.parse(req.params.id)])).rows[0];
+      const current = (await c.query('SELECT * FROM rooms WHERE id=$1 FOR UPDATE', [id])).rows[0];
       if (!current) throw new HttpError(404, 'Room not found.');
-      if (data.housekeeping_status === 'clean' || data.housekeeping_status === 'inspected') {
-        const active = await c.query(
-          "SELECT 1 FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id WHERE h.room_id=$1 AND r.status='checked_in' LIMIT 1",
-          [current.id],
-        );
-        if (active.rowCount) throw new HttpError(409, 'A checked-in guest is still assigned to this room.');
-      }
-      const updated = await c.query(
-        'UPDATE rooms SET housekeeping_status=$1,housekeeping_notes=$2,housekeeping_updated_at=now() WHERE id=$3 RETURNING *',
-        [data.housekeeping_status, data.housekeeping_notes, current.id],
+      if (current.status !== 'needs_preparation')
+        throw new HttpError(409, 'This room does not need preparation.');
+      const occupied = await c.query(
+        `SELECT 1 FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id
+         WHERE h.room_id=$1 AND r.status='checked_in' LIMIT 1`,
+        [id],
       );
-      await audit(c, req.user!.id, 'housekeeping_update', 'room', current.id, `Room ${current.room_number}: ${data.housekeeping_status}.`);
-      return updated.rows[0];
+      if (occupied.rowCount) throw new HttpError(409, 'Check out the current guest before marking this room ready.');
+      const updated = (await c.query("UPDATE rooms SET status='available' WHERE id=$1 RETURNING *", [id])).rows[0];
+      await audit(c, req.user!.id, 'room_ready', 'room', id, `Room ${current.room_number} marked ready for guests.`);
+      return updated;
     });
     res.json({ room });
   }),

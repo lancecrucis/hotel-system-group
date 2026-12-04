@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import type { Reservation } from '../../../types/models';
 
 export type HistoryStageId = 'all' | 'confirmed' | 'checked_in' | 'seated' | 'completed' | 'cancelled';
@@ -81,20 +82,17 @@ export function ReservationTypeFilters({ active, onChange }: TypeProps) {
       {typeOptions.map((option) => {
         const selected = active === option.id;
         return (
-          <button
+          <Button
             key={option.id}
             type="button"
+            size="sm"
+            variant={selected ? 'default' : 'outline'}
             aria-pressed={selected}
             onClick={() => onChange(option.id)}
-            className={[
-              'inline-flex min-h-9 cursor-pointer items-center rounded-full border px-4 text-sm font-medium transition-colors duration-200',
-              selected
-                ? 'border-gold bg-gold text-white'
-                : 'border-border bg-white text-muted hover:border-navy/30 hover:text-navy',
-            ].join(' ')}
+            className={`cursor-pointer rounded-full ${selected ? '' : 'text-muted hover:border-navy/30 hover:text-navy'}`}
           >
             {option.label}
-          </button>
+          </Button>
         );
       })}
     </div>
@@ -118,16 +116,15 @@ export function ReservationStatusHistory({ type, active, onChange }: StatusProps
         {tabs.map((stage) => {
           const selected = active === stage.id;
           return (
-            <button
+            <Button
               key={stage.id}
               type="button"
+              size="tab"
+              variant="ghost"
               role="tab"
               aria-selected={selected}
               onClick={() => onChange(stage.id)}
-              className={[
-                'relative shrink-0 cursor-pointer whitespace-nowrap px-4 py-3.5 text-sm font-medium transition-colors duration-200',
-                selected ? 'text-gold' : 'text-muted hover:text-navy',
-              ].join(' ')}
+              className={`relative shrink-0 cursor-pointer whitespace-nowrap ${selected ? 'text-gold' : 'text-muted hover:text-navy'}`}
             >
               {stage.label}
               <span
@@ -137,7 +134,7 @@ export function ReservationStatusHistory({ type, active, onChange }: StatusProps
                 ].join(' ')}
                 aria-hidden="true"
               />
-            </button>
+            </Button>
           );
         })}
       </div>

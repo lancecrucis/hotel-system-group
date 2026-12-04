@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
@@ -6,7 +7,7 @@ import { useAuth } from '../../../app/providers/AuthContext';
 import { api, send } from '../../../services/client';
 import type { User as UserModel } from '../../../types/models';
 import { ErrorBox, Success, PageHeader } from '../../../components/ui/common';
-import { BTN_GHOST, BTN_PRIMARY, SECTION_LABEL } from '../../../lib/ui';
+import { SECTION_LABEL } from '../../../lib/ui';
 import { day } from '../../../utils/format';
 
 const ROLE_LABEL: Record<string, string> = {
@@ -165,25 +166,24 @@ export function Profile() {
                 aria-label="Choose a profile picture"
                 onChange={(event) => void updatePhoto(event.currentTarget.files?.[0] ?? null)}
               />
-              <button
+              <Button
                 type="button"
-                className={BTN_PRIMARY}
                 disabled={photoBusy}
                 onClick={() => photoInput.current?.click()}
               >
                 <Camera size={15} aria-hidden="true" />
                 {photoBusy ? 'Saving…' : user.profile_image ? 'Change photo' : 'Add photo'}
-              </button>
+              </Button>
               {user.profile_image && (
-                <button
+                <Button
                   type="button"
-                  className={BTN_GHOST}
+                  variant="outline"
                   disabled={photoBusy}
                   onClick={() => void updatePhoto(null)}
                 >
                   <Trash2 size={15} aria-hidden="true" />
                   Remove
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -257,17 +257,13 @@ export function Profile() {
               </span>
             </label>
             <div className="col-span-full mt-1 flex flex-wrap items-center gap-3 max-[560px]:col-span-auto">
-              <button className={BTN_PRIMARY} disabled={busy}>
+              <Button disabled={busy}>
                 <Save size={15} aria-hidden="true" />
                 {busy ? 'Saving…' : 'Save profile'}
-              </button>
-              <Link
-                className={`${BTN_GHOST} no-underline`}
-                to="/forgot-password"
-              >
-                <KeyRound size={15} aria-hidden="true" />
-                Reset password
-              </Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link to="/forgot-password"><KeyRound size={15} aria-hidden="true" />Reset password</Link>
+              </Button>
             </div>
           </form>
         </section>

@@ -1,10 +1,11 @@
+import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useQuery } from '../../../hooks/useQuery';
 import { api, send } from '../../../services/client';
 import type { HotelSettings, Settings } from '../../../types/models';
 import { ErrorBox, Success, Loading } from '../../../components/ui/common';
-import { SECTION_LABEL, BTN_PRIMARY, PANEL } from '../../../lib/ui';
+import { SECTION_LABEL, PANEL } from '../../../lib/ui';
 
 function toTime(value: string | number | undefined) {
   if (!value) return '';
@@ -173,9 +174,9 @@ export function AdminSettings() {
                   />
                 </label>
               </div>
-              <button className={BTN_PRIMARY} disabled={busy === 'hotel'}>
+              <Button disabled={busy === 'hotel'}>
                 {busy === 'hotel' ? 'Saving…' : 'Save hotel settings'}
-              </button>
+              </Button>
             </>
           )}
         </form>
@@ -246,9 +247,9 @@ export function AdminSettings() {
                   />
                 </label>
               </div>
-              <button className={BTN_PRIMARY} disabled={busy === 'restaurant'}>
+              <Button disabled={busy === 'restaurant'}>
                 {busy === 'restaurant' ? 'Saving…' : 'Save restaurant settings'}
-              </button>
+              </Button>
             </>
           )}
         </form>

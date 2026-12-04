@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
@@ -271,26 +272,22 @@ export function MyReservationCards({
 
               <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border-soft px-5 py-4 max-[500px]:px-4">
                 {cancellable && (
-                  <button
+                  <Button
                     type="button"
+                    size="sm"
+                    variant="outline"
                     onClick={() => {
                       setCancelling(reservation);
                       setReason('');
                       setCancelError('');
                     }}
-                    className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-danger/40 bg-white px-4 py-2 text-sm font-semibold text-danger transition-colors hover:bg-danger-bg"
+                    className="cursor-pointer border-danger/40 text-danger hover:bg-danger-bg"
                   >
                     <XCircle size={15} aria-hidden="true" />
                     Cancel Reservation
-                  </button>
+                  </Button>
                 )}
-                <Link
-                  className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white no-underline transition-colors hover:bg-navy-deep"
-                  to={`/reservations/${reservation.id}`}
-                >
-                  View Details
-                  <ArrowRight size={15} aria-hidden="true" />
-                </Link>
+                <Button asChild size="sm" variant="secondary"><Link to={`/reservations/${reservation.id}`}>View details <ArrowRight size={15} aria-hidden="true" /></Link></Button>
               </div>
             </article>
           );
@@ -309,10 +306,11 @@ export function MyReservationCards({
             <p className="m-0 text-sm leading-relaxed text-muted">
               Cancel reservation {cancelling.reservation_reference}? This cannot be undone.
             </p>
+            {cancelling.reservation_type === 'hotel' && <p className="m-0 rounded-lg border border-gold/30 bg-cream px-3 py-2.5 text-xs leading-relaxed text-navy">Hotel refund policy: cancel at least 24 hours before check-in to request the full amount paid. Inside 24 hours or for a no-show, up to one night’s room charge is retained. Eligible refunds receive a ticket and are expected to be processed within 24 hours; the booking is marked refunded after staff record the returned payment.</p>}
             <label className="flex flex-col gap-1.5 text-sm font-semibold text-navy">
               Cancellation reason
               <textarea
-                className="field"
+                className="min-h-11 w-full rounded-lg border border-border bg-white px-3.5 py-2 text-sm text-ink placeholder:text-muted/70 focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
                 name="reason"
                 required
                 maxLength={1000}
@@ -322,21 +320,21 @@ export function MyReservationCards({
               />
             </label>
             <div className="flex flex-wrap justify-end gap-2.5">
-              <button
+              <Button
                 type="button"
-                className="btn-ghost"
+                variant="outline"
                 onClick={() => setCancelling(null)}
                 disabled={busy}
               >
                 Keep reservation
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
-                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-danger px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                variant="destructive"
                 disabled={busy}
               >
                 {busy ? 'Cancelling…' : 'Cancel reservation'}
-              </button>
+              </Button>
             </div>
           </form>
         </Modal>

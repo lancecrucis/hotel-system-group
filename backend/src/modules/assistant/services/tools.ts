@@ -60,7 +60,7 @@ async function searchAvailableRooms(args: unknown) {
   if (!nights) throw new HttpError(400, 'Choose a future stay between 1 and 30 nights.');
   const result = await pool.query(
     `SELECT id,room_number,room_type,description,price_per_night::text,capacity,bed_type,bed_count,image_url,has_wifi,breakfast_included
-     FROM rooms WHERE status='available' AND housekeeping_status IN ('clean','inspected') AND capacity >= $1 ORDER BY price_per_night,room_number`,
+     FROM rooms WHERE status='available' AND capacity >= $1 ORDER BY price_per_night,room_number`,
     [data.guest_count],
   );
   const rooms: RoomCard[] = [];
@@ -77,12 +77,12 @@ async function prepareRoomReservation(args: unknown, user: AssistantUser) {
   if (!nights) throw new HttpError(400, 'Choose a future stay between 1 and 30 nights.');
   const room = (
     await pool.query(
-      `SELECT id,room_number,room_type,description,price_per_night::text,capacity,bed_type,bed_count,image_url,has_wifi,breakfast_included,status,housekeeping_status
+      `SELECT id,room_number,room_type,description,price_per_night::text,capacity,bed_type,bed_count,image_url,has_wifi,breakfast_included,status
        FROM rooms WHERE id=$1`,
       [data.room_id],
     )
   ).rows[0];
-  if (!room || room.status !== 'available' || !['clean', 'inspected'].includes(room.housekeeping_status) || room.capacity < data.guest_count)
+  if (!room || room.status !== 'available' || room.capacity < data.guest_count)
     throw new HttpError(409, 'This room is not available for your party.');
   if (!(await roomAvailable(pool, room.id, data.check_in, data.check_out)))
     throw new HttpError(409, 'This room is no longer available for those dates.');

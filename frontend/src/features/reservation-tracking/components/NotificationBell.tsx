@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, Check, X } from 'lucide-react';
@@ -80,9 +81,11 @@ export function NotificationBell() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
+        <Button
           type="button"
-          className="relative p-2 text-cream transition-colors hover:text-white"
+          size="icon"
+          variant="ghost"
+          className="relative text-cream hover:text-white"
           aria-label={unreadCount ? `${unreadCount} unread notifications` : 'Notifications'}
           title="Notifications"
         >
@@ -92,7 +95,7 @@ export function NotificationBell() {
               {unreadCount}
             </span>
           )}
-        </button>
+        </Button>
       </PopoverTrigger>
       <PopoverContent
         align="end"
@@ -102,13 +105,15 @@ export function NotificationBell() {
         <div className="flex items-center justify-between border-b border-border-soft bg-surface px-4 py-3">
           <p className="m-0 text-sm font-semibold text-navy">Booking updates</p>
           {notifications.length > 0 && (
-            <button
+            <Button
               type="button"
-              className="border-0 bg-transparent p-0 text-xs font-semibold text-gold hover:text-gold-hover"
+              size="sm"
+              variant="ghost"
+              className="h-auto min-h-0 p-0 text-gold hover:text-gold-hover"
               onClick={() => void readAll()}
             >
               Mark all read
-            </button>
+            </Button>
           )}
         </div>
         {error && (
@@ -132,9 +137,10 @@ export function NotificationBell() {
                 className={`border-b border-border-soft last:border-b-0 ${n.is_read ? 'bg-white' : 'bg-gold/5'}`}
               >
                 <div className="flex items-start gap-2 px-4 py-3">
-                  <button
+                  <Button
                     type="button"
-                    className="min-w-0 flex-1 cursor-pointer border-0 bg-transparent p-0 text-left"
+                    variant="ghost"
+                    className="h-auto min-h-0 min-w-0 flex-1 flex-col items-start p-0 text-left"
                     onClick={() => {
                       void readOne(n.id);
                       if (n.reservation_id) {
@@ -153,28 +159,31 @@ export function NotificationBell() {
                     <span className="mt-1 block text-[10px] font-medium uppercase tracking-wide text-muted">
                       {ageLabel(n.created_at)}
                     </span>
-                  </button>
+                  </Button>
                   <span className="flex shrink-0 gap-1">
                     {!n.is_read && (
-                      <button
+                      <Button
                         type="button"
-                        className="grid h-7 w-7 place-items-center rounded-md border border-border bg-white text-navy hover:bg-surface"
+                        size="iconSm"
+                        variant="outline"
                         aria-label="Mark as read"
                         title="Mark as read"
                         onClick={() => void readOne(n.id)}
                       >
                         <Check size={13} />
-                      </button>
+                      </Button>
                     )}
-                    <button
+                    <Button
                       type="button"
-                      className="grid h-7 w-7 place-items-center rounded-md border border-border bg-white text-muted hover:bg-surface"
+                      size="iconSm"
+                      variant="outline"
+                      className="text-muted"
                       aria-label="Dismiss"
                       title="Dismiss"
                       onClick={() => void readOne(n.id)}
                     >
                       <X size={13} />
-                    </button>
+                    </Button>
                   </span>
                 </div>
               </li>

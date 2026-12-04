@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LayoutGrid, MapPin, Plus, Search, Users } from 'lucide-react';
@@ -5,7 +6,7 @@ import { useQuery } from '../../../hooks/useQuery';
 import type { DiningTable, LocationCategory, Reservation } from '../../../types/models';
 import { LOCATION_LABELS, tableDisplayLabel } from '../../../types/models';
 import { ErrorBox, Loading, Empty, Badge } from '../../../components/ui/common';
-import { SECTION_LABEL, BTN_PRIMARY, BTN_GHOST, PANEL } from '../../../lib/ui';
+import { SECTION_LABEL, PANEL } from '../../../lib/ui';
 import { ReservationTable } from '../components/ReservationTable';
 import { Tables } from '../../restaurant-reservations/pages/Tables';
 import { dateLabel } from '../../../utils/format';
@@ -105,16 +106,14 @@ export function StaffTables() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link className={`${BTN_PRIMARY} no-underline`} to="/walk-in">
-            <Plus size={16} /> Walk-in table
-          </Link>
-          <button
+          <Button asChild><Link to="/walk-in"><Plus size={16} />Walk-in table</Link></Button>
+          <Button
             type="button"
-            className={BTN_GHOST}
+            variant="outline"
             onClick={() => setShowInventory((v) => !v)}
           >
             {showInventory ? 'Hide inventory' : 'Manage inventory'}
-          </button>
+          </Button>
         </div>
       </header>
 

@@ -1,18 +1,17 @@
+import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   BedDouble,
   CalendarRange,
   DollarSign,
-  Megaphone,
   Percent,
-  TriangleAlert,
   UserRound,
   UtensilsCrossed,
 } from 'lucide-react';
 import { useQuery } from '../../../hooks/useQuery';
 import { ErrorBox, Loading, Empty } from '../../../components/ui/common';
-import { SECTION_LABEL, BTN_GHOST, PANEL } from '../../../lib/ui';
+import { SECTION_LABEL, PANEL } from '../../../lib/ui';
 import { money } from '../../../utils/format';
 
 interface AdminStats {
@@ -20,17 +19,38 @@ interface AdminStats {
   by_type: Array<{ type: string; count: number; total: string }>;
   by_status: Array<{ status: string; count: number }>;
   revenue_14d: Array<{ day: string; iso: string; revenue: string; payments: number }>;
-  rooms: Array<{ status: string; housekeeping_status: string; count: number }>;
+  rooms: Array<{ status: string; count: number }>;
   tables: { total: number; active: number };
   staff: Array<{ role: string; count: number }>;
 }
 
-interface AnnouncementRow {
-  id: string;
-  title: string;
-  body: string;
-  pinned: boolean;
-  created_at: string;
+const BAR_HEIGHTS = [
+  'h-[4px]',
+  'h-[24px]',
+  'h-[44px]',
+  'h-[64px]',
+  'h-[84px]',
+  'h-[104px]',
+  'h-[124px]',
+  'h-[144px]',
+  'h-[160px]',
+];
+const BAR_WIDTHS = [
+  'w-[6%]',
+  'w-[10%]',
+  'w-[20%]',
+  'w-[30%]',
+  'w-[40%]',
+  'w-[50%]',
+  'w-[60%]',
+  'w-[70%]',
+  'w-[80%]',
+  'w-[90%]',
+  'w-full',
+];
+
+function widthClass(value: number, max: number) {
+  return BAR_WIDTHS[Math.min(BAR_WIDTHS.length - 1, Math.max(0, Math.round((value / max) * 10)))];
 }
 
 function Kpi({
@@ -75,15 +95,14 @@ function BarChart({ rows }: { rows: Array<{ day: string; iso?: string; revenue: 
   return (
     <div className="flex h-[200px] items-end gap-1.5 px-1 pb-1" role="img" aria-label="14-day revenue chart">
       {rows.map((row, index) => {
-        const h = Math.round((Number(row.revenue) / max) * 160);
+        const height = BAR_HEIGHTS[Math.min(BAR_HEIGHTS.length - 1, Math.max(0, Math.round((Number(row.revenue) / max) * 8)))];
         return (
           <div key={row.iso ?? `${row.day}-${index}`} className="group flex min-w-0 flex-1 flex-col items-center gap-1">
             <span className="text-[9px] font-semibold text-muted opacity-0 transition group-hover:opacity-100">
               {money(row.revenue)}
             </span>
             <div
-              className="w-full rounded-t-md bg-gradient-to-t from-navy to-navy-mid transition-all group-hover:from-gold group-hover:to-gold-soft"
-              style={{ height: `${Math.max(4, h)}px` }}
+              className={`w-full rounded-t-md bg-gradient-to-t from-navy to-navy-mid transition-colors group-hover:from-gold group-hover:to-gold-soft ${height}`}
               title={`${row.day}: ${money(row.revenue)}`}
             />
             <span className="text-[9px] text-muted">{row.day}</span>
@@ -112,8 +131,7 @@ function StatusBars({ rows }: { rows: Array<{ status: string; count: number }> }
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-cream">
             <div
-              className={`h-full rounded-full ${tone(row.status)}`}
-              style={{ width: `${Math.max(6, (row.count / max) * 100)}%` }}
+              className={`h-full rounded-full ${tone(row.status)} ${widthClass(row.count, max)}`}
             />
           </div>
         </li>
@@ -124,7 +142,6 @@ function StatusBars({ rows }: { rows: Array<{ status: string; count: number }> }
 
 export function AdminDashboard() {
   const stats = useQuery<AdminStats>('/admin/stats', 30000);
-  const announcements = useQuery<{ announcements: AnnouncementRow[] }>('/admin/announcements', 60000);
   const s = stats.data?.summary;
   const revenueRows = stats.data?.revenue_14d ?? [];
   const maxRevenue = Math.max(1, ...revenueRows.map((r) => Number(r.revenue)));
@@ -134,7 +151,6 @@ export function AdminDashboard() {
     rooms.filter((r) => r.status === 'available').reduce((n, r) => n + r.count, 0) || Number(s?.rooms_available ?? 0);
   const occupancy = roomTotal ? Math.round(((roomTotal - roomAvailable) / roomTotal) * 100) : 0;
   const staffCount = Number(s?.staff_count ?? 0);
-  const recent = (announcements.data?.announcements ?? []).slice(0, 4);
 
   return (
     <div className="space-y-8">
@@ -145,26 +161,22 @@ export function AdminDashboard() {
             Business dashboard
           </h1>
           <p className="m-0 max-w-[560px] text-sm text-muted">
-            Revenue, bookings, occupancy, and coordination signals across hotel and restaurant — not
-            desk operations.
+            Revenue, bookings, occupancy, and team overview for the hotel and restaurant.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link className={`${BTN_GHOST} no-underline`} to="/admin/reports">
-            Full reports <ArrowRight size={15} />
-          </Link>
-          <Link className={`${BTN_GHOST} no-underline`} to="/admin/announcements">
-            <Megaphone size={15} /> Post update
-          </Link>
+          <Button asChild variant="outline">
+            <Link to="/admin/reports">Full reports <ArrowRight size={15} /></Link>
+          </Button>
         </div>
       </header>
 
-      <ErrorBox message={stats.error || announcements.error} />
+      <ErrorBox message={stats.error} />
       {stats.loading && !stats.data ? <Loading /> : null}
 
       {stats.data && (
         <>
-          <section className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6" aria-label="Key metrics">
+          <section className="grid grid-cols-2 gap-4 md:grid-cols-2 xl:grid-cols-5" aria-label="Key metrics">
             <Kpi
               label="Revenue (7d)"
               value={money(Number(s?.revenue_7d ?? 0))}
@@ -191,19 +203,7 @@ export function AdminDashboard() {
               hint={`${roomAvailable}/${roomTotal || s?.rooms_total} available`}
               icon={BedDouble}
             />
-            <Kpi
-              label="Staff accounts"
-              value={staffCount}
-              hint={`${s?.customer_count} guests`}
-              icon={UserRound}
-            />
-            <Kpi
-              label="Open complaints"
-              value={s?.open_complaints}
-              hint="Needs admin review"
-              icon={TriangleAlert}
-              tone={Number(s?.open_complaints) > 0 ? 'alert' : 'ok'}
-            />
+            <Kpi label="Staff accounts" value={staffCount} icon={UserRound} />
           </section>
 
           <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
@@ -251,7 +251,7 @@ export function AdminDashboard() {
             </section>
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid gap-6 lg:grid-cols-2">
             <section className={PANEL}>
               <div className="border-b border-border-soft px-5 py-4">
                 <p className={SECTION_LABEL}>Rooms</p>
@@ -260,11 +260,11 @@ export function AdminDashboard() {
               <ul className="m-0 list-none divide-y divide-border-soft p-0">
                 {rooms.map((row) => (
                   <li
-                    key={`${row.status}-${row.housekeeping_status}`}
+                    key={row.status}
                     className="flex items-center justify-between px-5 py-3 text-sm"
                   >
                     <span className="capitalize text-navy">
-                      {row.status} · {row.housekeeping_status.replaceAll('_', ' ')}
+                      {row.status.replaceAll('_', ' ')}
                     </span>
                     <strong className="text-navy">{row.count}</strong>
                   </li>
@@ -289,47 +289,15 @@ export function AdminDashboard() {
                 </p>
                 <div className="mt-4 h-2 overflow-hidden rounded-full bg-cream">
                   <div
-                    className="h-full rounded-full bg-gold"
-                    style={{
-                      width: `${
-                        stats.data.tables?.total
-                          ? Math.round(
-                              ((stats.data.tables.active || 0) / stats.data.tables.total) * 100,
-                            )
-                          : 0
-                      }%`,
-                    }}
+                    className={`h-full rounded-full bg-gold ${widthClass(
+                      stats.data.tables?.active ?? 0,
+                      Math.max(1, stats.data.tables?.total ?? 0),
+                    )}`}
                   />
                 </div>
               </div>
             </section>
 
-            <section className={PANEL}>
-              <div className="flex items-center justify-between border-b border-border-soft px-5 py-4">
-                <div>
-                  <p className={SECTION_LABEL}>Comms</p>
-                  <h2 className="mb-0 mt-1 text-lg font-semibold text-navy">Announcements</h2>
-                </div>
-                <Link className="text-xs font-semibold text-gold no-underline hover:underline" to="/admin/announcements">
-                  Manage
-                </Link>
-              </div>
-              <ul className="m-0 list-none divide-y divide-border-soft p-0">
-                {recent.length === 0 ? (
-                  <li className="px-5 py-6 text-sm text-muted">No announcements yet.</li>
-                ) : (
-                  recent.map((a) => (
-                    <li key={a.id} className="px-5 py-3">
-                      <p className="m-0 truncate text-sm font-semibold text-navy">
-                        {a.pinned && <span className="mr-1 text-gold">★</span>}
-                        {a.title}
-                      </p>
-                      <p className="mb-0 mt-0.5 line-clamp-2 text-xs text-muted">{a.body}</p>
-                    </li>
-                  ))
-                )}
-              </ul>
-            </section>
           </div>
         </>
       )}

@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { LayoutGrid, MapPin, Pencil, Plus, Power, Search, UtensilsCrossed } from 'lucide-react';
@@ -130,14 +131,13 @@ export function Tables() {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm text-[#5a6578]">{activeCount} active · {totalSeats} seats</span>
-          <button
+          <Button
             type="button"
-            className="inline-flex items-center gap-2 rounded-lg bg-[#1e2d4a] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1e2d4a]/90 disabled:opacity-50"
             disabled={busy}
             onClick={() => { setDraft({ ...EMPTY_DRAFT }); setError(''); setMessage(''); }}
           >
             <Plus size={16} /> Add table
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -158,20 +158,18 @@ export function Tables() {
           </label>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Filter by location">
             {(['all', ...LOCATION_ORDER] as const).map((key) => (
-              <button
+              <Button
                 key={key}
                 type="button"
+                size="sm"
+                variant={filter === key ? 'default' : 'outline'}
                 role="radio"
                 aria-checked={filter === key}
-                className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                  filter === key
-                    ? 'border-[#1e2d4a] bg-[#1e2d4a] text-white'
-                    : 'border-[#d4c4b0] bg-white text-[#5a6578] hover:border-[#1e2d4a]/40'
-                }`}
+                className={`rounded-full ${filter === key ? '' : 'text-muted hover:border-navy/40'}`}
                 onClick={() => setFilter(key)}
               >
                 {key === 'all' ? 'All locations' : LOCATION_LABELS[key]}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -188,9 +186,9 @@ export function Tables() {
                 Table number is what guests see. Location groups tables on the floor plan.
               </p>
             </div>
-            <button type="button" className="text-sm text-[#5a6578] hover:text-[#1e2d4a]" onClick={() => setDraft(null)} disabled={busy}>
+            <Button type="button" size="sm" variant="ghost" className="text-muted hover:text-navy" onClick={() => setDraft(null)} disabled={busy}>
               Cancel
-            </button>
+            </Button>
           </div>
           <form className="grid grid-cols-2 gap-4 max-[600px]:grid-cols-1" onSubmit={save}>
             <label className="flex flex-col gap-1.5 text-sm font-semibold text-[#5a6578]">
@@ -253,21 +251,20 @@ export function Tables() {
               Accepting bookings (active)
             </label>
             <div className="col-span-full flex gap-3 max-[600px]:col-span-1">
-              <button
+              <Button
                 type="submit"
-                className="rounded-lg bg-[#b08d57] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#9a7848] disabled:opacity-50"
                 disabled={busy}
               >
                 {busy ? 'Saving…' : draft.id ? 'Save changes' : 'Add table'}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className="rounded-lg border border-[#d4c4b0] px-5 py-2.5 text-sm text-[#1e2d4a] hover:bg-[#f4f1ec] disabled:opacity-50"
+                variant="outline"
                 onClick={() => setDraft(null)}
                 disabled={busy}
               >
                 Cancel
-              </button>
+              </Button>
             </div>
           </form>
         </section>
@@ -328,9 +325,11 @@ export function Tables() {
                       </Badge>
                     </div>
                     <div className="mt-4 flex gap-2">
-                      <button
+                      <Button
                         type="button"
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#d4c4b0] px-3 py-2 text-xs font-semibold text-[#1e2d4a] hover:bg-[#f4f1ec] disabled:opacity-50"
+                        size="sm"
+                        variant="outline"
+                        className="flex-1"
                         disabled={busy}
                         onClick={() => {
                           setDraft({
@@ -346,15 +345,17 @@ export function Tables() {
                         }}
                       >
                         <Pencil size={13} /> Edit
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#d4c4b0] px-3 py-2 text-xs font-semibold text-[#5a6578] hover:bg-[#f4f1ec] disabled:opacity-50"
+                        size="sm"
+                        variant="outline"
+                        className="flex-1 text-muted"
                         disabled={busy}
                         onClick={() => void toggleActive(table)}
                       >
                         <Power size={13} /> {table.active ? 'Disable' : 'Enable'}
-                      </button>
+                      </Button>
                     </div>
                   </article>
                 ))}

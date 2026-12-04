@@ -1,7 +1,8 @@
+import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 import { useQuery } from '../../../hooks/useQuery';
 import { ErrorBox, Loading, Empty } from '../../../components/ui/common';
-import { SECTION_LABEL, BTN_PRIMARY, PANEL } from '../../../lib/ui';
+import { SECTION_LABEL, PANEL } from '../../../lib/ui';
 import { dateLabel, money } from '../../../utils/format';
 
 interface ReportPayload {
@@ -13,6 +14,24 @@ interface ReportPayload {
   refunds: { count: number; total: string };
   top_rooms: Array<{ room_number: string; room_type: string; stays: number; revenue: string }>;
   totals: { booked: number; paid: number; refunds: number; net: number };
+}
+
+const BAR_WIDTHS = [
+  'w-[4%]',
+  'w-[10%]',
+  'w-[20%]',
+  'w-[30%]',
+  'w-[40%]',
+  'w-[50%]',
+  'w-[60%]',
+  'w-[70%]',
+  'w-[80%]',
+  'w-[90%]',
+  'w-full',
+];
+
+function widthClass(value: number, max: number) {
+  return BAR_WIDTHS[Math.min(BAR_WIDTHS.length - 1, Math.max(0, Math.round((value / max) * 10)))];
 }
 
 function isoDaysAgo(days: number) {
@@ -71,15 +90,16 @@ export function AdminReports() {
             required
           />
         </label>
-        <button className={BTN_PRIMARY} type="submit">
+        <Button type="submit">
           Apply range
-        </button>
+        </Button>
         <div className="ml-auto flex gap-2">
           {[7, 30, 90].map((days) => (
-            <button
+            <Button
               key={days}
               type="button"
-              className="min-h-9 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-navy hover:bg-surface"
+              size="sm"
+              variant="outline"
               onClick={() => {
                 const nextFrom = isoDaysAgo(days);
                 const nextTo = new Date().toISOString().slice(0, 10);
@@ -89,7 +109,7 @@ export function AdminReports() {
               }}
             >
               {days}d
-            </button>
+            </Button>
           ))}
         </div>
       </form>
@@ -153,10 +173,7 @@ export function AdminReports() {
                         <td className="w-[40%] px-5 py-3">
                           <div className="h-2 overflow-hidden rounded-full bg-cream">
                             <div
-                              className="h-full rounded-full bg-gradient-to-r from-navy to-gold"
-                              style={{
-                                width: `${Math.max(4, (Number(row.booked_total) / maxDaily) * 100)}%`,
-                              }}
+                              className={`h-full rounded-full bg-gradient-to-r from-navy to-gold ${widthClass(Number(row.booked_total), maxDaily)}`}
                             />
                           </div>
                         </td>

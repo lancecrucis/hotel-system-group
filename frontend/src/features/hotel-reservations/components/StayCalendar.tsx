@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { day, dateLabel, nights } from '../../../utils/format';
@@ -49,21 +50,22 @@ function MonthGrid({ month, today, value, step, onChoose }: {
               : 'text-[#1e2d4a] hover:bg-[#f4f1ec]';
           return (
             <span
-              className={`grid h-10 place-items-center ${inRange && isStart ? 'rounded-l-full' : ''} ${inRange && isEnd ? 'rounded-r-full' : ''}`}
-              style={inRange ? { backgroundColor: '#f4f1ec', borderTop: '1px solid #e5d3bd', borderBottom: '1px solid #e5d3bd' } : undefined}
+              className={`grid h-10 place-items-center ${inRange ? 'border-y border-[#e5d3bd] bg-cream' : ''} ${inRange && isStart ? 'rounded-l-full' : ''} ${inRange && isEnd ? 'rounded-r-full' : ''}`}
               key={date}
             >
-              <button
+              <Button
                 type="button"
+                size="iconSm"
+                variant="ghost"
                 disabled={outOfRange}
-                className={`grid aspect-square w-full max-w-9 place-items-center rounded-full border-0 p-0 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57] ${outOfRange && !isStart ? 'cursor-not-allowed text-[#b7aa9c] line-through' : marker}`}
+                className={`aspect-square w-full max-w-9 rounded-full p-0 text-[13px] font-medium ${outOfRange && !isStart ? 'cursor-not-allowed text-[#b7aa9c] line-through' : marker}`}
                 aria-label={`${dateLabel(date)}${isStart ? ', check-in, start of selected stay' : outOfRange ? ', unavailable' : isEnd ? ', check-out, end of selected stay' : inRange ? ', within selected stay' : ', available'}`}
                 aria-disabled={outOfRange}
                 aria-pressed={isStart || isEnd}
                 onClick={() => onChoose(date)}
               >
                 {index + 1}
-              </button>
+              </Button>
             </span>
           );
         })}
@@ -90,39 +92,47 @@ export function StayCalendar({ value, onChange }: { value: Stay; onChange: (valu
   return (
     <section className="@container rounded-xl border border-[#e4dfd7] bg-[#faf9f7] p-4 text-[#1e2d4a] shadow-[0_12px_38px_rgba(84,34,14,.12)] sm:p-5" aria-label="Choose stay dates">
       <div className="mb-5 grid grid-cols-2 gap-2 rounded-lg bg-[#f4f1ec] p-1">
-        <button
+        <Button
           type="button"
-          className={`flex min-h-[58px] flex-col items-start justify-center rounded-lg border px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#b08d57] ${step === 'checkIn' ? 'border-[#d4c4b0] bg-[#faf9f7] shadow-sm' : 'border-transparent bg-transparent'}`}
+          size="field"
+          variant={step === 'checkIn' ? 'outline' : 'ghost'}
+          className={`flex flex-col items-start justify-center text-left ${step === 'checkIn' ? 'shadow-sm' : ''}`}
           onClick={() => setStep('checkIn')}
         >
           <span className="text-[10px] font-semibold uppercase tracking-[.08em] text-[#5a6578]">Check-in</span>
           <strong className="mt-0.5 text-[13px] font-semibold text-[#1e2d4a]">{dateLabel(value.checkIn)}</strong>
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className={`flex min-h-[58px] flex-col items-start justify-center rounded-lg border px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#aa4136] ${step === 'checkOut' ? 'border-[#d4c4b0] bg-[#faf9f7] shadow-sm' : 'border-transparent bg-transparent'}`}
+          size="field"
+          variant={step === 'checkOut' ? 'outline' : 'ghost'}
+          className={`flex flex-col items-start justify-center text-left ${step === 'checkOut' ? 'shadow-sm' : ''}`}
           onClick={() => setStep('checkOut')}
         >
           <span className="text-[10px] font-semibold uppercase tracking-[.08em] text-[#5a6578]">Check-out</span>
           <strong className={`mt-0.5 text-[13px] font-semibold ${value.checkOut ? 'text-[#1e2d4a]' : 'text-[#5a6578]'}`}>{value.checkOut ? dateLabel(value.checkOut) : 'Select date'}</strong>
-        </button>
+        </Button>
       </div>
 
       <div className="mb-2 flex items-center justify-between">
-        <button
-          className="grid h-9 w-9 place-items-center rounded-full border-0 bg-transparent p-0 text-[#1e2d4a] hover:bg-[#f4f1ec] focus-visible:outline-2 focus-visible:outline-[#b08d57] disabled:text-[#b7aa9c]"
+        <Button
+          size="iconSm"
+          variant="ghost"
+          className="rounded-full text-navy disabled:text-[#b7aa9c]"
           type="button"
           aria-label="Previous month"
           disabled={month <= today.slice(0, 7)}
           onClick={() => setMonth(monthOffset(month, -1))}
-        ><ChevronLeft size={18} /></button>
+        ><ChevronLeft size={18} /></Button>
         <span className="text-[11px] text-[#5a6578]">{step === 'checkIn' ? 'Choose your arrival' : 'Choose your departure'}</span>
-        <button
-          className="grid h-9 w-9 place-items-center rounded-full border-0 bg-transparent p-0 text-[#1e2d4a] hover:bg-[#f4f1ec] focus-visible:outline-2 focus-visible:outline-[#b08d57]"
+        <Button
+          size="iconSm"
+          variant="ghost"
+          className="rounded-full text-navy"
           type="button"
           aria-label="Next month"
           onClick={() => setMonth(monthOffset(month, 1))}
-        ><ChevronRight size={18} /></button>
+        ><ChevronRight size={18} /></Button>
       </div>
 
       <div className="grid grid-cols-1 gap-5 @min-[700px]:grid-cols-2 @min-[700px]:gap-7">

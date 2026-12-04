@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
-  ArrowRight,
-  ArrowUpRight,
   BadgeCheck,
   BedDouble,
   CalendarRange,
@@ -14,16 +12,14 @@ import {
   Search,
   Sparkles,
   UsersRound,
-  Wallet,
   Wifi,
 } from 'lucide-react';
-import { useAuth } from '../../../app/providers/AuthContext';
 import { useQuery } from '../../../hooks/useQuery';
-import type { Reservation, Room } from '../../../types/models';
+import type { Room } from '../../../types/models';
 import { ErrorBox, Empty, Loading } from '../../../components/ui/common';
 import { RoomDetailsModal } from '../components/RoomDetailsModal';
 import { ChatWidget } from '../../landing/components/ChatWidget';
-import { day, dateLabel, label, money, nights } from '../../../utils/format';
+import { day, money } from '../../../utils/format';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -131,8 +127,8 @@ function RoomCard({ room, onSelect }: { room: Room; onSelect: (room: Room) => vo
             <p className="text-[11px] text-muted">per night</p>
           </div>
           <Button
+            size="sm"
             variant={room.available ? 'default' : 'secondary'}
-            className="min-h-10 bg-gold px-4 text-white hover:bg-gold-hover"
             disabled={!room.available}
             aria-label={!room.available ? `${fullyBooked ? 'Fully booked' : 'Unavailable'}: ${room.room_type}, room ${room.room_number}` : undefined}
             onClick={() => onSelect(room)}
@@ -167,7 +163,6 @@ function RoomSection({ title, subtitle, rooms, onSelect }: { title: string; subt
 }
 
 export function Rooms() {
-  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const paramsCheckIn = searchParams.get('check_in') || '';
   const paramsCheckOut = searchParams.get('check_out') || '';
@@ -185,16 +180,7 @@ export function Rooms() {
   const [checkOutOpen, setCheckOutOpen] = useState(false);
 
   const query = useQuery<{ rooms: Room[]; room_types: string[] }>(`/hotel/rooms?${new URLSearchParams({ ...search, include_unavailable: 'true' })}`);
-  const bookings = useQuery<{ reservations: Reservation[] }>('/reservations?type=hotel', 30000);
-  const today = day();
   const filtersReady = Boolean(filters.check_in && filters.check_out && filters.check_out > filters.check_in);
-  const currentBookings = user?.role === 'customer'
-    ? bookings.data?.reservations.filter((reservation) =>
-        reservation.hotel &&
-        ['pending', 'confirmed', 'checked_in'].includes(reservation.status) &&
-        reservation.hotel.check_out >= today,
-      ) ?? []
-    : [];
   const availableRooms = query.data?.rooms.filter((room) => room.available) ?? [];
   const fullyBookedRooms = query.data?.rooms.filter((room) => room.availability_reason === 'fully_booked') ?? [];
   const unavailableRooms = query.data?.rooms.filter((room) => room.availability_reason === 'unavailable') ?? [];
@@ -227,7 +213,7 @@ export function Rooms() {
     <div className="min-h-[calc(100vh-160px)] bg-cream">
       <Card className="mx-auto max-w-[1100px] border-white/10 bg-navy p-2.5 text-cream shadow-xl">
         <form
-          className="grid grid-cols-[1.2fr_1.2fr_.8fr_auto] gap-2 max-[900px]:grid-cols-2 max-[520px]:grid-cols-1"
+          className="grid grid-cols-[1.2fr_1fr_1fr_.7fr_auto] gap-2 max-[900px]:grid-cols-2 max-[520px]:grid-cols-1"
           onSubmit={searchRooms}
           aria-label="Search rooms"
         >
@@ -253,15 +239,17 @@ export function Rooms() {
 
           <Popover open={checkInOpen} onOpenChange={setCheckInOpen}>
             <PopoverTrigger asChild>
-              <button
+              <Button
                 type="button"
-                className="flex min-h-[76px] flex-col items-start justify-center gap-1.5 rounded-xl border-2 border-white/20 bg-white px-5 text-left shadow-sm"
+                size="choice"
+                variant="outline"
+                className="w-full flex-col items-start justify-center gap-1.5 text-left shadow-sm"
               >
                 <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
                   <CalendarRange size={13} /> Check-in
                 </span>
                 <span className="text-sm font-semibold text-navy">{checkInDate ? format(checkInDate, 'EEE, MMM d') : 'Pick a date'}</span>
-              </button>
+              </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">
               <Calendar
@@ -280,15 +268,17 @@ export function Rooms() {
 
           <Popover open={checkOutOpen} onOpenChange={setCheckOutOpen}>
             <PopoverTrigger asChild>
-              <button
+              <Button
                 type="button"
-                className="flex min-h-[76px] flex-col items-start justify-center gap-1.5 rounded-xl border-2 border-white/20 bg-white px-5 text-left shadow-sm"
+                size="choice"
+                variant="outline"
+                className="w-full flex-col items-start justify-center gap-1.5 text-left shadow-sm"
               >
                 <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
                   <CalendarRange size={13} /> Check-out
                 </span>
                 <span className="text-sm font-semibold text-navy">{checkOutDate ? format(checkOutDate, 'EEE, MMM d') : 'Pick a date'}</span>
-              </button>
+              </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">
               <Calendar
@@ -304,106 +294,32 @@ export function Rooms() {
             </PopoverContent>
           </Popover>
 
-          <Button type="submit" size="lg" className="min-h-[76px] rounded-xl bg-gold px-7 text-base text-white hover:bg-gold-hover" disabled={query.loading || !filtersReady}>
+          <div className="flex min-h-[76px] flex-col justify-center gap-1.5 rounded-xl border-2 border-white/20 bg-white px-5 shadow-sm">
+            <Label htmlFor="room-guest-count" className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
+              <UsersRound size={13} /> Guests
+            </Label>
+            <Select value={filters.guests} onValueChange={(value) => setFilters({ ...filters, guests: value })}>
+              <SelectTrigger id="room-guest-count" className="h-auto min-h-0 border-0 bg-transparent px-0 py-0 shadow-none focus:ring-0">
+                <SelectValue placeholder="Select guests" />
+              </SelectTrigger>
+              <SelectContent>
+                {Array.from({ length: 6 }, (_, index) => String(index + 1)).map((count) => (
+                  <SelectItem key={count} value={count}>
+                    {count} {count === '1' ? 'guest' : 'guests'}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <Button type="submit" size="choice" className="w-full max-[900px]:col-span-2 max-[520px]:col-span-1" disabled={query.loading || !filtersReady}>
             <Search size={18} />
             Find a room
           </Button>
         </form>
       </Card>
 
-      <div className="mx-auto my-8 flex max-w-[1100px] flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="section-label">Stay</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-navy">Find your stay</h1>
-          <p className="mt-1 text-sm text-muted">Choose a room that suits your trip</p>
-        </div>
-        <Badge variant="outline">{availableRooms.length} available</Badge>
-      </div>
-
       <div className="mx-auto max-w-[1100px] px-0">
-        {currentBookings.length > 0 && (
-          <section className="mb-10" aria-label="Current hotel bookings">
-            <div className="mb-4 flex items-end justify-between gap-4">
-              <div>
-                <h2 className="text-2xl font-semibold tracking-tight text-navy">
-                  {currentBookings.length === 1 ? 'Your current booking' : 'Your current bookings'}
-                </h2>
-                <p className="mt-1 text-sm text-muted">Active and upcoming stays at La Illustrada</p>
-              </div>
-              <Badge variant="outline">{currentBookings.length} active</Badge>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {currentBookings.map((booking) => {
-                const stay = booking.hotel!;
-                const awaitingPayment = booking.status === 'pending';
-                const stayNights = nights(stay.check_in, stay.check_out);
-                return (
-                  <Card key={booking.id} className="flex min-w-0 overflow-hidden transition-shadow hover:shadow-md">
-                    <div className="relative w-[124px] shrink-0 sm:w-[148px]">
-                      <img
-                        className="absolute inset-0 h-full w-full object-cover"
-                        src={stay.image_url || roomImage({ ...stay, bed_count: 1 })}
-                        alt={`${stay.room_type}, room ${stay.room_number}`}
-                        onError={(event) => {
-                          event.currentTarget.onerror = null;
-                          event.currentTarget.src = roomImage({ ...stay, bed_count: 1 });
-                        }}
-                      />
-                      {awaitingPayment && (
-                        <>
-                          <span className="absolute inset-0 bg-navy/55" aria-hidden="true" />
-                          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-gold px-2.5 py-1 text-[10px] font-semibold text-white shadow-sm">
-                            <Wallet size={11} /> Payment pending
-                          </span>
-                        </>
-                      )}
-                    </div>
-                    <CardContent className="flex min-w-0 flex-1 flex-col p-4">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <h3 className="truncate text-sm font-semibold text-navy">
-                            {stay.room_type} · {stay.room_number}
-                          </h3>
-                          <p className="mt-1 text-xs text-muted">
-                            {dateLabel(stay.check_in)} – {dateLabel(stay.check_out)}
-                          </p>
-                        </div>
-                        <Badge variant={booking.status === 'confirmed' ? 'success' : 'gold'}>
-                          {label(booking.status)}
-                        </Badge>
-                      </div>
-                      <p className="mt-2 text-xs text-muted">
-                        {stayNights} {stayNights === 1 ? 'night' : 'nights'} · {stay.guest_count}{' '}
-                        {stay.guest_count === 1 ? 'guest' : 'guests'}
-                      </p>
-                      <div className="mt-auto flex items-center justify-between gap-2 border-t border-border-soft pt-3">
-                        <span className="truncate text-[11px] font-semibold text-muted">
-                          {booking.reservation_reference}
-                        </span>
-                        {awaitingPayment ? (
-                          <Link
-                            className="btn-primary min-h-9 rounded-lg px-3 text-xs"
-                            to={`/payment/result?reference=${encodeURIComponent(booking.reservation_reference)}`}
-                          >
-                            Complete payment <ArrowRight size={13} />
-                          </Link>
-                        ) : (
-                          <Link
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-navy underline-offset-2 hover:underline"
-                            to={`/reservations/${booking.id}`}
-                          >
-                            View booking <ArrowUpRight size={13} />
-                          </Link>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
         <ErrorBox message={query.error} />
         {query.loading ? (
           <Loading />

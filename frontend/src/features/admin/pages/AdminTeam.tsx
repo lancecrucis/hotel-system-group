@@ -1,11 +1,12 @@
+import { Button } from '@/components/ui/button';
 import { useState } from 'react';
-import { ShieldCheck, UserRound, UsersRound } from 'lucide-react';
+import { ShieldCheck, UsersRound } from 'lucide-react';
 import { useQuery } from '../../../hooks/useQuery';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { api, send } from '../../../services/client';
 import type { User } from '../../../types/models';
 import { ErrorBox, Success, Loading, Badge } from '../../../components/ui/common';
-import { SECTION_LABEL, PANEL, BTN_PRIMARY_SM } from '../../../lib/ui';
+import { SECTION_LABEL, PANEL } from '../../../lib/ui';
 
 export function AdminTeam() {
   const query = useQuery<{ users: User[] }>('/users');
@@ -35,12 +36,6 @@ export function AdminTeam() {
       description: 'Day-to-day dining and table service.',
       icon: UsersRound,
     },
-    {
-      role: 'customer' as const,
-      title: 'Guest accounts',
-      description: 'Customers with personal bookings.',
-      icon: UserRound,
-    },
   ];
 
   async function change(id: string, role: string) {
@@ -58,7 +53,6 @@ export function AdminTeam() {
   }
 
   const staffList = users.filter((u) => staffRoles.includes(u.role as (typeof staffRoles)[number]));
-  const otherList = users.filter((u) => !staffRoles.includes(u.role as (typeof staffRoles)[number]));
 
   return (
     <div className="space-y-6">
@@ -76,7 +70,7 @@ export function AdminTeam() {
       <ErrorBox message={query.error || error} />
       <Success message={message} />
 
-      <section className="grid grid-cols-2 gap-4 md:grid-cols-4" aria-label="Role counts">
+      <section className="grid grid-cols-2 gap-4 md:grid-cols-3" aria-label="Role counts">
         {roleCards.map((card) => {
           const count = users.filter((u) => u.role === card.role).length;
           const Icon = card.icon;
@@ -146,7 +140,6 @@ export function AdminTeam() {
                         value={u.role}
                         onChange={(e) => void change(u.id, e.target.value)}
                       >
-                        <option value="customer">Customer</option>
                         <option value="hotel_staff">Hotel desk</option>
                         <option value="restaurant_staff">Restaurant desk</option>
                         <option value="admin">Admin</option>
@@ -167,68 +160,17 @@ export function AdminTeam() {
         )}
       </section>
 
-      <section className={PANEL} aria-labelledby="guests-heading">
-        <div className="flex items-center justify-between border-b border-border-soft px-5 py-4">
-          <div>
-            <p className={SECTION_LABEL}>Customers</p>
-            <h2 id="guests-heading" className="mb-0 mt-1 text-lg font-semibold text-navy">
-              Guest accounts ({otherList.length})
-            </h2>
-          </div>
-          <span className="text-xs text-muted">Promote only if they need desk access</span>
-        </div>
-        <div className="max-h-[320px] overflow-y-auto">
-          <table className="w-full border-collapse text-left text-sm">
-            <tbody>
-              {otherList.slice(0, 50).map((u) => (
-                <tr key={u.id} className="border-b border-border-soft last:border-b-0">
-                  <td className="px-5 py-3">
-                    <span className="font-medium text-navy">
-                      {u.first_name} {u.last_name}
-                    </span>
-                    <span className="block text-xs text-muted">{u.email}</span>
-                  </td>
-                  <td className="px-5 py-3 text-right">
-                    <select
-                      className="min-h-8 rounded border border-border bg-white px-2 text-xs text-navy"
-                      aria-label={`Promote ${u.email}`}
-                      disabled={busy === u.id}
-                      value="customer"
-                      onChange={(e) => {
-                        if (e.target.value !== 'customer') void change(u.id, e.target.value);
-                      }}
-                    >
-                      <option value="customer">Guest</option>
-                      <option value="hotel_staff">→ Hotel desk</option>
-                      <option value="restaurant_staff">→ Restaurant desk</option>
-                      <option value="admin">→ Admin</option>
-                    </select>
-                  </td>
-                </tr>
-              ))}
-              {!otherList.length && (
-                <tr>
-                  <td className="px-5 py-6 text-muted" colSpan={2}>
-                    No guest accounts.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
       <div className="flex justify-end">
-        <button
+        <Button
           type="button"
-          className={BTN_PRIMARY_SM}
+          size="sm"
           onClick={() => {
             query.reload();
             setMessage('');
           }}
         >
           Refresh list
-        </button>
+        </Button>
       </div>
     </div>
   );

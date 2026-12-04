@@ -14,14 +14,14 @@ export type CheckoutContact = { name: string; email: string; phone: string };
  * hold is cancelled so the room is not blocked without a payment path.
  */
 export async function createOnlineCheckout(
-  reservation: { id: string; reservation_reference: string; total_amount: string | number },
+  reservation: { id: string; reservation_reference: string; total_amount: string | number; deposit_amount?: string | number },
   contact: CheckoutContact,
 ) {
   const base = (env.APP_BASE_URL ?? env.CLIENT_ORIGIN).replace(/\/+$/, '');
   try {
     const session = await createXenditSession({
       reference: reservation.reservation_reference,
-      amount: Number(reservation.total_amount),
+      amount: Number(reservation.deposit_amount ?? reservation.total_amount),
       description: `Reservation ${reservation.reservation_reference} — La Illustrada Hotel`,
       // Session dies before the booking hold (35 min) so payment can never complete
       // for dates that were already released to another guest.
@@ -33,7 +33,7 @@ export async function createOnlineCheckout(
       throw new HttpError(502, 'Payment provider did not return a checkout link. Try again.');
     await createPaymentSessionRecord(pool, {
       reservationId: reservation.id,
-      amount: Number(reservation.total_amount),
+      amount: Number(reservation.deposit_amount ?? reservation.total_amount),
       paymentSessionId: session.payment_session_id,
       paymentLinkUrl: session.payment_link_url,
     });

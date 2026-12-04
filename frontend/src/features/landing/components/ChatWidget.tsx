@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { useEffect, useRef, useState } from 'react';
 import { MessageCircle, X, Send, Sparkles, Check, LoaderCircle, Trash2 } from 'lucide-react';
 import { api, send } from '../../../services/client';
@@ -66,7 +67,7 @@ function CardView({ card, onReview, onCancel, busy }: { card: Card; onReview: (c
   if (isConfirmationCard(card)) {
     const isBooking = card.type === 'booking_confirmation';
     const state = card.state ?? 'pending';
-    return <div className="mt-2 border border-[#d4c4b0] bg-[#ffffff] p-3"><div className="flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-[.12em] text-[#b08d57]"><span>{isBooking ? 'Review room booking' : 'Review cancellation'}</span>{state === 'done' && <Check size={14} aria-label="Completed" />}</div><ReservationDetails reservation={card.reservation} />{!isBooking && <p className="mt-2 text-xs text-[#5a6578]">Reason: {card.reason}</p>}{state === 'pending' && <div className="mt-3 flex gap-2"><button className="flex-1 bg-[#b08d57] px-2 py-2 text-xs font-semibold text-white disabled:opacity-50" disabled={busy === card.intent_id} onClick={() => onReview(card)}>{busy === card.intent_id ? <LoaderCircle className="mx-auto animate-spin" size={14} /> : 'Review & confirm'}</button><button className="border border-[#b08d57] px-3 py-2 text-xs text-[#b08d57]" disabled={busy === card.intent_id} onClick={() => onCancel(card.intent_id)}>Dismiss</button></div>}{state === 'done' && <p className="mt-2 text-xs text-[#2f6b4f]">Completed successfully.</p>}{state === 'cancelled' && <p className="mt-2 text-xs text-[#5a6578]">Dismissed. No changes were made.</p>}{state === 'error' && <p className="mt-2 text-xs text-[#b54724]">This confirmation could not be completed. Please start again.</p>}</div>;
+    return <div className="mt-2 border border-[#d4c4b0] bg-[#ffffff] p-3"><div className="flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-[.12em] text-[#b08d57]"><span>{isBooking ? 'Review room booking' : 'Review cancellation'}</span>{state === 'done' && <Check size={14} aria-label="Completed" />}</div><ReservationDetails reservation={card.reservation} />{!isBooking && <p className="mt-2 text-xs text-[#5a6578]">Reason: {card.reason}</p>}{state === 'pending' && <div className="mt-3 flex gap-2"><Button size="sm" className="flex-1" disabled={busy === card.intent_id} onClick={() => onReview(card)}>{busy === card.intent_id ? <LoaderCircle className="mx-auto animate-spin" size={14} /> : 'Review & confirm'}</Button><Button size="sm" variant="outline" disabled={busy === card.intent_id} onClick={() => onCancel(card.intent_id)}>Dismiss</Button></div>}{state === 'done' && <p className="mt-2 text-xs text-[#2f6b4f]">Completed successfully.</p>}{state === 'cancelled' && <p className="mt-2 text-xs text-[#5a6578]">Dismissed. No changes were made.</p>}{state === 'error' && <p className="mt-2 text-xs text-[#b54724]">This confirmation could not be completed. Please start again.</p>}</div>;
   }
   if (card.type === 'reservation_status') return <div className="mt-2 border border-[#d4c4b0] bg-[#ffffff] p-3"><strong>{label(card.reservation.status)}</strong><ReservationDetails reservation={card.reservation} /></div>;
   return <div className="mt-2 grid gap-2">{card.reservations.length === 0 && <span className="text-xs">There are no hotel reservations in your account.</span>}{card.reservations.map((reservation) => <div className="border border-[#d4c4b0] bg-[#ffffff] p-2.5" key={reservation.reference}><strong>{reservation.reference}</strong><span className="ml-2 text-xs">{label(reservation.status)}</span><ReservationDetails reservation={reservation} /></div>)}</div>;
@@ -96,9 +97,9 @@ function ConfirmationModal({ card, busy, error, onConfirm, onDismiss, onClose }:
               {isBooking ? 'Review before you book' : 'Review before you cancel'}
             </h2>
           </div>
-          <button type="button" className="p-1 text-[#5a6578] hover:text-[#1e2d4a]" onClick={onClose} aria-label="Close confirmation">
+          <Button type="button" size="iconSm" variant="ghost" className="text-muted hover:text-navy" onClick={onClose} aria-label="Close confirmation">
             <X size={16} />
-          </button>
+          </Button>
         </div>
         <p className="mt-2 text-xs leading-relaxed text-[#5a6578]">
           {isBooking
@@ -112,22 +113,24 @@ function ConfirmationModal({ card, busy, error, onConfirm, onDismiss, onClose }:
         </div>
         {error && <p className="mt-3 text-xs text-[#b54724]" role="alert">{error}</p>}
         <div className="mt-4 flex gap-2">
-          <button
+          <Button
             type="button"
-            className="flex-1 bg-[#b08d57] px-3 py-2.5 text-xs font-semibold text-white disabled:opacity-50"
+            size="sm"
+            className="flex-1"
             disabled={busy}
             onClick={onConfirm}
           >
             {busy ? <LoaderCircle className="mx-auto animate-spin" size={14} /> : isBooking ? 'Confirm booking' : 'Confirm cancellation'}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="border border-[#b08d57] px-3 py-2.5 text-xs text-[#b08d57] disabled:opacity-50"
+            size="sm"
+            variant="outline"
             disabled={busy}
             onClick={onDismiss}
           >
             Go back
-          </button>
+          </Button>
         </div>
         <p className="mt-2 text-center text-[10px] text-[#5a6578]">You can close this and review the card in chat instead.</p>
       </div>
@@ -280,7 +283,7 @@ export function ChatWidget({ mode = 'agent' }: { mode?: ChatWidgetMode }) {
     : 'Live availability is rechecked before a booking is created.';
   const showQuickReplies = messages.length <= 1;
 
-  return <div className="fixed bottom-[26px] right-[26px] z-[80] flex flex-col items-end gap-3.5 max-[900px]:bottom-4 max-[900px]:right-4">
+  return <div className="print:hidden fixed bottom-[26px] right-[26px] z-[80] flex flex-col items-end gap-3.5 max-[900px]:bottom-4 max-[900px]:right-4">
     {modalCard && <ConfirmationModal
       card={modalCard}
       busy={confirming === modalCard.intent_id}
@@ -290,13 +293,13 @@ export function ChatWidget({ mode = 'agent' }: { mode?: ChatWidgetMode }) {
       onClose={() => { setModalCard(null); setModalError(''); }}
     />}
     {open && <section className="flex h-[570px] w-[380px] max-h-[calc(100vh-120px)] max-w-[calc(100vw-36px)] flex-col overflow-hidden border border-[#d8d2ca] bg-[#ffffff] shadow-[0_26px_60px_rgba(30,45,74,.26)]" aria-label="illu agent hotel assistant">
-      <header className="flex items-center gap-3 bg-[#1e2d4a] px-5 py-[17px] text-[#f4f1ec]"><span className="grid h-9 w-9 shrink-0 place-items-center bg-[#b08d57]/30 text-[#f4f1ec]"><Sparkles size={17} /></span><div className="flex min-w-0 flex-1 flex-col leading-[1.35]"><b>illu agent</b><span>{subtitle}</span></div><button className="border-0 bg-transparent p-1 text-[#f4f1ec]/70 hover:text-white" onClick={() => clearChat()} aria-label="Clear chat history" title="Clear chat history"><Trash2 size={15} /></button><button className="border-0 bg-transparent p-1 text-[#f4f1ec]/70 hover:text-white" onClick={() => toggle(false)} aria-label="Close chat"><X size={17} /></button></header>
+      <header className="flex items-center gap-3 bg-[#1e2d4a] px-5 py-[17px] text-[#f4f1ec]"><span className="grid h-9 w-9 shrink-0 place-items-center bg-[#b08d57]/30 text-[#f4f1ec]"><Sparkles size={17} /></span><div className="flex min-w-0 flex-1 flex-col leading-[1.35]"><b>illu agent</b><span>{subtitle}</span></div><Button size="iconSm" variant="ghost" className="text-cream/70 hover:text-white" onClick={() => clearChat()} aria-label="Clear chat history" title="Clear chat history"><Trash2 size={15} /></Button><Button size="iconSm" variant="ghost" className="text-cream/70 hover:text-white" onClick={() => toggle(false)} aria-label="Close chat"><X size={17} /></Button></header>
       <div className="flex flex-1 flex-col gap-3 overflow-y-auto bg-[#f4f1ec] px-[18px] py-5" ref={logRef} role="log" aria-live="polite">{messages.map((message, index) => <div key={index} className={`max-w-[90%] px-[15px] py-[11px] text-[13px] leading-relaxed ${message.from === 'bot' ? 'self-start border border-[#d8d2ca] bg-[#ffffff] text-[#1e2d4a]' : 'self-end bg-[#1e2d4a] text-[#f4f1ec]'}`}><AssistantText text={message.text} />{message.activity && message.from === 'bot' && <div className="mt-2 border-t border-[#d4c4b0] pt-2 text-[10px] uppercase tracking-[.1em] text-[#5a6578]">illu agent process · {message.activity.join(' · ')}</div>}{message.cards?.map((card, cardIndex) => <CardView key={`${card.type}-${cardIndex}`} card={card} onReview={(confirmation) => { setModalCard(confirmation); setModalError(''); }} onCancel={(intentId) => void dismiss(intentId)} busy={confirming} />)}</div>)}{typing && <div className="flex self-start items-center gap-2 border border-[#d8d2ca] bg-[#ffffff] px-4 py-3 text-xs text-[#5a6578]" aria-label="illu agent is processing"><span>{processingSteps[processingStep]}…</span><span className="flex gap-[3px]"><i /><i /><i /></span></div>}</div>
       {error && <p className="m-0 bg-[#ffffff] px-[18px] py-2 text-xs text-[#b54724]" role="alert">{error}</p>}
-      {showQuickReplies && <div className="flex flex-wrap gap-[7px] bg-[#f4f1ec] px-[18px] pb-3.5">{quickReplies.map((reply) => <button key={reply} className="border border-[#b08d57] bg-[#ffffff] px-[13px] py-[7px] text-xs text-[#1e2d4a] hover:bg-[#b08d57] hover:text-white" onClick={() => void ask(reply)}>{reply}</button>)}</div>}
-      <form className="flex items-center gap-2 border-t border-[#d8d2ca] bg-[#ffffff] px-3.5 py-3" onSubmit={(event) => { event.preventDefault(); void ask(draft); }}><input className="min-h-11 min-w-0 flex-1 border border-[#d8d2ca] bg-[#ffffff] px-3 py-2 text-sm text-[#1e2d4a] placeholder:text-[#5a6578] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]" ref={inputRef} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={placeholder} aria-label="Your message" /><button className="flex h-10 w-10 shrink-0 items-center justify-center border-0 bg-[#b08d57] p-0 text-white disabled:opacity-45" disabled={!draft.trim() || typing} aria-label="Send message"><Send size={16} /></button></form>
+      {showQuickReplies && <div className="flex flex-wrap gap-[7px] bg-[#f4f1ec] px-[18px] pb-3.5">{quickReplies.map((reply) => <Button size="sm" variant="outline" key={reply} onClick={() => void ask(reply)}>{reply}</Button>)}</div>}
+      <form className="flex items-center gap-2 border-t border-[#d8d2ca] bg-[#ffffff] px-3.5 py-3" onSubmit={(event) => { event.preventDefault(); void ask(draft); }}><input className="min-h-11 min-w-0 flex-1 border border-[#d8d2ca] bg-[#ffffff] px-3 py-2 text-sm text-[#1e2d4a] placeholder:text-[#5a6578] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]" ref={inputRef} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={placeholder} aria-label="Your message" /><Button size="icon" className="shrink-0" disabled={!draft.trim() || typing} aria-label="Send message"><Send size={16} /></Button></form>
       <p className="bg-[#ffffff] pb-[11px] text-center text-xs text-[#5a6578]">{footer}</p>
     </section>}
-    {!open && <span className="relative"><button className="relative inline-flex h-12 w-12 items-center justify-center rounded-xl border border-gold bg-gold p-0 text-white shadow-[0_14px_32px_rgba(30,45,74,.24)] transition hover:-translate-y-0.5 hover:bg-[#9a7848]" onClick={() => toggle(true)} aria-expanded={false} aria-label="Open illu agent"><MessageCircle size={20} aria-hidden="true" /></button>{unread > 0 && <span className="absolute -right-2 -top-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#f4f1ec] bg-[#1e2d4a] text-xs font-bold text-white">{unread}</span>}</span>}
+    {!open && <span className="relative"><Button size="iconLg" className="relative rounded-xl shadow-[0_14px_32px_rgba(30,45,74,.24)] transition hover:-translate-y-0.5" onClick={() => toggle(true)} aria-expanded={false} aria-label="Open illu agent"><MessageCircle size={20} aria-hidden="true" /></Button>{unread > 0 && <span className="absolute -right-2 -top-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#f4f1ec] bg-[#1e2d4a] text-xs font-bold text-white">{unread}</span>}</span>}
   </div>;
 }

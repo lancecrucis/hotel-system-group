@@ -78,8 +78,6 @@ function startTimes(opening: string, closing: string, duration: number) {
 }
 
 const WHEEL_ITEM = 38;
-const WHEEL_HEIGHT = WHEEL_ITEM * 5;
-const WHEEL_PAD = (WHEEL_HEIGHT - WHEEL_ITEM) / 2;
 
 const WHEEL_HOURS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const WHEEL_MINUTES = [0, 30];
@@ -157,38 +155,32 @@ function WheelColumn({
 
   return (
     <div
-      className={`snap-y snap-mandatory overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${width ?? 'flex-1'}`}
+      className={`snap-y snap-mandatory overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_bottom,transparent_0%,black_22%,black_78%,transparent_100%)] h-[190px] py-[76px] ${width ?? 'flex-1'}`}
       ref={scrollRef}
       onScroll={handleScroll}
-      style={{
-        height: WHEEL_HEIGHT,
-        paddingTop: WHEEL_PAD,
-        paddingBottom: WHEEL_PAD,
-        maskImage: 'linear-gradient(to bottom, transparent 0%, #000 22%, #000 78%, transparent 100%)',
-        WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, #000 22%, #000 78%, transparent 100%)',
-      }}
     >
       {rows.map((row: { item: string | number; index: number; block: number; key: string }) => {
         const enabled = isEnabled(row.index);
         const active = row.block === centerBlock;
         return (
-          <button
+          <Button
             key={row.key}
             type="button"
             tabIndex={-1}
             disabled={!enabled}
+            variant="ghost"
+            size="wheel"
             onClick={() => onPick(row.index)}
-            className={`flex w-full snap-center items-center justify-center border-0 bg-transparent font-sans text-sm tabular-nums transition-colors ${
+            className={`h-[38px] flex w-full snap-center items-center justify-center border-0 bg-transparent font-sans text-sm tabular-nums transition-colors ${
               active
                 ? 'font-semibold text-[#3a1503]'
                 : enabled
                   ? 'text-[#8a6b53] hover:text-[#1e2d4a]'
                   : 'cursor-not-allowed text-[#d6c6b2]'
             }`}
-            style={{ height: WHEEL_ITEM }}
           >
             {row.item}
-          </button>
+          </Button>
         );
       })}
     </div>
@@ -302,7 +294,7 @@ function TimeWheel({
 
   return (
     <div className="relative" ref={rootRef}>
-      <button
+      <Button
         className={fieldClass}
         type="button"
         disabled={disabled}
@@ -318,14 +310,13 @@ function TimeWheel({
           size={16}
           className={`shrink-0 text-[#5a6578] transition-transform ${open ? 'rotate-180' : ''}`}
         />
-      </button>
+      </Button>
       {open && !disabled && (
         <div className="absolute left-0 right-0 top-[calc(100%+4px)] z-30 overflow-hidden rounded-lg border border-[#d4c4b0] bg-[#ffffff] shadow-[0_10px_24px_rgba(84,34,14,0.18)]">
           <div className="relative">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute left-2 right-2 top-1/2 -translate-y-1/2 rounded-[6px] border border-[#d4c4b0] bg-[#f2e4d0]"
-              style={{ height: WHEEL_ITEM }}
+              className="pointer-events-none absolute left-2 right-2 top-1/2 h-[38px] -translate-y-1/2 rounded-[6px] border border-[#d4c4b0] bg-[#f2e4d0]"
             />
             <div className="relative flex items-center justify-center px-4">
               <WheelColumn
@@ -470,7 +461,7 @@ export function Dining() {
         <div className="p-8 max-[500px]:p-5">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="section-label">Restaurant</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">Restaurant</p>
               <h1 className="mt-2 text-4xl leading-tight text-navy max-[640px]:text-3xl">Reserve a table</h1>
               <p className="mt-2 flex flex-wrap items-center gap-3 text-sm text-muted">
                 {settings && (
@@ -498,14 +489,15 @@ export function Dining() {
                   </Label>
                   <Popover>
                     <PopoverTrigger asChild>
-                      <button
+                      <Button
                         type="button"
-                        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-border bg-white px-3.5 py-2 text-left text-sm text-navy transition hover:border-navy/30"
+                        variant="outline"
+                        className="w-full justify-between text-left"
                         disabled={busy || checking}
                       >
                         <span>{date ? new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : 'Pick a date'}</span>
                         <CalendarDays size={16} className="text-muted" />
-                      </button>
+                      </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-0" align="start">
                       <Calendar
@@ -648,9 +640,7 @@ export function Dining() {
                 <p className="mb-0 mt-4 text-sm text-muted">Select a table to continue.</p>
               ) : !user && freeTables.length > 0 ? (
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-                  <Link className="btn-navy no-underline" to="/login" state={{ from: '/dining' }}>
-                    Sign in to reserve
-                  </Link>
+                  <Button asChild variant="secondary"><Link to="/login" state={{ from: '/dining' }}>Sign in to reserve</Link></Button>
                 </div>
               ) : null}
             </CardContent>
