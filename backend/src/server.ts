@@ -2,11 +2,31 @@ import { createApp } from './app.js';
 import { pool } from './config/database.js';
 import { env } from './config/env.js';
 import { expireHolds } from './modules/reservation-tracking/repositories/reservations.js';
+import { processEmailOutboxBatch } from './modules/account-management/services/email.js';
+import { enqueueDueReservationReminders } from './modules/reservation-tracking/services/reminders.js';
 
 const expiryTimer = setInterval(() => {
   void expireHolds().catch((error) => console.error('Hold expiry failed:', error.message));
 }, 60000);
 expiryTimer.unref();
+
+let processingReminders=false;
+const reminderTimer=setInterval(()=>{
+  if(processingReminders)return;
+  processingReminders=true;
+  void enqueueDueReservationReminders().catch((error)=>console.error('Reservation reminder worker failed:',error.message))
+    .finally(()=>{processingReminders=false;});
+},60000);
+reminderTimer.unref();
+
+let processingEmails = false;
+const emailTimer = setInterval(() => {
+  if (processingEmails) return;
+  processingEmails = true;
+  void processEmailOutboxBatch().catch((error) => console.error('Email delivery worker failed:', error.message))
+    .finally(() => { processingEmails = false; });
+}, 5000);
+emailTimer.unref();
 
 const server = createApp().listen(env.PORT, () => {
   console.log(`API running at http://localhost:${env.PORT}`);
@@ -19,6 +39,8 @@ server.on('error', (error) => {
 
 function shutdown() {
   clearInterval(expiryTimer);
+  clearInterval(reminderTimer);
+  clearInterval(emailTimer);
   server.close(() => {
     void pool.end().then(() => process.exit(0));
   });

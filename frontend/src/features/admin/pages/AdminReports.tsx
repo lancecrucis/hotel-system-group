@@ -7,13 +7,16 @@ import { dateLabel, money } from '../../../utils/format';
 
 interface ReportPayload {
   range: { from: string; to: string };
-  daily: Array<{ day: string; reservations: number; booked_total: string }>;
-  by_type: Array<{ type: string; count: number; total: string }>;
+  daily: Array<{ day: string; reservations: number; booked_total: string; released_total: string }>;
+  by_type: Array<{ type: string; count: number; released_count: number; total: string; released_total: string }>;
   by_status: Array<{ status: string; count: number }>;
   payments: Array<{ payment_method: string; count: number; total: string }>;
   refunds: { count: number; total: string };
-  top_rooms: Array<{ room_number: string; room_type: string; stays: number; revenue: string }>;
-  totals: { booked: number; paid: number; refunds: number; net: number };
+  top_rooms: Array<{ room_number: string | null; room_type: string; stays: number; revenue: string }>;
+  room_categories:Array<{room_type:string;stays:number;reserved_nights:number;no_shows:number;booked_value:string}>;
+  dining_operations:{bookings:number;covers:number;no_shows:number;unassigned:number};
+  late_checkout:{approved_requests:number;total:string};
+  totals: { booked: number; released: number; paid: number; refunds: number; net: number };
 }
 
 const BAR_WIDTHS = [
@@ -121,7 +124,8 @@ export function AdminReports() {
         <>
           <section className="grid grid-cols-2 gap-4 md:grid-cols-4">
             {[
-              { label: 'Booked total', value: money(data.totals.booked) },
+              { label: 'Active reservation value', value: money(data.totals.booked) },
+              { label: 'Cancelled / expired value', value: money(data.totals.released) },
               { label: 'Payments collected', value: money(data.totals.paid) },
               { label: 'Refunds', value: money(data.totals.refunds) },
               { label: 'Net revenue', value: money(data.totals.net) },
@@ -142,7 +146,7 @@ export function AdminReports() {
             <div className="border-b border-border-soft px-5 py-4">
               <p className={SECTION_LABEL}>Daily</p>
               <h2 className="mb-0 mt-1 text-lg font-semibold text-navy">
-                Reservations & booked value · {dateLabel(data.range.from)} – {dateLabel(data.range.to)}
+                Reservations created & active value · {dateLabel(data.range.from)} – {dateLabel(data.range.to)}
               </h2>
             </div>
             <div className="overflow-x-auto">
@@ -154,7 +158,7 @@ export function AdminReports() {
                 <table className="w-full min-w-[640px] border-collapse text-left text-sm">
                   <thead>
                     <tr className="bg-surface">
-                      {['Day', 'Reservations', 'Booked value', ''].map((h) => (
+                      {['Day', 'Reservations', 'Active value', 'Released value', ''].map((h) => (
                         <th
                           key={h}
                           className="border-b border-border-soft px-5 py-3 text-xs font-semibold uppercase tracking-wide text-muted"
@@ -170,6 +174,7 @@ export function AdminReports() {
                         <td className="px-5 py-3 text-navy">{dateLabel(row.day)}</td>
                         <td className="px-5 py-3 font-semibold text-navy">{row.reservations}</td>
                         <td className="px-5 py-3 text-muted">{money(Number(row.booked_total))}</td>
+                        <td className="px-5 py-3 text-muted">{money(Number(row.released_total))}</td>
                         <td className="w-[40%] px-5 py-3">
                           <div className="h-2 overflow-hidden rounded-full bg-cream">
                             <div
@@ -196,7 +201,7 @@ export function AdminReports() {
                   <li key={row.type} className="flex items-center justify-between px-5 py-3.5">
                     <span className="capitalize text-navy">{row.type}</span>
                     <span className="text-sm text-muted">
-                      <strong className="text-navy">{row.count}</strong> · {money(Number(row.total))}
+                      <strong className="text-navy">{row.count}</strong> · active {money(Number(row.total))} · released {money(Number(row.released_total))}
                     </span>
                   </li>
                 ))}
@@ -229,9 +234,9 @@ export function AdminReports() {
               </div>
               <ul className="m-0 list-none divide-y divide-border-soft p-0">
                 {data.top_rooms.map((row) => (
-                  <li key={row.room_number} className="flex items-center justify-between gap-3 px-5 py-3.5">
+                  <li key={row.room_number ?? row.room_type} className="flex items-center justify-between gap-3 px-5 py-3.5">
                     <span>
-                      <strong className="text-navy">Room {row.room_number}</strong>
+                      <strong className="text-navy">{row.room_number ? `Room ${row.room_number}` : 'Category reservation'}</strong>
                       <span className="block text-[11px] text-muted">{row.room_type}</span>
                     </span>
                     <span className="text-right text-sm text-muted">
@@ -246,6 +251,15 @@ export function AdminReports() {
               </ul>
             </section>
           </div>
+
+          <section className={`${PANEL} overflow-x-auto`}>
+            <div className="border-b border-border-soft px-5 py-4"><p className={SECTION_LABEL}>Inventory</p><h2 className="mb-0 mt-1 text-lg font-semibold text-navy">Room category performance</h2></div>
+            <table className="w-full min-w-[560px] text-left text-sm"><thead className="bg-surface text-xs text-muted"><tr>{['Category','Stays','Reserved nights','No-shows','Booked value'].map((name)=><th key={name} className="px-4 py-3">{name}</th>)}</tr></thead><tbody>{data.room_categories.map((row)=><tr key={row.room_type} className="border-t border-border-soft"><td className="px-4 py-3 font-semibold">{row.room_type}</td><td className="px-4 py-3">{row.stays}</td><td className="px-4 py-3">{row.reserved_nights}</td><td className="px-4 py-3">{row.no_shows}</td><td className="px-4 py-3">{money(Number(row.booked_value))}</td></tr>)}</tbody></table>
+          </section>
+          <section className="grid gap-4 sm:grid-cols-2">
+            <div className={`${PANEL} p-5`}><p className={SECTION_LABEL}>Restaurant service dates</p><h2 className="mb-4 mt-1 text-lg font-semibold text-navy">Dining operations</h2><p className="text-sm text-muted">{data.dining_operations.bookings} bookings · {data.dining_operations.covers} covers · {data.dining_operations.no_shows} no-shows · {data.dining_operations.unassigned} provisional assignments</p></div>
+            <div className={`${PANEL} p-5`}><p className={SECTION_LABEL}>Approved charges</p><h2 className="mb-4 mt-1 text-lg font-semibold text-navy">Late checkout</h2><p className="text-sm text-muted">{data.late_checkout.approved_requests} approved requests · {money(Number(data.late_checkout.total))} additional charges</p></div>
+          </section>
 
           <section className={PANEL}>
             <div className="border-b border-border-soft px-5 py-4">

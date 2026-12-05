@@ -7,9 +7,10 @@ import { useQuery } from '../../../hooks/useQuery';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { api, send } from '../../../services/client';
 import type { Detail, HotelSettings, Invoice } from '../../../types/models';
+import type { Room } from '../../../types/models';
 import { tableDisplayLabel } from '../../../types/models';
 import { PageHeader, Badge, ErrorBox, Success, Loading, Modal } from '../../../components/ui/common';
-import { money, dateLabel, timestamp, label } from '../../../utils/format';
+import { money, dateLabel, timestamp, label, day } from '../../../utils/format';
 import { printReceipt } from '../../../utils/print';
 import { actionLabels } from '../lib/actions';
 import { OperationsActions } from '../components/OperationsActions';
@@ -27,11 +28,13 @@ type ProgressStage = {
   detail?: string;
 };
 export function ReservationDetail() {
+  const { user } = useAuth();
   const { id } = useParams(),
     query = useQuery<Detail>(`/reservations/${id}`, 15000),
     invoiceQuery = useQuery<{ invoice: Invoice | null }>(`/reservations/${id}/invoice`, 30000),
     hotelSettingsQuery = useQuery<{ settings: HotelSettings }>('/hotel/settings', 30000),
-    { user } = useAuth(),
+    roomsQuery = useQuery<{ rooms: Room[] }>('/hotel/rooms?include_unavailable=true', 30000),
+    diningTablesQuery = useQuery<{tables:Array<{id:string;name:string;table_number:string;capacity:number;location_category:string;active:boolean}>}>(user?.role==='customer'?'/restaurant/settings':'/restaurant/tables',30000),
     [error, setError] = useState(''),
     [success, setSuccess] = useState(''),
     [busy, setBusy] = useState(false),
@@ -40,7 +43,11 @@ export function ReservationDetail() {
     [financial, setFinancial] = useState(false),
     [note, setNote] = useState(''),
     [schedule, setSchedule] = useState({ check_in: '', check_out: '', reservation_date: '', start_time: '' }),
-    [payAmount, setPayAmount] = useState('');
+    [payAmount, setPayAmount] = useState(''),
+    [checkSubtotal, setCheckSubtotal] = useState(''),
+    [checkNote, setCheckNote] = useState('');
+  const [assignmentRoomId, setAssignmentRoomId] = useState('');
+  const [assignmentTableId, setAssignmentTableId] = useState('');
   const location = useLocation();
   useEffect(() => {
     const target = location.hash.replace('#', '');
@@ -58,6 +65,8 @@ export function ReservationDetail() {
       setFinancial(false);
       setSuccess(message);
       query.reload();
+      invoiceQuery.reload();
+      roomsQuery.reload();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -74,20 +83,24 @@ export function ReservationDetail() {
     );
   const { reservation: r, history, payments, refunds } = query.data,
     staff = user!.role !== 'customer';
+  const lateCheckoutRequests = query.data.late_checkout_requests ?? [];
+  const activeLateCheckout = lateCheckoutRequests.find((request)=>['requested','approved'].includes(request.status));
   const grossPaid = Number(r.paid_amount),
     refunded = Number(r.refunded_amount),
     paid = grossPaid - refunded,
     refundPending = query.data.refund_tickets.filter((ticket) => ['requested', 'processing'].includes(ticket.status)).reduce((sum, ticket) => sum + Number(ticket.requested_amount), 0),
     balance = Math.max(0, Number(r.total_amount) - paid);
   const stopped = ['cancelled', 'expired', 'no_show'].includes(r.status);
-  const canReschedule = staff && ['pending', 'confirmed'].includes(r.status);
+  const canReschedule = staff
+    ? ['pending', 'confirmed'].includes(r.status) && (user?.role === 'admin' || (r.reservation_type === 'hotel' ? user?.role === 'hotel_staff' : user?.role === 'restaurant_staff'))
+    : user?.id === r.user_id && r.status === 'confirmed';
   const noShowAvailableAt = r.hotel && hotelSettingsQuery.data?.settings
     ? new Date(`${r.hotel.check_in}T${hotelSettingsQuery.data.settings.check_in_time.slice(0, 5)}:00+08:00`).getTime() + Number(hotelSettingsQuery.data.settings.no_show_grace_minutes) * 60000
     : null;
   const hotelNoShowReady = noShowAvailableAt !== null && Date.now() >= noShowAvailableAt;
   const noShowDescription = noShowAvailableAt === null
     ? 'Waiting for the hotel grace-period setting.'
-    : `Available after ${new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Taipei' }).format(noShowAvailableAt)}.`;
+    : `Available after ${new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' }).format(noShowAvailableAt)}.`;
   const latestPayment = payments.at(-1),
     latestRefund = refunds.at(-1);
   const stages: ProgressStage[] = r.reservation_type === 'hotel'
@@ -95,6 +108,7 @@ export function ReservationDetail() {
         { key: 'pending', name: 'Booking submitted', event: history.find((h) => h.new_status === 'pending'), done: history.some((h) => h.new_status === 'pending') },
         { key: 'payment', name: 'Deposit received', event: latestPayment ? { changed_at: latestPayment.paid_at } : undefined, done: grossPaid >= Number(r.deposit_amount || r.total_amount) },
         { key: 'confirmed', name: 'Reservation confirmed', event: history.find((h) => h.new_status === 'confirmed'), done: ['confirmed', 'checked_in', 'checked_out'].includes(r.status) },
+        { key: 'arrival_reported', name: 'Arrived at the property', event: history.find((h)=>h.new_status==='arrival_reported'), done: Boolean(r.hotel?.arrived_at) },
         { key: 'checked_in', name: 'Checked in', event: history.find((h) => h.new_status === 'checked_in'), done: ['checked_in', 'checked_out'].includes(r.status) },
         { key: 'checked_out', name: 'Checked out', event: history.find((h) => h.new_status === 'checked_out'), done: r.status === 'checked_out' },
         { key: 'completed', name: 'Completed', event: history.find((h) => h.new_status === 'checked_out'), done: r.status === 'checked_out' },
@@ -124,11 +138,32 @@ export function ReservationDetail() {
       'Payment recorded.',
     );
   }
+  function diningCheckSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    void mutate(`/reservations/${id}/dining-check`, 'POST', {
+      subtotal: Number(checkSubtotal || r.subtotal_amount || 0),
+      note: checkNote,
+    }, 'Dining check saved.');
+  }
   async function updateRefundTicket(ticketId: string, status: 'processing' | 'completed' | 'declined') {
     const externalReference = status === 'completed' ? window.prompt('Enter the bank or payment-provider refund reference:') : '';
     if (status === 'completed' && (!externalReference || externalReference.trim().length < 3)) return;
     const note = status === 'declined' ? window.prompt('Reason for declining this refund request:') ?? '' : '';
     await mutate(`/refund-tickets/${ticketId}`, 'PATCH', { status, external_reference: externalReference ?? '', note }, status === 'completed' ? 'Refund completion recorded.' : status === 'processing' ? 'Refund marked as processing.' : 'Refund request declined.');
+  }
+  async function requestRefund() {
+    const available = Math.max(0, grossPaid - refunded - refundPending);
+    if (!available) return;
+    const amount = window.prompt(`Refund amount in PHP (up to ${available.toFixed(2)}):`, available.toFixed(2));
+    if (amount === null) return;
+    const value = Number(amount);
+    if (!Number.isFinite(value) || value <= 0 || value > available) {
+      setError(`Enter an amount from 0.01 to ${available.toFixed(2)}.`);
+      return;
+    }
+    const reason = window.prompt('Reason for this refund request:');
+    if (!reason || reason.trim().length < 3) return;
+    await mutate(`/reservations/${id}/refund-tickets`, 'POST', { amount: value, reason: reason.trim() }, 'Refund request created. Process the return outside the system and record its reference when complete.');
   }
   async function rescheduleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -141,6 +176,7 @@ export function ReservationDetail() {
       setRescheduling(false);
       setSuccess('Reservation rescheduled.');
       query.reload();
+      invoiceQuery.reload();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -178,8 +214,8 @@ export function ReservationDetail() {
             reservationType={r.reservation_type}
             status={r.status}
             role={user!.role}
-            disabledStatuses={r.reservation_type === 'hotel' && !hotelNoShowReady ? ['no_show'] : []}
-            statusDescriptions={r.reservation_type === 'hotel' ? { no_show: noShowDescription } : {}}
+            disabledStatuses={r.reservation_type === 'hotel' ? [...(!hotelNoShowReady?['no_show']:[]),...(!r.hotel?.room_id?['checked_in']:[])] : []}
+            statusDescriptions={r.reservation_type === 'hotel' ? { no_show: noShowDescription, ...(!r.hotel?.room_id?{checked_in:'Assign a clean physical room before checking in.'}:{}) } : {}}
             busy={busy}
             utilityActions={[
               ...(canReschedule
@@ -212,10 +248,76 @@ export function ReservationDetail() {
           />
         </div>
       )}
-      {staff && r.hotel?.room_status === 'needs_preparation' && (
+      {!staff && canReschedule && (
+        <div className="print:hidden mb-5 flex justify-end">
+          <Button variant="outline" onClick={() => {
+            setError('');
+            setSchedule(r.hotel
+              ? { check_in: r.hotel.check_in, check_out: r.hotel.check_out, reservation_date: '', start_time: '' }
+              : { check_in: '', check_out: '', reservation_date: r.restaurant!.reservation_date, start_time: r.restaurant!.start_time.slice(0, 5) });
+            setRescheduling(true);
+          }}>Change booking</Button>
+        </div>
+      )}
+      {staff && r.hotel?.room_id && r.hotel.room_status === 'needs_preparation' && (
         <section className="print:hidden mb-5 flex flex-wrap items-center justify-between gap-3 border border-gold/40 bg-white p-4">
-          <div><strong className="block text-sm text-navy">Room {r.hotel.room_number} needs preparation</strong><span className="text-xs text-muted">After the room is cleaned, mark it ready for the next guest.</span></div>
-          <Button disabled={busy} onClick={() => void mutate(`/hotel/rooms/${r.hotel!.room_id}/ready`, 'PATCH', {}, 'Room marked ready for guests.')}>Mark room ready</Button>
+          <div><strong className="block text-sm text-navy">Room {r.hotel.room_number} · {label(r.hotel.housekeeping_status ?? 'unknown')}</strong><span className="text-xs text-muted">Move the room through cleaning, then inspect it before release.</span></div>
+          {(['dirty', 'cleaning', 'clean'] as const).includes(r.hotel.housekeeping_status as 'dirty' | 'cleaning' | 'clean') && <Button disabled={busy} onClick={() => {
+            const next = r.hotel!.housekeeping_status === 'dirty' ? 'cleaning' : r.hotel!.housekeeping_status === 'cleaning' ? 'clean' : 'inspected';
+            const title = next === 'cleaning' ? 'Cleaning started.' : next === 'clean' ? 'Room marked clean.' : 'Room inspected and released.';
+            if (r.hotel!.room_id) void mutate(`/hotel/rooms/${r.hotel!.room_id}/housekeeping`, 'PATCH', { housekeeping_status: next }, title);
+          }}>{r.hotel.housekeeping_status === 'dirty' ? 'Start cleaning' : r.hotel.housekeeping_status === 'cleaning' ? 'Mark cleaned' : 'Inspect & release'}</Button>}
+        </section>
+      )}
+      {staff && r.hotel && ['confirmed','checked_in'].includes(r.status) && (
+        <section className="print:hidden mb-5 flex flex-wrap items-end gap-3 border border-gold/40 bg-white p-4">
+          <div className="min-w-[220px] flex-1">
+            <label className="mb-1 block text-xs font-semibold text-navy" htmlFor="room-assignment">Physical room assignment</label>
+            <select id="room-assignment" className="h-10 w-full rounded-md border border-border bg-white px-3 text-sm" value={assignmentRoomId || r.hotel.room_id || ''} onChange={(e)=>setAssignmentRoomId(e.target.value)}>
+              <option value="">Choose a room…</option>
+              {roomsQuery.data?.rooms.filter((room)=>room.room_type_id===r.hotel!.room_type_id&&room.capacity>=r.hotel!.guest_count&&room.status==='available'&&['clean','inspected'].includes(room.housekeeping_status??'')).map((room)=><option key={room.id} value={room.id}>{room.room_number} · {room.room_type}</option>)}
+            </select>
+          </div>
+          <Button disabled={busy||!(assignmentRoomId||r.hotel.room_id)} onClick={()=>void mutate(`/reservations/${id}/room-assignment`,'PATCH',{room_id:assignmentRoomId||r.hotel!.room_id,reason:'Assigned or changed by front desk'},'Room assignment saved.')}>Assign room</Button>
+          {!r.hotel.room_id&&<span className="text-xs text-danger">Assign a room before check-in.</span>}
+        </section>
+      )}
+      {r.hotel && r.status==='checked_in' && hotelSettingsQuery.data && Number(hotelSettingsQuery.data.settings.max_late_checkout_hours)>0 && (
+        <section className="print:hidden mb-5 flex flex-wrap items-center justify-between gap-3 border border-border bg-white p-4">
+          <div>
+            <strong className="block text-sm text-navy">Late checkout</strong>
+            <span className="text-xs text-muted">{activeLateCheckout ? `${label(activeLateCheckout.status)} · ${activeLateCheckout.requested_hours} hour(s)` : `Up to ${hotelSettingsQuery.data.settings.max_late_checkout_hours} hour(s) · ${money(hotelSettingsQuery.data.settings.late_checkout_hourly_rate)} per hour, rounded up`}</span>
+          </div>
+          {!staff && !activeLateCheckout && <Button disabled={busy||!r.hotel.room_id} onClick={()=>{
+            const requested=window.prompt(`How many extra hours? Maximum ${hotelSettingsQuery.data!.settings.max_late_checkout_hours}.`, '1');
+            if(requested===null)return;
+            const hours=Number(requested);
+            if(!Number.isFinite(hours)||hours<=0||hours>Number(hotelSettingsQuery.data!.settings.max_late_checkout_hours)){setError('Enter a positive extension within the configured limit.');return;}
+            void mutate(`/reservations/${id}/late-checkout`,'POST',{hours},'Late checkout request sent to reception.');
+          }}>Request an extension</Button>}
+          {staff && activeLateCheckout?.status==='requested' && <div className="flex gap-2">
+            <Button disabled={busy} onClick={()=>void mutate(`/late-checkout/${activeLateCheckout.id}`,'PATCH',{status:'approved',note:'Approved by reception'},'Late checkout approved and charge added to the balance.')}>Approve · {money(Number(hotelSettingsQuery.data.settings.late_checkout_hourly_rate)*activeLateCheckout.requested_hours)}</Button>
+            <Button variant="outline" disabled={busy} onClick={()=>void mutate(`/late-checkout/${activeLateCheckout.id}`,'PATCH',{status:'declined',note:'Unavailable due to room schedule'},'Late checkout declined.')}>Decline</Button>
+          </div>}
+        </section>
+      )}
+      {!staff && r.hotel && r.status==='confirmed' && r.hotel.check_in===day(0) && (
+        <section className="print:hidden mb-5 flex items-center justify-between gap-3 border border-gold/40 bg-white p-4">
+          <div><strong className="block text-sm text-navy">At the property?</strong><span className="text-xs text-muted">Tell reception you have arrived. Your room may still be getting prepared.</span></div>
+          {r.hotel.arrived_at?<span className="text-sm font-semibold text-success">Arrival recorded · {timestamp(r.hotel.arrived_at)}</span>:<Button disabled={busy} onClick={()=>void mutate(`/reservations/${id}/arrival`,'POST',{},'Reception has been notified that you arrived.')}>I have arrived</Button>}
+        </section>
+      )}
+      {staff && r.restaurant && ['confirmed','arrived','seated'].includes(r.status) && (
+        <section className="print:hidden mb-5 flex flex-wrap items-end gap-3 border border-gold/40 bg-white p-4">
+          <div className="min-w-[220px] flex-1">
+            <label className="mb-1 block text-xs font-semibold text-navy" htmlFor="table-assignment">Dining table assignment</label>
+            <select id="table-assignment" className="h-10 w-full rounded-md border border-border bg-white px-3 text-sm" value={assignmentTableId} onChange={(e)=>setAssignmentTableId(e.target.value)}>
+              <option value="">Choose a table…</option>
+              {diningTablesQuery.data?.tables.filter((table)=>table.active&&table.capacity>=r.restaurant!.guest_count).map((table)=><option key={table.id} value={table.id}>{table.table_number||table.name} · seats {table.capacity}</option>)}
+            </select>
+          </div>
+          <Button disabled={busy||!assignmentTableId} onClick={()=>void mutate(`/restaurant/reservations/${id}/table-assignment`,'PATCH',{table_id:assignmentTableId,note:'Assigned by restaurant staff'},'Dining table assigned.')}>Assign table</Button>
+          {r.restaurant.table_assignment_status!=='confirmed'&&<span className="text-xs text-muted">System holds suitable capacity until staff confirms seating.</span>}
         </section>
       )}
       <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(290px,.75fr)] items-start gap-[18px] max-[1200px]:grid-cols-1">
@@ -231,7 +333,7 @@ export function ReservationDetail() {
                   <div>
                     <dt>Room</dt>
                     <dd>
-                      {r.hotel.room_type} · {r.hotel.room_number}
+                      {r.hotel.room_type} · {r.hotel.room_number || 'Not assigned'}
                       <span className="ml-2 inline-flex"><Badge status={r.hotel.room_status} /></span>
                     </dd>
                   </div>
@@ -241,7 +343,7 @@ export function ReservationDetail() {
                   </div>
                   <div>
                     <dt>Check-out</dt>
-                    <dd>{dateLabel(r.hotel.check_out)} · by 11:00 AM</dd>
+                    <dd>{dateLabel(r.hotel.check_out)} · by {hotelSettingsQuery.data ? timeLabel(hotelSettingsQuery.data.settings.check_out_time) : '11:00 AM'}</dd>
                   </div>
                   <div>
                     <dt>Nightly rate</dt>
@@ -365,7 +467,7 @@ export function ReservationDetail() {
           </section>
           <section className="border border-[#d4c4b0] bg-[#ffffff] p-[26px]">
             <h2 className="mb-2 text-lg font-semibold tracking-tight text-navy">
-              {r.reservation_type === 'hotel' ? 'Payment summary' : 'Reservation fee'}
+              {r.reservation_type === 'hotel' ? 'Payment summary' : 'Dining check'}
             </h2>
             <dl className="space-y-0 [&>div]:grid [&>div]:grid-cols-[.8fr_1.2fr] [&>div]:gap-3 [&>div]:border-b [&>div]:border-[#d4c4b0] [&>div]:py-3 [&>dt]:text-xs [&>dt]:text-[#5a6578] [&>dd]:m-0 [&>dd]:text-right [&>dd]:text-xs">
               {r.hotel && <>
@@ -404,20 +506,38 @@ export function ReservationDetail() {
               {r.hotel && !['cancelled', 'no_show'].includes(r.status) ? `One-night deposit: ${money(r.deposit_amount)}. Remaining amount is due at the property before checkout.` : r.reservation_type === 'hotel' ? 'Hotel stay payment summary.' : 'Meal billed at the restaurant.'}
             </p>
             {r.hotel && ['cancelled', 'no_show'].includes(r.status) && paid > 0 && refundPending === 0 && <p className="rounded-lg border border-gold/30 bg-cream px-3 py-2 text-xs leading-relaxed text-navy">No refund is pending. Under the cancellation policy, up to one night’s room charge is retained for a late cancellation or no-show.</p>}
-            {r.hotel && invoiceQuery.data?.invoice && (
+            {r.reservation_type === 'restaurant' && (user?.role === 'restaurant_staff' || user?.role === 'admin') && ['confirmed', 'arrived', 'seated', 'completed'].includes(r.status) && (
+              <form className="mt-4 grid gap-3 border-t border-[#d4c4b0] pt-4 print:hidden" onSubmit={diningCheckSubmit}>
+                <label className="text-sm font-semibold text-navy">Check subtotal (PHP)
+                  <input className="mt-1 w-full" type="number" min="0" max="1000000" step="0.01" required value={checkSubtotal || Number(r.subtotal_amount || 0).toFixed(2)} onChange={(e) => setCheckSubtotal(e.target.value)} />
+                </label>
+                <label className="text-sm font-semibold text-navy">Staff note
+                  <textarea className="mt-1 w-full" maxLength={1000} value={checkNote} onChange={(e) => setCheckNote(e.target.value)} />
+                </label>
+                <p className="m-0 text-xs text-muted">Tax and service fee are calculated from restaurant settings. Itemized POS is not included.</p>
+                <Button disabled={busy}>{busy ? 'Saving…' : 'Save dining check'}</Button>
+              </form>
+            )}
+            {invoiceQuery.data?.invoice && (
               <div className="mt-4 border-t border-[#d4c4b0] pt-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <strong className="block text-sm">Invoice {invoiceQuery.data.invoice.invoice_number}</strong>
-                    <small className="text-xs text-[#5a6578]">Room charges, tax, and service fee</small>
+                    <small className="text-xs text-[#5a6578]">{r.hotel ? 'Room charges, tax, and service fee' : 'Dining check, tax, and service fee'}</small>
                   </div>
-                  <Button size="sm" variant="outline" className="print:hidden" onClick={() => printReceipt('Room invoice', [['Reservation', r.reservation_reference], ['Guest', r.contact_name], ['Stay', `${dateLabel(r.hotel!.check_in)} – ${dateLabel(r.hotel!.check_out)}`], ['Room', `${r.hotel!.room_type} · ${r.hotel!.room_number}`], ['Invoice number', invoiceQuery.data!.invoice!.invoice_number], ['Room charges', money(r.subtotal_amount)], ['Tax', money(r.tax_amount)], ['Service fee', money(r.service_fee_amount)], ['Total', money(r.total_amount)]])}>Print invoice</Button>
+                  <Button size="sm" variant="outline" className="print:hidden" onClick={() => {
+                    const rows: [string, string][] = [['Reservation', r.reservation_reference], ['Guest', r.contact_name]];
+                    if (r.hotel) rows.push(['Stay', `${dateLabel(r.hotel.check_in)} – ${dateLabel(r.hotel.check_out)}`], ['Room', `${r.hotel.room_type} · ${r.hotel.room_number||'Not assigned'}`]);
+                    else rows.push(['Dining date', dateLabel(r.restaurant!.reservation_date)], ['Table', r.restaurant!.table_name ?? 'Unassigned']);
+                    rows.push(['Invoice number', invoiceQuery.data!.invoice!.invoice_number], ['Subtotal', money(r.subtotal_amount)], ['Tax', money(r.tax_amount)], ['Service fee', money(r.service_fee_amount)], ['Total', money(r.total_amount)]);
+                    printReceipt(r.hotel ? 'Room invoice' : 'Dining check', rows);
+                  }}>Print invoice</Button>
                 </div>
               </div>
             )}
             {staff &&
-              r.reservation_type === 'hotel' &&
-              ['confirmed', 'checked_in'].includes(r.status) &&
+              (r.reservation_type === 'hotel' ? ['confirmed', 'checked_in'].includes(r.status) : ['confirmed', 'arrived', 'seated', 'completed'].includes(r.status)) &&
+              (user?.role === 'admin' || (r.reservation_type === 'hotel' ? user?.role === 'hotel_staff' : user?.role === 'restaurant_staff')) &&
               balance > 0 && (
                 <Button
                   size="sm"
@@ -428,7 +548,13 @@ export function ReservationDetail() {
                     setFinancial(true);
                   }}
                 >
-                  Record payment
+                  Record {r.reservation_type === 'hotel' ? 'payment' : 'dining payment'}
+                </Button>
+              )}
+            {staff && ['cancelled', 'no_show', 'checked_out', 'completed'].includes(r.status) && grossPaid - refunded - refundPending > 0 &&
+              (user?.role === 'admin' || (r.reservation_type === 'hotel' ? user?.role === 'hotel_staff' : user?.role === 'restaurant_staff')) && (
+                <Button size="sm" variant="outline" className="print:hidden mt-2 w-full" disabled={busy} onClick={() => void requestRefund()}>
+                  Request external refund
                 </Button>
               )}
             {(payments.length > 0 || refunds.length > 0 || query.data.refund_tickets.length > 0) && (

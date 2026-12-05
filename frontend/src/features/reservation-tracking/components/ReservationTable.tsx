@@ -35,7 +35,7 @@ export function ReservationTable({
                 <small className="mt-1 block text-xs text-[#5a6578]">{r.contact_name}</small>
               </td>
               <td className="align-top px-5 py-4 text-[#1e2d4a]">
-                {r.hotel ? `Room ${r.hotel.room_number}` : 'Restaurant'}
+                {r.hotel ? (r.hotel.room_number ? `Room ${r.hotel.room_number}` : 'Room not assigned') : 'Restaurant'}
                 <small className="mt-1 block text-xs text-[#5a6578]">{r.hotel?.room_type ?? `${r.restaurant?.guest_count} guests`}</small>
               </td>
               <td className="align-top px-5 py-4 text-[#1e2d4a]">

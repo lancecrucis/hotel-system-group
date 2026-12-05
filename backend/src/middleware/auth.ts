@@ -14,10 +14,10 @@ export const authenticate: RequestHandler = (request, _response, next) => {
   }
   void pool
     .query(
-      `SELECT u.id,u.role,u.first_name,u.last_name,u.email,u.phone_number,u.date_of_birth,u.profile_image
+      `SELECT u.id,u.role,u.first_name,u.last_name,u.email,u.phone_number,u.date_of_birth,u.profile_image,u.email_verified_at,u.is_active
        FROM auth_sessions s
        JOIN users u ON u.id=s.user_id
-       WHERE s.token_hash=$1 AND s.expires_at>now()`,
+       WHERE s.token_hash=$1 AND s.expires_at>now() AND u.is_active=true`,
       [tokenHash(token)],
     )
     .then((result) => {
@@ -34,6 +34,10 @@ export const isStaffRole = (role: string | undefined) => !!role && role !== 'cus
 
 export const requireUser: RequestHandler = (req, _res, next) =>
   next(req.user ? undefined : new HttpError(401, 'Please sign in to continue.'));
+export const requireVerifiedCustomer: RequestHandler = (req, _res, next) =>
+  next(req.user?.role !== 'customer' || req.user.email_verified_at
+    ? undefined
+    : new HttpError(403, 'Verify your email before making a reservation.'));
 export const requireStaff: RequestHandler = (req, _res, next) =>
   next(isStaffRole(req.user?.role) ? undefined : new HttpError(403, 'Staff access required.'));
 export const requireHotelStaff: RequestHandler = (req, _res, next) =>

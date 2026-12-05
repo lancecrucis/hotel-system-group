@@ -85,13 +85,15 @@ function Section({
   );
 }
 
-type HotelQueue = 'arrivals' | 'occupied' | 'departures' | 'needs_cleaning';
+type HotelQueue = 'assignment_queue' | 'arrivals' | 'occupied' | 'departures' | 'needs_cleaning' | 'maintenance';
 type HotelQueueView = HotelQueue | 'all';
 const queueLabels: Record<HotelQueue, string> = {
+  assignment_queue: 'Upcoming room assignments',
   arrivals: 'Arrivals',
   occupied: 'Occupied rooms',
   departures: 'Departures',
   needs_cleaning: 'Room turnaround',
+  maintenance:'Maintenance work',
 };
 
 function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: HotelQueueView }) {
@@ -100,15 +102,22 @@ function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: 
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const data = operations.data;
-  const queues: HotelQueue[] = ['arrivals', 'occupied', 'departures', 'needs_cleaning'];
+  const queues: HotelQueue[] = ['assignment_queue','arrivals', 'occupied', 'departures', 'needs_cleaning','maintenance'];
 
-  async function markReady(roomId: string, roomNumber: string) {
+  async function advanceHousekeeping(roomId: string, roomNumber: string, status: string) {
+    const next: Record<string, { status: string; label: string }> = {
+      dirty: { status: 'cleaning', label: 'Start cleaning' },
+      cleaning: { status: 'clean', label: 'Mark cleaned' },
+      clean: { status: 'inspected', label: 'Inspect & release' },
+    };
+    const transition = next[status];
+    if (!transition) return;
     setBusyRoom(roomId);
     setError('');
     setSuccess('');
     try {
-      await api(`/hotel/rooms/${roomId}/ready`, send('PATCH', {}));
-      setSuccess(`Room ${roomNumber} is ready for the next guest.`);
+      await api(`/hotel/rooms/${roomId}/housekeeping`, send('PATCH', { housekeeping_status: transition.status }));
+      setSuccess(transition.status === 'inspected' ? `Room ${roomNumber} passed inspection and is ready.` : `Room ${roomNumber}: ${transition.label.toLowerCase()}.`);
       operations.reload();
       onDone();
     } catch (cause) {
@@ -117,18 +126,24 @@ function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: 
       setBusyRoom('');
     }
   }
+  async function reportMaintenance(roomId:string,roomNumber:string){const issue=window.prompt(`Describe the issue in room ${roomNumber}:`);if(!issue||issue.trim().length<3)return;setBusyRoom(roomId);setError('');try{await api(`/hotel/rooms/${roomId}/maintenance`,send('POST',{issue:issue.trim()}));setSuccess(`Maintenance opened for room ${roomNumber}.`);operations.reload();onDone();}catch(cause){setError((cause as Error).message);}finally{setBusyRoom('');}}
+  async function changeMaintenance(id:string,status:'in_progress'|'resolved'){setBusyRoom(id);setError('');try{await api(`/hotel/maintenance/${id}`,send('PATCH',{status}));setSuccess(status==='resolved'?'Maintenance resolved; housekeeping must clean and inspect the room.':'Maintenance work started.');operations.reload();onDone();}catch(cause){setError((cause as Error).message);}finally{setBusyRoom('');}}
 
   const queueRooms: Record<HotelQueue, HotelOperations['arrivals']> = {
+    assignment_queue:data?.assignment_queue??[],
     arrivals: data?.arrivals ?? [],
     occupied: data?.occupied ?? [],
     departures: data?.departures ?? [],
     needs_cleaning: [],
+    maintenance:[],
   };
   const queueCounts: Record<HotelQueue, number> = {
+    assignment_queue:queueRooms.assignment_queue.length,
     arrivals: queueRooms.arrivals.length,
     occupied: queueRooms.occupied.length,
     departures: queueRooms.departures.length,
     needs_cleaning: data?.needs_cleaning.length ?? 0,
+    maintenance:data?.maintenance.length??0,
   };
 
   function queueContent(key: HotelQueue) {
@@ -145,18 +160,19 @@ function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: 
                   {room.reservation_reference ? ` · ${room.reservation_reference}` : ''}
                 </span>
               </div>
-              <Button type="button" size="sm" disabled={busyRoom === room.id} className="disabled:cursor-wait" onClick={() => void markReady(room.id, room.room_number)}>
-                {busyRoom === room.id ? 'Saving…' : 'Mark room ready'}
-              </Button>
+              <div className="flex gap-2"><Button type="button" size="sm" variant="outline" disabled={busyRoom===room.id} onClick={()=>void reportMaintenance(room.id,room.room_number)}>Report issue</Button><Button type="button" size="sm" disabled={busyRoom === room.id || !['dirty', 'cleaning', 'clean'].includes(room.housekeeping_status)} className="disabled:cursor-wait" onClick={() => void advanceHousekeeping(room.id, room.room_number, room.housekeeping_status)}>
+                {busyRoom === room.id ? 'Saving…' : room.housekeeping_status === 'dirty' ? 'Start cleaning' : room.housekeeping_status === 'cleaning' ? 'Mark cleaned' : room.housekeeping_status === 'clean' ? 'Inspect & release' : room.housekeeping_status === 'inspected' ? 'Ready for guests' : 'Out of order'}
+              </Button></div>
             </div>
           ))}
         </div>
       ) : <Empty title="No rooms are waiting for turnaround" />;
     }
+    if(key==='maintenance')return data?.maintenance.length?<div className="divide-y divide-border-soft">{data.maintenance.map((incident)=><div key={incident.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><strong className="block text-sm text-navy">Room {incident.room_number} · {incident.room_type}</strong><span className="text-xs text-muted">{incident.issue}</span></div><div className="flex gap-2">{incident.status==='open'&&<Button size="sm" variant="outline" disabled={busyRoom===incident.id} onClick={()=>void changeMaintenance(incident.id,'in_progress')}>Start work</Button>}<Button size="sm" disabled={busyRoom===incident.id} onClick={()=>void changeMaintenance(incident.id,'resolved')}>Resolve</Button></div></div>)}</div>:<Empty title="No maintenance work is open"/>;
     const reservations: Reservation[] = queueRooms[key] ?? [];
     return reservations.length
       ? <ReservationTable reservations={reservations} onDone={() => { operations.reload(); onDone(); }} />
-      : <Empty title={key === 'arrivals' ? 'No arrivals due today' : key === 'occupied' ? 'No guests are checked in' : 'No departures due today'} />;
+      : <Empty title={key==='assignment_queue'?'No unassigned confirmed stays in the next 7 days':key === 'arrivals' ? 'No arrivals due today' : key === 'occupied' ? 'No guests are checked in' : 'No departures due today'} />;
   }
 
   const cards = [

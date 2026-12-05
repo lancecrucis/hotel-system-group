@@ -12,34 +12,25 @@ import { dateLabel } from '../../../utils/format';
  * Read-only monitor of hotel + restaurant reservations (admin oversight).
  */
 export function AdminMonitor() {
-  const query = useQuery<{ reservations: Reservation[] }>('/reservations', 20000);
+  const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [type, setType] = useState<'all' | 'hotel' | 'restaurant'>('all');
   const [status, setStatus] = useState('all');
+  const query = useQuery<{ reservations: Reservation[]; total: number; page: number; page_size: number; summary: { total: number; pending: number; active: number; cancelled: number; hotel: number; dining: number } }>(
+    `/reservations?${new URLSearchParams({ search, type, status, page: String(page), page_size: '100' })}`, 20000,
+  );
 
-  const list = useMemo(() => {
-    let rows = query.data?.reservations ?? [];
-    if (type !== 'all') rows = rows.filter((r) => r.reservation_type === type);
-    if (status !== 'all') rows = rows.filter((r) => r.status === status);
-    const needle = search.trim().toLowerCase();
-    if (needle)
-      rows = rows.filter((r) =>
-        [r.reservation_reference, r.contact_name, r.contact_email].join(' ').toLowerCase().includes(needle),
-      );
-    return rows.slice(0, 100);
-  }, [query.data, type, status, search]);
+  const list = query.data?.reservations ?? [];
 
   const counts = useMemo(() => {
-    const all = query.data?.reservations ?? [];
+    const all = query.data?.summary;
     return {
-      total: all.length,
-      pending: all.filter((r) => r.status === 'pending').length,
-      active: all.filter((r) =>
-        ['confirmed', 'checked_in', 'arrived', 'seated'].includes(r.status),
-      ).length,
-      cancelled: all.filter((r) => ['cancelled', 'expired', 'no_show'].includes(r.status)).length,
-      hotel: all.filter((r) => r.reservation_type === 'hotel').length,
-      dining: all.filter((r) => r.reservation_type === 'restaurant').length,
+      total: all?.total ?? 0,
+      pending: all?.pending ?? 0,
+      active: all?.active ?? 0,
+      cancelled: all?.cancelled ?? 0,
+      hotel: all?.hotel ?? 0,
+      dining: all?.dining ?? 0,
     };
   }, [query.data]);
 
@@ -86,14 +77,14 @@ export function AdminMonitor() {
             className="min-h-8 w-full border-0 bg-transparent text-sm text-navy outline-none"
             placeholder="Reference, guest, or email"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             aria-label="Search reservations"
           />
         </label>
         <select
           className="min-h-10 rounded-lg border border-border bg-white px-3 text-sm text-navy outline-none focus:border-gold"
           value={type}
-          onChange={(e) => setType(e.target.value as typeof type)}
+          onChange={(e) => { setType(e.target.value as typeof type); setPage(1); }}
           aria-label="Booking type"
         >
           <option value="all">All types</option>
@@ -103,7 +94,7 @@ export function AdminMonitor() {
         <select
           className="min-h-10 rounded-lg border border-border bg-white px-3 text-sm text-navy outline-none focus:border-gold"
           value={status}
-          onChange={(e) => setStatus(e.target.value)}
+          onChange={(e) => { setStatus(e.target.value); setPage(1); }}
           aria-label="Status"
         >
           {['all', 'pending', 'confirmed', 'checked_in', 'checked_out', 'arrived', 'seated', 'completed', 'cancelled', 'expired', 'no_show'].map(
@@ -115,7 +106,7 @@ export function AdminMonitor() {
           )}
         </select>
         <span className="ml-auto text-xs text-muted">
-          Showing {list.length} · updated {dateLabel(new Date().toISOString().slice(0, 10))}
+          Showing {query.data?.total ?? list.length} matching · updated {dateLabel(new Date().toISOString().slice(0, 10))}
         </span>
       </div>
 
@@ -132,6 +123,15 @@ export function AdminMonitor() {
           <ReservationTable reservations={list} />
         )}
       </div>
+      {query.data && query.data.total > query.data.page_size && (
+        <nav className="flex items-center justify-between gap-3" aria-label="Reservation pages">
+          <span className="text-xs text-muted">Showing {(page - 1) * query.data.page_size + 1}–{Math.min(page * query.data.page_size, query.data.total)} of {query.data.total}</span>
+          <div className="flex gap-2">
+            <button className="rounded border px-3 py-2 text-sm disabled:opacity-50" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>Previous</button>
+            <button className="rounded border px-3 py-2 text-sm disabled:opacity-50" disabled={page * query.data.page_size >= query.data.total} onClick={() => setPage((current) => current + 1)}>Next</button>
+          </div>
+        </nav>
+      )}
 
       <p className="text-xs text-muted">
         Need to change a booking?{' '}

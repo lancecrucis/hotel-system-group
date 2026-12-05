@@ -43,7 +43,7 @@ export async function createTerminalRefundTicket(
   if (!availableCents) return null;
 
   const cutoff = await client.query(
-    `SELECT ($1::date + $2::time - ($3::int * interval '1 hour')) > timezone('Asia/Taipei',now()) AS before_cutoff`,
+    `SELECT ($1::date + $2::time - ($3::int * interval '1 hour')) > timezone('Asia/Manila',now()) AS before_cutoff`,
     [policy.check_in, policy.check_in_time, policy.cancellation_notice_hours],
   );
   const returnedCents = payments.reduce((sum, payment) => sum + Math.round(Number(payment.returned) * 100), 0);

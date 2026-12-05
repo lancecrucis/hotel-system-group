@@ -28,7 +28,8 @@
     "db:stop": "npm run db:stop --workspace backend",
     "db:check": "npm run db:check --workspace backend",
     "db:migrate": "npm run db:migrate --workspace backend",
-    "db:seed": "npm run db:seed --workspace backend"
+    "db:seed": "npm run db:seed --workspace backend",
+    "db:reset-demo": "node backend/scripts/reset-demo.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.0.7"

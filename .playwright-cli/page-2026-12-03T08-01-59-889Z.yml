@@ -1,0 +1,41 @@
+- generic [ref=e5]:
+  - banner [ref=e6]:
+    - generic [ref=e7]:
+      - link [ref=e9] [cursor=pointer]:
+        - /url: /rooms
+        - img "LA Illustrada Hotel" [ref=e10]
+      - navigation "Booking type" [ref=e11]:
+        - link "Book a room" [ref=e12] [cursor=pointer]:
+          - /url: /rooms
+        - link "Reserve a table" [ref=e16] [cursor=pointer]:
+          - /url: /dining
+      - generic [ref=e22]:
+        - link "Book Now" [ref=e23] [cursor=pointer]:
+          - /url: /rooms
+        - link "Login" [ref=e24] [cursor=pointer]:
+          - /url: /login
+        - link "Sign Up" [ref=e25] [cursor=pointer]:
+          - /url: /register
+  - main [ref=e26]:
+    - generic [ref=e27]:
+      - form "Search rooms" [ref=e29]:
+        - generic [ref=e30]:
+          - generic [ref=e31]: Room type
+          - combobox [ref=e35]:
+            - generic: All room types
+          - combobox [aria-hidden] [ref=e38]
+        - button "Check-in Fri, Dec 4" [ref=e39]:
+          - generic [ref=e40]: Check-in
+          - generic [ref=e43]: Fri, Dec 4
+        - button "Check-out Sat, Dec 5" [ref=e44]:
+          - generic [ref=e45]: Check-out
+          - generic [ref=e48]: Sat, Dec 5
+        - button "Find a room" [disabled]
+      - generic [ref=e49]:
+        - generic [ref=e50]:
+          - paragraph [ref=e51]: Stay
+          - heading "Find your stay" [level=1] [ref=e52]
+          - paragraph [ref=e53]: Choose a room that suits your trip
+        - generic [ref=e54]: 0 available
+      - status [ref=e56]: Loading…
+      - button "Open illu agent" [ref=e59]

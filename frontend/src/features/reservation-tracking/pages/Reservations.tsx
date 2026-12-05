@@ -11,8 +11,7 @@ import { MyReservationCards } from '../components/MyReservationCards';
 import {
   ReservationStatusHistory,
   ReservationTypeFilters,
-  filterByStage,
-  filterByType,
+  statusesForStage,
   sortOptions,
   sortReservations,
   statusTabsFor,
@@ -37,23 +36,36 @@ export function Reservations() {
   const initial = { search: '', type: 'all', status: 'all' };
   const [filters, setFilters] = useState(initial);
   const [search, setSearch] = useState(initial);
+  const [page, setPage] = useState(1);
   const [typeFilter, setTypeFilter] = useState<HistoryTypeId>('all');
   const [stage, setStage] = useState<HistoryStageId>('all');
   const [sort, setSort] = useState<HistorySortId>('newest');
   const [searchOpen, setSearchOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
-  const query = useQuery<{ reservations: Reservation[] }>(`/reservations?${new URLSearchParams(search)}`, 30000);
+  const listFilters = {
+    ...search,
+    type: isCustomer ? typeFilter : search.type,
+    status: isCustomer ? statusesForStage(stage)?.join(',') ?? 'all' : search.status,
+    page: String(page),
+    page_size: '100',
+  };
+  const query = useQuery<{ reservations: Reservation[]; total: number; page: number; page_size: number }>(`/reservations?${new URLSearchParams(listFilters)}`, 30000);
 
   const visible = useMemo(() => {
     const list = query.data?.reservations ?? [];
     if (!isCustomer) return list;
-    return sortReservations(filterByStage(filterByType(list, typeFilter), stage), sort);
-  }, [query.data, isCustomer, typeFilter, stage, sort]);
+    return sortReservations(list, sort);
+  }, [query.data, isCustomer, sort]);
 
   const changeTypeFilter = (next: HistoryTypeId) => {
     setTypeFilter(next);
+    setPage(1);
     if (!statusTabsFor(next).some((tab) => tab.id === stage)) setStage('all');
+  };
+  const changeStage = (next: HistoryStageId) => {
+    setStage(next);
+    setPage(1);
   };
 
   const goBack = () => {
@@ -69,6 +81,7 @@ export function Reservations() {
       onSubmit={(e) => {
         e.preventDefault();
         setSearch({ ...filters });
+        setPage(1);
         query.reload();
       }}
     >
@@ -189,7 +202,7 @@ export function Reservations() {
 
               <ReservationTypeFilters active={typeFilter} onChange={changeTypeFilter} />
 
-              <ReservationStatusHistory type={typeFilter} active={stage} onChange={setStage} />
+              <ReservationStatusHistory type={typeFilter} active={stage} onChange={changeStage} />
 
               {searchOpen && <div className="border-t border-border-soft">{searchForm}</div>}
             </div>
@@ -251,6 +264,15 @@ export function Reservations() {
               <ReservationTable reservations={query.data.reservations} onDone={() => query.reload()} />
             ) : null}
           </div>
+        )}
+        {query.data && query.data.total > query.data.page_size && (
+          <nav className="flex items-center justify-between gap-3 py-3" aria-label="Reservation pages">
+            <span className="text-xs text-muted">Showing {(query.data.page - 1) * query.data.page_size + 1}–{Math.min(query.data.page * query.data.page_size, query.data.total)} of {query.data.total}</span>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>Previous</Button>
+              <Button type="button" variant="outline" size="sm" disabled={page * query.data.page_size >= query.data.total} onClick={() => setPage((current) => current + 1)}>Next</Button>
+            </div>
+          </nav>
         )}
       </div>
       {isCustomer && <ChatWidget />}

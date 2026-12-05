@@ -1,4 +1,4 @@
-export const BUSINESS_TIMEZONE = 'Asia/Taipei';
+export const BUSINESS_TIMEZONE = 'Asia/Manila';
 export const money = (value: string | number) =>
   new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(Number(value));
 export const label = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase());

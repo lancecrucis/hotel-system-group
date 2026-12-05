@@ -18,6 +18,8 @@ const user = (id: string): NonNullable<Express.Request['user']> => ({
   phone_number: '+63 917 123 4567',
   date_of_birth: null,
   profile_image: null,
+  email_verified_at: new Date().toISOString(),
+  is_active: true,
 });
 
 function choice(message: Record<string, unknown>) {
@@ -60,12 +62,16 @@ test('assistant confirmation intents enforce expiry, ownership, and replay safet
   const createdReservationIds: string[] = [];
   const intentIds: string[] = [];
   await pool.query(
-    `INSERT INTO users(id,first_name,last_name,email,password_hash,phone_number) VALUES($1,'Assistant','Owner',$2,'test-hash','+63 917 123 4567'),($3,'Assistant','Other',$4,'test-hash','+63 917 123 4567')`,
+    `INSERT INTO users(id,first_name,last_name,email,password_hash,phone_number,email_verified_at) VALUES($1,'Assistant','Owner',$2,'test-hash','+63 917 123 4567',now()),($3,'Assistant','Other',$4,'test-hash','+63 917 123 4567',now())`,
     [ownerId, `assistant-owner-${ownerId}@example.com`, otherId, `assistant-other-${otherId}@example.com`],
   );
+  const roomTypeId=(await pool.query(
+    `INSERT INTO room_types(name,public_rate,capacity,bed_type,bed_count) VALUES($1,1000,2,'Queen',1) RETURNING id`,
+    [`Assistant Suite ${randomUUID().slice(0,8)}`],
+  )).rows[0].id;
   roomId = (await pool.query(
-    `INSERT INTO rooms(room_number,room_type,description,price_per_night,capacity,bed_type,bed_count,status,housekeeping_status) VALUES($1,'Assistant Suite','Test room',1000,2,'Queen',1,'available','clean') RETURNING id`,
-    [roomNumber],
+    `INSERT INTO rooms(room_number,room_type,description,price_per_night,capacity,bed_type,bed_count,status,housekeeping_status,room_type_id) VALUES($1,'Assistant Suite','Test room',1000,2,'Queen',1,'available','clean',$2) RETURNING id`,
+    [roomNumber,roomTypeId],
   )).rows[0].id;
   reservationId = (await pool.query(
     `INSERT INTO reservations(id,user_id,created_by,booking_source,reservation_type,status,subtotal_amount,tax_amount,service_fee_amount,total_amount,contact_name,contact_email,contact_phone,reservation_reference)
@@ -73,8 +79,8 @@ test('assistant confirmation intents enforce expiry, ownership, and replay safet
     [randomUUID(), ownerId, `assistant-owner-${ownerId}@example.com`, reservationReference],
   )).rows[0].id;
   await pool.query(
-    `INSERT INTO hotel_reservations(reservation_id,room_id,check_in,check_out,guest_count,price_per_night) VALUES($1,$2,'2099-01-01','2099-01-02',2,1000)`,
-    [reservationId, roomId],
+    `INSERT INTO hotel_reservations(reservation_id,room_id,room_type_id,check_in,check_out,guest_count,price_per_night) VALUES($1,$2,$3,'2099-01-01','2099-01-02',2,1000)`,
+    [reservationId, roomId, roomTypeId],
   );
   const expiredId = randomUUID();
   intentIds.push(expiredId);
@@ -85,7 +91,7 @@ test('assistant confirmation intents enforce expiry, ownership, and replay safet
   await assert.rejects(confirmAssistantIntent(expiredId, user(ownerId)), /expired/i);
 
   const prepared = await dispatchAssistantTool('prepare_room_reservation', {
-    room_id: roomId,
+    room_type_id: roomTypeId,
     check_in: '2099-02-01',
     check_out: '2099-02-03',
     guest_count: 2,
@@ -100,7 +106,7 @@ test('assistant confirmation intents enforce expiry, ownership, and replay safet
   assert.match(confirmed.reservation.reservation_reference, /^HTL-/);
   await assert.rejects(
     dispatchAssistantTool('prepare_room_reservation', {
-      room_id: roomId,
+      room_type_id: roomTypeId,
       check_in: '2099-02-01',
       check_out: '2099-02-03',
       guest_count: 2,
@@ -125,6 +131,7 @@ test('assistant confirmation intents enforce expiry, ownership, and replay safet
     if (createdReservationIds.length) await pool.query('DELETE FROM reservations WHERE id=ANY($1::uuid[])', [createdReservationIds]);
     await pool.query('DELETE FROM reservations WHERE id=$1', [reservationId]);
     await pool.query('DELETE FROM rooms WHERE id=$1', [roomId]);
+    await pool.query('DELETE FROM room_types WHERE id=$1', [roomTypeId]);
     await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])', [[ownerId, otherId]]);
   });
 });

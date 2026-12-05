@@ -36,6 +36,9 @@ export function AdminSettings() {
           no_show_grace_minutes: Number(d.no_show_grace_minutes),
           tax_rate: Number(d.tax_rate),
           service_fee_rate: Number(d.service_fee_rate),
+          late_checkout_hourly_rate: Number(d.late_checkout_hourly_rate),
+          max_late_checkout_hours: Number(d.max_late_checkout_hours),
+          arrival_reminder_hours: Number(d.arrival_reminder_hours),
         }),
       );
       setMessage('Hotel policies saved.');
@@ -62,6 +65,9 @@ export function AdminSettings() {
           opening_time: d.opening_time,
           closing_time: d.closing_time,
           reservation_duration_minutes: Number(d.reservation_duration_minutes),
+          tax_rate: Number(d.tax_rate),
+          service_fee_rate: Number(d.service_fee_rate),
+          dining_reminder_hours: Number(d.dining_reminder_hours),
         }),
       );
       setMessage('Restaurant settings saved.');
@@ -173,6 +179,18 @@ export function AdminSettings() {
                     required
                   />
                 </label>
+                <label className="flex flex-col gap-1.5 text-xs font-semibold text-navy">
+                  Late checkout fee per hour
+                  <input className="min-h-10 rounded-lg border border-border bg-white px-3 text-sm font-normal" type="number" name="late_checkout_hourly_rate" min={0} step="0.01" defaultValue={Number(h.late_checkout_hourly_rate)} required />
+                </label>
+                <label className="flex flex-col gap-1.5 text-xs font-semibold text-navy">
+                  Maximum extension (hours, 0 disables)
+                  <input className="min-h-10 rounded-lg border border-border bg-white px-3 text-sm font-normal" type="number" name="max_late_checkout_hours" min={0} max={24} defaultValue={Number(h.max_late_checkout_hours)} required />
+                </label>
+                <label className="flex flex-col gap-1.5 text-xs font-semibold text-navy">
+                  Arrival reminder (hours before check-in)
+                  <input className="min-h-10 rounded-lg border border-border bg-white px-3 text-sm font-normal" type="number" name="arrival_reminder_hours" min={1} max={168} defaultValue={Number(h.arrival_reminder_hours)} required />
+                </label>
               </div>
               <Button disabled={busy === 'hotel'}>
                 {busy === 'hotel' ? 'Saving…' : 'Save hotel settings'}
@@ -246,6 +264,9 @@ export function AdminSettings() {
                     required
                   />
                 </label>
+                <label className="flex flex-col gap-1.5 text-xs font-semibold text-navy">Tax rate (%)<input className="min-h-10 rounded-lg border border-border bg-white px-3 text-sm font-normal" type="number" name="tax_rate" min={0} max={100} step="0.01" defaultValue={Number(r.tax_rate ?? 12)} required /></label>
+                <label className="flex flex-col gap-1.5 text-xs font-semibold text-navy">Service fee (%)<input className="min-h-10 rounded-lg border border-border bg-white px-3 text-sm font-normal" type="number" name="service_fee_rate" min={0} max={100} step="0.01" defaultValue={Number(r.service_fee_rate ?? 10)} required /></label>
+                <label className="flex flex-col gap-1.5 text-xs font-semibold text-navy">Dining reminder (hours before reservation)<input className="min-h-10 rounded-lg border border-border bg-white px-3 text-sm font-normal" type="number" name="dining_reminder_hours" min={1} max={48} defaultValue={Number(r.dining_reminder_hours)} required /></label>
               </div>
               <Button disabled={busy === 'restaurant'}>
                 {busy === 'restaurant' ? 'Saving…' : 'Save restaurant settings'}

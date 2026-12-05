@@ -25,10 +25,28 @@ const schema = z.object({
   MIXROUTE_API_KEY: z.string().min(1).optional(),
   MIXROUTE_BASE_URL: z.url().default('https://api.mixroute.ai/v1'),
   MIXROUTE_MODEL: z.string().min(1).default('deepseek-v4-flash'),
-  // Xendit (Philippines) — test mode only. Secrets stay on the server.
+  // Xendit secrets stay on the server.
   XENDIT_SECRET_KEY: z.string().min(1).optional(),
   XENDIT_CALLBACK_TOKEN: z.string().min(1).optional(),
   XENDIT_PAYMENT_CHANNELS: z.string().min(1).optional(),
+}).superRefine((value, ctx) => {
+  if (value.EMAIL_PROVIDER === 'smtp') {
+    for (const key of ['EMAIL_FROM', 'SMTP_HOST', 'SMTP_PORT'] as const) {
+      if (!value[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'Required when EMAIL_PROVIDER=smtp.' });
+    }
+    if (!!value.SMTP_USER !== !!value.SMTP_PASSWORD)
+      ctx.addIssue({ code: 'custom', path: ['SMTP_PASSWORD'], message: 'Set both SMTP_USER and SMTP_PASSWORD, or neither.' });
+  }
+  if (value.NODE_ENV === 'production') {
+    if (value.EMAIL_PROVIDER !== 'smtp')
+      ctx.addIssue({ code: 'custom', path: ['EMAIL_PROVIDER'], message: 'Production requires SMTP email delivery.' });
+    if (!value.CLIENT_ORIGIN.startsWith('https://'))
+      ctx.addIssue({ code: 'custom', path: ['CLIENT_ORIGIN'], message: 'Production client origin must use HTTPS.' });
+    if (!value.APP_BASE_URL?.startsWith('https://'))
+      ctx.addIssue({ code: 'custom', path: ['APP_BASE_URL'], message: 'Production APP_BASE_URL must use HTTPS.' });
+    if (!value.XENDIT_SECRET_KEY || !value.XENDIT_CALLBACK_TOKEN)
+      ctx.addIssue({ code: 'custom', path: ['XENDIT_SECRET_KEY'], message: 'Production requires Xendit credentials and callback token.' });
+  }
 });
 
 const parsed = schema.safeParse(process.env);

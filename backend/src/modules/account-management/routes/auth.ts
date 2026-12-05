@@ -7,7 +7,8 @@ import { env } from '../../../config/env.js';
 import { requireUser, tokenHash } from '../../../middleware/auth.js';
 import { HttpError, route, text, date } from '../../../shared/utils/http.js';
 import { hashPassword, verifyPassword } from '../services/password.js';
-import { sendVerificationEmail, sendPasswordResetEmail } from '../services/email.js';
+import { enqueueEmail, passwordResetEmail, verificationEmail } from '../services/email.js';
+import { transaction } from '../../../shared/utils/transaction.js';
 
 export const authRouter = Router();
 
@@ -90,14 +91,23 @@ authRouter.post(
     if (existing.rows.length > 0)
       throw new HttpError(409, 'An account with this email already exists.');
 
-    await pool.query(
-      `INSERT INTO users(first_name,last_name,email,password_hash,phone_number,date_of_birth,email_verified_at)
-       VALUES($1,$2,$3,$4,$5,$6,now())`,
-      [data.first_name, data.last_name, data.email, await hashPassword(data.password), data.phone_number, data.date_of_birth ?? null],
-    );
+    const token = randomBytes(32).toString('hex');
+    await transaction(async (c) => {
+      const inserted = await c.query(
+        `INSERT INTO users(first_name,last_name,email,password_hash,phone_number,date_of_birth)
+         VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,
+        [data.first_name, data.last_name, data.email, await hashPassword(data.password), data.phone_number, data.date_of_birth ?? null],
+      );
+      await c.query(
+        "INSERT INTO email_verification_tokens(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '1 hour')",
+        [tokenHash(token), inserted.rows[0].id],
+      );
+      await enqueueEmail(c, verificationEmail(data.email, token));
+    });
 
     res.status(201).json({
-      message: 'Account created successfully.',
+      message: 'Account created. Check your email for a verification link before making a reservation.',
+      ...(env.NODE_ENV !== 'production' ? { verify_link: `${env.CLIENT_ORIGIN}/verify-email?token=${token}` } : {}),
     });
   }),
 );
@@ -126,6 +136,9 @@ authRouter.post(
       : false;
 
     if (!user || !valid) throw new HttpError(401, 'Incorrect email or password.');
+    if (!user.is_active) throw new HttpError(403, 'This account is deactivated. Contact an administrator.');
+    if (user.role === 'customer' && !user.email_verified_at)
+      throw new HttpError(403, 'Verify your email before signing in to make or manage reservations.');
 
     await session(user.id, res, data.remember_me);
     const { password_hash: _password, ...safe } = user;
@@ -141,18 +154,17 @@ authRouter.get(
     const token = z.string().min(1).parse(req.query.token);
     const hash = tokenHash(token);
 
-    const result = await pool.query(
-      'SELECT user_id,expires_at,used_at FROM email_verification_tokens WHERE token_hash=$1',
-      [hash],
-    );
-    const record = result.rows[0];
-    if (!record) throw new HttpError(400, 'Invalid verification link. Please request a new one.');
-    if (record.used_at) throw new HttpError(400, 'This verification link has already been used.');
-    if (new Date(record.expires_at) < new Date())
-      throw new HttpError(400, 'Verification link has expired. Please request a new one.');
-
-    await pool.query('UPDATE users SET email_verified_at=now() WHERE id=$1', [record.user_id]);
-    await pool.query('UPDATE email_verification_tokens SET used_at=now() WHERE token_hash=$1', [hash]);
+    await transaction(async (c) => {
+      const record = (await c.query(
+        'SELECT user_id,expires_at,used_at FROM email_verification_tokens WHERE token_hash=$1 FOR UPDATE', [hash],
+      )).rows[0];
+      if (!record) throw new HttpError(400, 'Invalid verification link. Please request a new one.');
+      if (record.used_at) throw new HttpError(400, 'This verification link has already been used.');
+      if (new Date(record.expires_at) < new Date())
+        throw new HttpError(400, 'Verification link has expired. Please request a new one.');
+      await c.query('UPDATE users SET email_verified_at=now() WHERE id=$1', [record.user_id]);
+      await c.query('UPDATE email_verification_tokens SET used_at=now() WHERE token_hash=$1', [hash]);
+    });
 
     res.json({ message: 'Email verified. You can now log in.' });
   }),
@@ -185,12 +197,14 @@ authRouter.post(
       throw new HttpError(429, 'Too many verification requests. Please try again later.');
 
     const verifyToken = randomBytes(32).toString('hex');
-    await pool.query(
-      "INSERT INTO email_verification_tokens(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '1 hour')",
-      [tokenHash(verifyToken), user.id],
-    );
-
-    sendVerificationEmail(user.email, verifyToken).catch((err) => console.error('[EMAIL] Failed:', err.message));
+    await transaction(async (c) => {
+      await c.query('UPDATE email_verification_tokens SET used_at=now() WHERE user_id=$1 AND used_at IS NULL', [user.id]);
+      await c.query(
+        "INSERT INTO email_verification_tokens(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '1 hour')",
+        [tokenHash(verifyToken), user.id],
+      );
+      await enqueueEmail(c, verificationEmail(user.email, verifyToken));
+    });
 
     res.json({
       message: 'If this email is registered and unverified, a new link has been sent.',
@@ -228,7 +242,7 @@ authRouter.post(
       [tokenHash(resetToken), user.id],
     );
 
-    sendPasswordResetEmail(user.email, resetToken).catch((err) => console.error('[EMAIL] Failed:', err.message));
+    await enqueueEmail(pool, passwordResetEmail(user.email, resetToken));
 
     res.json({
       message: 'If this email has an account, a reset link has been sent.',

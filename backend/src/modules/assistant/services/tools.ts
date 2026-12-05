@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { pool } from '../../../config/database.js';
 import { HttpError, date, text, uuid } from '../../../shared/utils/http.js';
 import { transaction } from '../../../shared/utils/transaction.js';
-import { roomAvailable, validateStay } from '../../hotel-reservations/repositories/rooms.js';
+import { roomTypeAvailable, validateStay } from '../../hotel-reservations/repositories/rooms.js';
 import { calculateHotelTotals } from '../../hotel-reservations/services/billing.js';
 import { createHotelReservation, hotelReservationInput } from '../../hotel-reservations/services/reservations.js';
 import { reservationSelect } from '../../reservation-tracking/repositories/reservations.js';
@@ -19,7 +19,7 @@ const searchSchema = z.object({
   guest_count: z.number().int().min(1).max(6),
 }).strict();
 const prepareSchema = z.object({
-  room_id: uuid,
+  room_type_id: uuid,
   check_in: date,
   check_out: date,
   guest_count: z.number().int().min(1).max(6),
@@ -34,6 +34,7 @@ const statusSchema = z.object({ booking_reference: text(40).min(1).optional() })
 function customer(user: AssistantUser) {
   if (!user) throw new HttpError(401, 'Please sign in before managing a reservation.');
   if (user.role !== 'customer') throw new HttpError(403, 'This assistant is available for customer reservations only.');
+  if (!user.email_verified_at) throw new HttpError(403, 'Verify your email before managing reservations.');
   return user;
 }
 
@@ -59,13 +60,13 @@ async function searchAvailableRooms(args: unknown) {
   const nights = await validateStay(pool, data.check_in, data.check_out);
   if (!nights) throw new HttpError(400, 'Choose a future stay between 1 and 30 nights.');
   const result = await pool.query(
-    `SELECT id,room_number,room_type,description,price_per_night::text,capacity,bed_type,bed_count,image_url,has_wifi,breakfast_included
-     FROM rooms WHERE status='available' AND capacity >= $1 ORDER BY price_per_night,room_number`,
+    `SELECT id,id AS room_type_id,name AS room_type,description,public_rate::text AS price_per_night,capacity,bed_type,bed_count,image_url,has_wifi,breakfast_included
+     FROM room_types WHERE is_active AND NOT rate_review_required AND capacity >= $1 ORDER BY public_rate,name`,
     [data.guest_count],
   );
   const rooms: RoomCard[] = [];
   for (const room of result.rows) {
-    if (await roomAvailable(pool, room.id, data.check_in, data.check_out)) rooms.push(room);
+    if (await roomTypeAvailable(pool, room.room_type_id, data.check_in, data.check_out,data.guest_count)) rooms.push(room);
   }
   return { data: { check_in: data.check_in, check_out: data.check_out, guest_count: data.guest_count, nights, rooms }, card: { type: 'rooms', rooms } satisfies AssistantCard };
 }
@@ -77,21 +78,21 @@ async function prepareRoomReservation(args: unknown, user: AssistantUser) {
   if (!nights) throw new HttpError(400, 'Choose a future stay between 1 and 30 nights.');
   const room = (
     await pool.query(
-      `SELECT id,room_number,room_type,description,price_per_night::text,capacity,bed_type,bed_count,image_url,has_wifi,breakfast_included,status
-       FROM rooms WHERE id=$1`,
-      [data.room_id],
+      `SELECT id, name AS room_type,description,public_rate::text AS price_per_night,capacity,bed_type,bed_count,image_url,has_wifi,breakfast_included
+       FROM room_types WHERE id=$1 AND is_active AND NOT rate_review_required`,
+      [data.room_type_id],
     )
   ).rows[0];
-  if (!room || room.status !== 'available' || room.capacity < data.guest_count)
+  if (!room || room.capacity < data.guest_count)
     throw new HttpError(409, 'This room is not available for your party.');
-  if (!(await roomAvailable(pool, room.id, data.check_in, data.check_out)))
-    throw new HttpError(409, 'This room is no longer available for those dates.');
+  if (!(await roomTypeAvailable(pool,data.room_type_id,data.check_in,data.check_out,data.guest_count)))
+    throw new HttpError(409, 'This room category is no longer available for those dates.');
   if (!account.phone_number || !/^\+63[0-9 ]{9,14}$/.test(account.phone_number))
     throw new HttpError(400, 'Add a Philippine phone number to your profile before booking with the assistant.');
   const billing = (await pool.query('SELECT tax_rate,service_fee_rate FROM hotel_settings WHERE id=1')).rows[0];
   const totals = calculateHotelTotals(Number(room.price_per_night) * nights, Number(billing.tax_rate), Number(billing.service_fee_rate));
   const payload = hotelReservationInput.parse({
-    room_id: data.room_id,
+    room_type_id: data.room_type_id,
     check_in: data.check_in,
     check_out: data.check_out,
     guest_count: data.guest_count,
@@ -106,7 +107,7 @@ async function prepareRoomReservation(args: unknown, user: AssistantUser) {
     [randomUUID(), account.id, JSON.stringify(payload)],
   );
   const confirmation = { type: 'booking_confirmation', intent_id: intent.rows[0].id, expires_at: intent.rows[0].expires_at, reservation: {
-    reference: 'Pending confirmation', status: 'pending', room_type: room.room_type, room_number: room.room_number,
+    reference: 'Pending confirmation', status: 'pending', room_type: room.room_type,
     check_in: data.check_in, check_out: data.check_out, guest_count: data.guest_count,
     subtotal: totals.subtotal.toFixed(2), tax: totals.tax.toFixed(2), service_fee: totals.serviceFee.toFixed(2), total: totals.total.toFixed(2),
   }} satisfies AssistantCard;

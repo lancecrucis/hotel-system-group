@@ -6,11 +6,9 @@ import {
   BedDouble,
   CalendarRange,
   Coffee,
-  Crown,
   Eye,
   KeyRound,
   Search,
-  Sparkles,
   UsersRound,
   Wifi,
 } from 'lucide-react';
@@ -100,20 +98,10 @@ function RoomCard({ room, onSelect }: { room: Room; onSelect: (room: Room) => vo
             </Badge>
           </>
         )}
-        <Badge className="absolute right-3 top-3 bg-white text-navy shadow-sm">
-          {room.rating_count ? (
-            <>
-              <Sparkles size={12} className="fill-gold text-gold" /> {room.rating.toFixed(1)} ({room.rating_count})
-            </>
-          ) : (
-            'New'
-          )}
-        </Badge>
       </div>
       <CardContent className="flex flex-1 flex-col p-5">
         <h3 className="flex items-center gap-2 truncate text-lg font-semibold text-navy">
           {room.room_type}
-          {room.rating >= 4.9 && <Crown size={14} className="shrink-0 text-gold" />}
         </h3>
         <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
           <span className="inline-flex items-center gap-1"><UsersRound size={12} /> {room.capacity}</span>
@@ -179,24 +167,15 @@ export function Rooms() {
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [checkOutOpen, setCheckOutOpen] = useState(false);
 
-  const query = useQuery<{ rooms: Room[]; room_types: string[] }>(`/hotel/rooms?${new URLSearchParams({ ...search, include_unavailable: 'true' })}`);
+  const query = useQuery<{ rooms: Room[]; room_types: string[] }>(`/hotel/rooms?${new URLSearchParams(search)}`);
   const filtersReady = Boolean(filters.check_in && filters.check_out && filters.check_out > filters.check_in);
   const availableRooms = query.data?.rooms.filter((room) => room.available) ?? [];
   const fullyBookedRooms = query.data?.rooms.filter((room) => room.availability_reason === 'fully_booked') ?? [];
   const unavailableRooms = query.data?.rooms.filter((room) => room.availability_reason === 'unavailable') ?? [];
-  const popularRooms = [...availableRooms]
-    .filter((room) => room.rating_count > 0)
-    .sort((a, b) => b.rating - a.rating || b.rating_count - a.rating_count)
-    .slice(0, 3);
-  const suites = availableRooms.filter((room) => room.room_type.toLowerCase().includes('suite'));
-  const nonSuites = availableRooms.filter((room) => !room.room_type.toLowerCase().includes('suite'));
   const roomSections = [
-    { title: 'Most popular by guest rating', subtitle: 'Top rated available rooms, based on guest reviews', rooms: popularRooms },
-    { title: 'Great for two', subtitle: 'Comfortable stays for couples and solo travelers', rooms: nonSuites.filter((room) => room.capacity === 2) },
-    { title: 'Room to share', subtitle: 'Extra beds and space for family or friends', rooms: nonSuites.filter((room) => room.capacity >= 3) },
-    { title: 'Suites with extra space', subtitle: 'Roomier layouts for a longer stay', rooms: suites },
+    { title: 'Available room categories', subtitle: 'Choose the category that suits your stay. The front desk assigns a specific room before arrival.', rooms: availableRooms },
     { title: 'Fully booked', subtitle: 'Available rooms are all reserved for your selected dates', rooms: fullyBookedRooms },
-    { title: 'Unavailable', subtitle: 'These rooms are currently unavailable for booking', rooms: unavailableRooms },
+    { title: 'Unavailable', subtitle: 'These room categories are currently unavailable for booking', rooms: unavailableRooms },
   ];
 
   function searchRooms(e: FormEvent) {
@@ -217,13 +196,13 @@ export function Rooms() {
           onSubmit={searchRooms}
           aria-label="Search rooms"
         >
-          <div className="flex min-h-[76px] flex-col justify-center gap-1.5 rounded-xl border-2 border-white/20 bg-white px-5 shadow-sm">
-            <Label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
+          <div className="flex min-h-[76px] flex-col items-start justify-center gap-1.5 rounded-xl border-2 border-white/20 bg-white px-5 text-left shadow-sm">
+            <Label className="flex flex-row w-full items-center justify-start gap-1.5 text-left text-[11px] font-semibold uppercase tracking-wide text-muted">
               <KeyRound size={13} /> Room type
             </Label>
             <Select value={filters.room_type || 'all'} onValueChange={(value) => setFilters({ ...filters, room_type: value === 'all' ? '' : value })}>
-              <SelectTrigger className="h-auto min-h-0 border-0 bg-transparent px-0 py-0 shadow-none focus:ring-0">
-                <SelectValue placeholder="All room types" />
+              <SelectTrigger className="h-auto min-h-0 w-full justify-start border-0 bg-transparent px-0 py-0 text-left shadow-none focus:ring-0 [&>span:first-child]:!text-left">
+                <SelectValue className="flex-1 !text-left" placeholder="All room types" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All room types</SelectItem>
@@ -294,13 +273,13 @@ export function Rooms() {
             </PopoverContent>
           </Popover>
 
-          <div className="flex min-h-[76px] flex-col justify-center gap-1.5 rounded-xl border-2 border-white/20 bg-white px-5 shadow-sm">
-            <Label htmlFor="room-guest-count" className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
+          <div className="flex min-h-[76px] flex-col items-start justify-center gap-1.5 rounded-xl border-2 border-white/20 bg-white px-5 text-left shadow-sm">
+            <Label htmlFor="room-guest-count" className="flex flex-row w-full items-center justify-start gap-1.5 text-left text-[11px] font-semibold uppercase tracking-wide text-muted">
               <UsersRound size={13} /> Guests
             </Label>
             <Select value={filters.guests} onValueChange={(value) => setFilters({ ...filters, guests: value })}>
-              <SelectTrigger id="room-guest-count" className="h-auto min-h-0 border-0 bg-transparent px-0 py-0 shadow-none focus:ring-0">
-                <SelectValue placeholder="Select guests" />
+              <SelectTrigger id="room-guest-count" className="h-auto min-h-0 w-full justify-start border-0 bg-transparent px-0 py-0 text-left shadow-none focus:ring-0 [&>span:first-child]:!text-left">
+                <SelectValue className="flex-1 !text-left" placeholder="Select guests" />
               </SelectTrigger>
               <SelectContent>
                 {Array.from({ length: 6 }, (_, index) => String(index + 1)).map((count) => (

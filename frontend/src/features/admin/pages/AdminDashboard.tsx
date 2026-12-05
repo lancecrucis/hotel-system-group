@@ -75,17 +75,15 @@ function Kpi({
           ? 'bg-success-bg text-success'
           : 'bg-cream text-navy';
   return (
-    <article className="flex min-h-[120px] items-start justify-between gap-3 rounded-2xl border border-border-soft bg-white p-5 shadow-[0_10px_28px_rgba(30,45,74,0.06)]">
-      <div className="min-w-0">
-        <p className="m-0 text-xs font-semibold text-muted">{label}</p>
-        <p className="mb-0 mt-3 text-[28px] font-semibold leading-none tracking-tight text-navy">
-          {value ?? '—'}
-        </p>
-        {hint && <p className="mb-0 mt-2 text-[11px] text-muted">{hint}</p>}
-      </div>
-      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${toneClass}`}>
+    <article className="grid min-h-[140px] grid-cols-[minmax(0,1fr)_44px] grid-rows-[44px_auto_auto] items-center gap-x-3 gap-y-2 rounded-2xl border border-border-soft bg-white p-5 shadow-[0_10px_28px_rgba(30,45,74,0.06)]">
+      <p className="m-0 min-w-0 text-xs font-semibold text-muted">{label}</p>
+      <span className={`col-start-2 row-start-1 grid h-11 w-11 shrink-0 place-items-center rounded-xl ${toneClass}`}>
         <Icon size={20} aria-hidden="true" />
       </span>
+      <p className="col-span-2 mb-0 min-w-0 whitespace-nowrap text-[clamp(1.25rem,2vw,1.75rem)] font-semibold leading-none tracking-tight text-navy">
+        {value ?? '—'}
+      </p>
+      {hint && <p className="col-span-2 mb-0 text-[11px] text-muted">{hint}</p>}
     </article>
   );
 }

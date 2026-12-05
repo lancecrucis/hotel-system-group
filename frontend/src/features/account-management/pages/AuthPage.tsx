@@ -52,6 +52,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
   const location = useLocation();
   const [error, setError] = useState(''),
     [success, setSuccess] = useState(''),
+    [verificationLink, setVerificationLink] = useState(''),
     [busy, setBusy] = useState(false),
     [email, setEmail] = useState(''),
     [password, setPassword] = useState(''),
@@ -86,7 +87,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
         setBusy(false);
         return;
       }
-      const result = await api<{ user?: User; message?: string }>(
+      const result = await api<{ user?: User; message?: string; verify_link?: string }>(
         `/auth/${register ? 'register' : 'login'}`,
         send('POST', {
           ...fields,
@@ -95,7 +96,8 @@ export function AuthPage({ register = false }: { register?: boolean }) {
         }),
       );
       if (register) {
-        setSuccess(result.message ?? 'Account created successfully. You can now log in.');
+        setSuccess(result.message ?? 'Account created. Check your email to verify it.');
+        setVerificationLink(result.verify_link ?? '');
       } else if (result.user) {
         // Full reload: drop any prior session state before the new role's UI mounts.
         resetSessionTo(postLoginPath(result.user.role, location.state?.from));
@@ -130,6 +132,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
       <div>
         <ErrorBox message={error} />
         {success && <Success message={success} />}
+        {verificationLink && <p className="text-center text-sm"><a className="underline" href={verificationLink}>Open the local verification link</a></p>}
         {!success && (
           <form onSubmit={submit} className={`flex flex-col ${register ? 'gap-1.5' : 'gap-3'}`}>
             {register && (

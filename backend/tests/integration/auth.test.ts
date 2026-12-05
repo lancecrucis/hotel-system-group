@@ -36,6 +36,7 @@ test('auth: full flow — register, login, reset, revoke', async (context) => {
       server.closeAllConnections();
     });
     if (userIds.length) {
+      await pool.query('DELETE FROM email_outbox WHERE recipient LIKE $1', [`%-${suffix}@example.com`]);
       await pool.query('DELETE FROM email_verification_tokens WHERE user_id=ANY($1::uuid[])', [userIds]);
       await pool.query('DELETE FROM password_reset_tokens WHERE user_id=ANY($1::uuid[])', [userIds]);
       await pool.query('DELETE FROM auth_sessions WHERE user_id=ANY($1::uuid[])', [userIds]);
@@ -53,8 +54,9 @@ test('auth: full flow — register, login, reset, revoke', async (context) => {
   // -- REGISTRATION --
   const reg = await req('/auth/register', 'POST', user);
   assert.equal(reg.status, 201, `register: ${JSON.stringify(reg.body)}`);
-  assert.equal(reg.body.message, 'Account created successfully.');
+  assert.match(reg.body.message, /verification link/i);
   assert.ok(!reg.body.user);
+  assert.ok(reg.body.verify_link);
   assert.equal(reg.cookie, '');
 
   const uid = (await pool.query('SELECT id FROM users WHERE email=$1', [user.email])).rows[0];
@@ -70,16 +72,18 @@ test('auth: full flow — register, login, reset, revoke', async (context) => {
   // Mismatch
   assert.equal((await req('/auth/register', 'POST', { ...user, email: `x2-${suffix}@x.com`, confirm_password: 'wrong!' })).status, 400);
 
-  // Login is allowed immediately after registration, even if an older account
-  // has not completed optional email verification.
-  await pool.query('UPDATE users SET email_verified_at=NULL WHERE id=$1', [uid.id]);
+  // Unverified customers cannot sign in.
+  const login = await req('/auth/login', 'POST', { email: user.email, password: user.password });
+  assert.equal(login.status, 403);
+  const verificationToken = new URL(reg.body.verify_link!).searchParams.get('token')!;
+  assert.equal((await req(`/auth/verify-email?token=${encodeURIComponent(verificationToken)}`)).status, 200);
 
   // -- LOGIN SUCCESS --
-  const login = await req('/auth/login', 'POST', { email: user.email, password: user.password });
-  assert.equal(login.status, 200, `login: ${JSON.stringify(login.body)}`);
-  assert.ok(login.cookie);
-  assert.equal(login.body.user.email, user.email);
-  assert.equal(login.body.user.role, 'customer');
+  const verifiedLogin = await req('/auth/login', 'POST', { email: user.email, password: user.password });
+  assert.equal(verifiedLogin.status, 200, `login: ${JSON.stringify(verifiedLogin.body)}`);
+  assert.ok(verifiedLogin.cookie);
+  assert.equal(verifiedLogin.body.user.email, user.email);
+  assert.equal(verifiedLogin.body.user.role, 'customer');
 
   // Bad password
   assert.equal((await req('/auth/login', 'POST', { email: user.email, password: 'Nope!' })).status, 401);
@@ -96,7 +100,7 @@ test('auth: full flow — register, login, reset, revoke', async (context) => {
 
   // -- RESET PASSWORD --
   const resetToken = new URL(forgot.body.reset_link!).searchParams.get('token')!;
-  const loginCookie = login.cookie;
+  const loginCookie = verifiedLogin.cookie;
 
   const reset = await req('/auth/reset-password', 'POST', {
     token: resetToken, password: 'NewPass456!', confirm_password: 'NewPass456!',
@@ -125,10 +129,10 @@ test('auth: full flow — register, login, reset, revoke', async (context) => {
     await pool.query('UPDATE users SET email_verified_at=NULL WHERE id=$1', [rateUid.id]);
   }
 
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 2; i++) {
       assert.equal((await req('/auth/resend-verification', 'POST', { email: rateEmail })).status, 200, `resend ${i}`);
     }
-    assert.equal((await req('/auth/resend-verification', 'POST', { email: rateEmail })).status, 429, '4th resend should be rate-limited');
+    assert.equal((await req('/auth/resend-verification', 'POST', { email: rateEmail })).status, 429, 'third resend should be rate-limited after initial signup link');
 });
 
 test('auth: resend for verified email is harmless', async (context) => {
@@ -150,6 +154,8 @@ test('auth: resend for verified email is harmless', async (context) => {
     phone_number: '+63 917 123 4567', password: 'Test123!', confirm_password: 'Test123!',
   });
   assert.equal(r.status, 201);
+  const verifyToken = new URL(r.body.verify_link!).searchParams.get('token')!;
+  assert.equal((await req(`/auth/verify-email?token=${encodeURIComponent(verifyToken)}`)).status, 200);
 
   const resend = await req('/auth/resend-verification', 'POST', { email });
   assert.equal(resend.status, 200);

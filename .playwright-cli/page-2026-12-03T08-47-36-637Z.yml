@@ -1,0 +1,502 @@
+- generic [ref=e58]:
+  - banner [ref=e59]:
+    - generic [ref=e60]:
+      - link [ref=e62] [cursor=pointer]:
+        - /url: /rooms
+        - img "LA Illustrada Hotel" [ref=e63]
+      - navigation "Booking type" [ref=e64]:
+        - link "Book a room" [ref=e65] [cursor=pointer]:
+          - /url: /rooms
+        - link "Reserve a table" [ref=e69] [cursor=pointer]:
+          - /url: /dining
+      - generic [ref=e75]:
+        - link "My reservations" [ref=e76] [cursor=pointer]:
+          - /url: /reservations
+        - link "Notifications" [ref=e81] [cursor=pointer]:
+          - /url: /notifications
+          - generic [ref=e85]: "18"
+        - link "Jamie" [ref=e86] [cursor=pointer]:
+          - /url: /profile
+        - button "Sign out" [ref=e88]
+  - main [ref=e92]:
+    - generic [ref=e93]:
+      - form "Search rooms" [ref=e95]:
+        - generic [ref=e96]:
+          - generic [ref=e97]: Room type
+          - combobox [ref=e101]:
+            - generic: All room types
+          - combobox [aria-hidden] [ref=e104]
+        - button "Check-in Fri, Dec 4" [ref=e105]:
+          - generic [ref=e106]: Check-in
+          - generic [ref=e109]: Fri, Dec 4
+        - button "Check-out Sat, Dec 5" [ref=e110]:
+          - generic [ref=e111]: Check-out
+          - generic [ref=e114]: Sat, Dec 5
+        - button "Find a room" [ref=e115]
+      - generic [ref=e119]:
+        - generic [ref=e120]:
+          - paragraph [ref=e121]: Stay
+          - heading "Find your stay" [level=1] [ref=e829]
+          - paragraph [ref=e830]: Choose a room that suits your trip
+        - generic [ref=e123]: 9 available
+      - generic [ref=e124]:
+        - region "Current hotel bookings" [ref=e125]:
+          - generic [ref=e126]:
+            - generic [ref=e127]:
+              - heading "Your current bookings" [level=2] [ref=e128]
+              - paragraph [ref=e129]: Active and upcoming stays at La Illustrada
+            - generic [ref=e130]: 4 active
+          - generic [ref=e131]:
+            - generic [ref=e132]:
+              - img "Deluxe Twin, room 202" [ref=e134]
+              - generic [ref=e135]:
+                - generic [ref=e136]:
+                  - generic [ref=e137]:
+                    - heading "Deluxe Twin · 202" [level=3] [ref=e138]
+                    - paragraph [ref=e139]: Dec 4, 2026 – Dec 5, 2026
+                  - generic [ref=e140]: Confirmed
+                - paragraph [ref=e141]: 1 night · 2 guests
+                - generic [ref=e142]:
+                  - generic [ref=e143]: HTL-EAC342F6B3
+                  - link "View booking" [ref=e144] [cursor=pointer]:
+                    - /url: /reservations/0bb6221a-746a-40d8-9841-d18a7217baa6
+            - generic [ref=e148]:
+              - img "Executive Suite, room 401" [ref=e150]
+              - generic [ref=e151]:
+                - generic [ref=e152]:
+                  - generic [ref=e153]:
+                    - heading "Executive Suite · 401" [level=3] [ref=e154]
+                    - paragraph [ref=e155]: Dec 4, 2026 – Dec 5, 2026
+                  - generic [ref=e156]: Confirmed
+                - paragraph [ref=e157]: 1 night · 2 guests
+                - generic [ref=e158]:
+                  - generic [ref=e159]: HTL-859F305B4E
+                  - link "View booking" [ref=e160] [cursor=pointer]:
+                    - /url: /reservations/61214064-bc77-463b-a75c-9a0ce5aae051
+            - generic [ref=e164]:
+              - img "Deluxe King, room 201" [ref=e166]
+              - generic [ref=e167]:
+                - generic [ref=e168]:
+                  - generic [ref=e169]:
+                    - heading "Deluxe King · 201" [level=3] [ref=e170]
+                    - paragraph [ref=e171]: Dec 3, 2026 – Dec 4, 2026
+                  - generic [ref=e172]: Confirmed
+                - paragraph [ref=e173]: 1 night · 2 guests
+                - generic [ref=e174]:
+                  - generic [ref=e175]: HTL-9886EE61BB
+                  - link "View booking" [ref=e176] [cursor=pointer]:
+                    - /url: /reservations/1189d4e7-8aea-462c-b081-a1b738d199de
+            - generic [ref=e180]:
+              - img "Standard Twin, room 102" [ref=e182]
+              - generic [ref=e183]:
+                - generic [ref=e184]:
+                  - generic [ref=e185]:
+                    - heading "Standard Twin · 102" [level=3] [ref=e186]
+                    - paragraph [ref=e187]: Dec 12, 2026 – Dec 13, 2026
+                  - generic [ref=e188]: Confirmed
+                - paragraph [ref=e189]: 1 night · 2 guests
+                - generic [ref=e190]:
+                  - generic [ref=e191]: HTL-82373B9639
+                  - link "View booking" [ref=e192] [cursor=pointer]:
+                    - /url: /reservations/579a4b64-0d35-4e89-8f1f-52e032cb6716
+        - generic [ref=e196]:
+          - region "Most popular by guest rating" [ref=e197]:
+            - generic [ref=e198]:
+              - generic [ref=e199]:
+                - heading "Most popular by guest rating" [level=2] [ref=e200]
+                - paragraph [ref=e201]: Top rated available rooms, based on guest reviews
+              - generic [ref=e202]: 3 rooms
+            - generic [ref=e203]:
+              - generic [ref=e204]:
+                - generic [ref=e205]:
+                  - img "Standard Queen, room 103" [ref=e206]
+                  - generic [ref=e207]: 5.0 (1)
+                - generic [ref=e211]:
+                  - heading "Standard Queen" [level=3] [ref=e212]
+                  - paragraph [ref=e215]:
+                    - generic [ref=e216]: "2"
+                    - generic [ref=e221]: 1 Queen
+                    - generic [ref=e225]: Wi-Fi
+                  - generic [ref=e230]:
+                    - generic [ref=e231]:
+                      - paragraph [ref=e232]: ₱3,200.00
+                      - paragraph [ref=e233]: per night
+                    - button "View room" [ref=e234]
+              - generic [ref=e238]:
+                - generic [ref=e239]:
+                  - img "Family Suite, room 301" [ref=e240]
+                  - generic [ref=e241]: 5.0 (1)
+                - generic [ref=e245]:
+                  - heading "Family Suite" [level=3] [ref=e246]
+                  - paragraph [ref=e249]:
+                    - generic [ref=e250]: "4"
+                    - generic [ref=e255]: 2 Queen
+                    - generic [ref=e259]: Wi-Fi
+                    - generic [ref=e264]: Breakfast
+                  - generic [ref=e267]:
+                    - generic [ref=e268]:
+                      - paragraph [ref=e269]: ₱6,500.00
+                      - paragraph [ref=e270]: per night
+                    - button "View room" [ref=e271]
+              - generic [ref=e275]:
+                - generic [ref=e276]:
+                  - img "Standard Queen, room 101" [ref=e277]
+                  - generic [ref=e278]: 4.7 (3)
+                - generic [ref=e282]:
+                  - heading "Standard Queen" [level=3] [ref=e283]
+                  - paragraph [ref=e284]:
+                    - generic [ref=e285]: "2"
+                    - generic [ref=e290]: 1 Queen
+                    - generic [ref=e294]: Wi-Fi
+                  - generic [ref=e299]:
+                    - generic [ref=e300]:
+                      - paragraph [ref=e301]: ₱3,200.00
+                      - paragraph [ref=e302]: per night
+                    - button "View room" [ref=e303]
+          - region "Great for two" [ref=e307]:
+            - generic [ref=e308]:
+              - generic [ref=e309]:
+                - heading "Great for two" [level=2] [ref=e310]
+                - paragraph [ref=e311]: Comfortable stays for couples and solo travelers
+              - generic [ref=e312]: 4 rooms
+            - generic [ref=e313]:
+              - generic [ref=e314]:
+                - generic [ref=e315]:
+                  - img "Standard Queen, room 101" [ref=e316]
+                  - generic [ref=e317]: 4.7 (3)
+                - generic [ref=e321]:
+                  - heading "Standard Queen" [level=3] [ref=e322]
+                  - paragraph [ref=e323]:
+                    - generic [ref=e324]: "2"
+                    - generic [ref=e329]: 1 Queen
+                    - generic [ref=e333]: Wi-Fi
+                  - generic [ref=e338]:
+                    - generic [ref=e339]:
+                      - paragraph [ref=e340]: ₱3,200.00
+                      - paragraph [ref=e341]: per night
+                    - button "View room" [ref=e342]
+              - generic [ref=e346]:
+                - generic [ref=e347]:
+                  - img "Standard Twin, room 102" [ref=e348]
+                  - generic [ref=e349]: 4.5 (2)
+                - generic [ref=e353]:
+                  - heading "Standard Twin" [level=3] [ref=e354]
+                  - paragraph [ref=e355]:
+                    - generic [ref=e356]: "2"
+                    - generic [ref=e361]: 2 Single
+                    - generic [ref=e365]: Wi-Fi
+                  - generic [ref=e370]:
+                    - generic [ref=e371]:
+                      - paragraph [ref=e372]: ₱3,200.00
+                      - paragraph [ref=e373]: per night
+                    - button "View room" [ref=e374]
+              - generic [ref=e378]:
+                - generic [ref=e379]:
+                  - img "Standard Queen, room 103" [ref=e380]
+                  - generic [ref=e381]: 5.0 (1)
+                - generic [ref=e385]:
+                  - heading "Standard Queen" [level=3] [ref=e386]
+                  - paragraph [ref=e389]:
+                    - generic [ref=e390]: "2"
+                    - generic [ref=e395]: 1 Queen
+                    - generic [ref=e399]: Wi-Fi
+                  - generic [ref=e404]:
+                    - generic [ref=e405]:
+                      - paragraph [ref=e406]: ₱3,200.00
+                      - paragraph [ref=e407]: per night
+                    - button "View room" [ref=e408]
+              - generic [ref=e412]:
+                - generic [ref=e413]:
+                  - img "Deluxe King, room 201" [ref=e414]
+                  - generic [ref=e415]: 4.5 (2)
+                - generic [ref=e419]:
+                  - heading "Deluxe King" [level=3] [ref=e420]
+                  - paragraph [ref=e421]:
+                    - generic [ref=e422]: "2"
+                    - generic [ref=e427]: 1 King
+                    - generic [ref=e431]: Wi-Fi
+                    - generic [ref=e436]: Breakfast
+                  - generic [ref=e439]:
+                    - generic [ref=e440]:
+                      - paragraph [ref=e441]: ₱4,500.00
+                      - paragraph [ref=e442]: per night
+                    - button "View room" [ref=e443]
+          - region "Room to share" [ref=e447]:
+            - generic [ref=e448]:
+              - generic [ref=e449]:
+                - heading "Room to share" [level=2] [ref=e450]
+                - paragraph [ref=e451]: Extra beds and space for family or friends
+              - generic [ref=e452]: 2 rooms
+            - generic [ref=e453]:
+              - generic [ref=e454]:
+                - generic [ref=e455]:
+                  - img "Family Room, room 402" [ref=e456]
+                  - generic [ref=e457]: New
+                - generic [ref=e458]:
+                  - heading "Family Room" [level=3] [ref=e459]
+                  - paragraph [ref=e460]:
+                    - generic [ref=e461]: "6"
+                    - generic [ref=e466]: 3 Queen
+                    - generic [ref=e470]: Wi-Fi
+                    - generic [ref=e475]: Breakfast
+                  - generic [ref=e478]:
+                    - generic [ref=e479]:
+                      - paragraph [ref=e480]: ₱9,800.00
+                      - paragraph [ref=e481]: per night
+                    - button "View room" [ref=e482]
+              - generic [ref=e486]:
+                - generic [ref=e487]:
+                  - img "Navy Family Room, room 404" [ref=e488]
+                  - generic [ref=e489]: New
+                - generic [ref=e490]:
+                  - heading "Navy Family Room" [level=3] [ref=e491]
+                  - paragraph [ref=e492]:
+                    - generic [ref=e493]: "5"
+                    - generic [ref=e498]: 3 Queen
+                    - generic [ref=e502]: Wi-Fi
+                    - generic [ref=e507]: Breakfast
+                  - generic [ref=e510]:
+                    - generic [ref=e511]:
+                      - paragraph [ref=e512]: ₱10,800.00
+                      - paragraph [ref=e513]: per night
+                    - button "View room" [ref=e514]
+          - region "Suites with extra space" [ref=e518]:
+            - generic [ref=e519]:
+              - generic [ref=e520]:
+                - heading "Suites with extra space" [level=2] [ref=e521]
+                - paragraph [ref=e522]: Roomier layouts for a longer stay
+              - generic [ref=e523]: 3 rooms
+            - generic [ref=e524]:
+              - generic [ref=e525]:
+                - generic [ref=e526]:
+                  - img "Family Suite, room 301" [ref=e527]
+                  - generic [ref=e528]: 5.0 (1)
+                - generic [ref=e532]:
+                  - heading "Family Suite" [level=3] [ref=e533]
+                  - paragraph [ref=e536]:
+                    - generic [ref=e537]: "4"
+                    - generic [ref=e542]: 2 Queen
+                    - generic [ref=e546]: Wi-Fi
+                    - generic [ref=e551]: Breakfast
+                  - generic [ref=e554]:
+                    - generic [ref=e555]:
+                      - paragraph [ref=e556]: ₱6,500.00
+                      - paragraph [ref=e557]: per night
+                    - button "View room" [ref=e558]
+              - generic [ref=e562]:
+                - generic [ref=e563]:
+                  - img "Family Suite, room 302" [ref=e564]
+                  - generic [ref=e565]: 4.0 (1)
+                - generic [ref=e569]:
+                  - heading "Family Suite" [level=3] [ref=e570]
+                  - paragraph [ref=e571]:
+                    - generic [ref=e572]: "4"
+                    - generic [ref=e577]: 2 Queen
+                    - generic [ref=e581]: Wi-Fi
+                    - generic [ref=e586]: Breakfast
+                  - generic [ref=e589]:
+                    - generic [ref=e590]:
+                      - paragraph [ref=e591]: ₱6,500.00
+                      - paragraph [ref=e592]: per night
+                    - button "View room" [ref=e593]
+              - generic [ref=e597]:
+                - generic [ref=e598]:
+                  - img "Blue Triple Suite, room 403" [ref=e599]
+                  - generic [ref=e600]: New
+                - generic [ref=e601]:
+                  - heading "Blue Triple Suite" [level=3] [ref=e602]
+                  - paragraph [ref=e603]:
+                    - generic [ref=e604]: "5"
+                    - generic [ref=e609]: 3 Queen
+                    - generic [ref=e613]: Wi-Fi
+                    - generic [ref=e618]: Breakfast
+                  - generic [ref=e621]:
+                    - generic [ref=e622]:
+                      - paragraph [ref=e623]: ₱10,500.00
+                      - paragraph [ref=e624]: per night
+                    - button "View room" [ref=e625]
+          - region "Fully booked" [ref=e629]:
+            - generic [ref=e630]:
+              - generic [ref=e631]:
+                - heading "Fully booked" [level=2] [ref=e632]
+                - paragraph [ref=e633]: Available rooms are all reserved for your selected dates
+              - generic [ref=e634]: 2 rooms
+            - generic [ref=e635]:
+              - generic [ref=e636]:
+                - generic [ref=e637]:
+                  - img "Deluxe Twin, room 202" [ref=e638]
+                  - generic [ref=e640]: Fully booked
+                  - generic [ref=e644]: 5.0 (1)
+                - generic [ref=e648]:
+                  - heading "Deluxe Twin" [level=3] [ref=e649]
+                  - paragraph [ref=e652]:
+                    - generic [ref=e653]: "3"
+                    - generic [ref=e658]: 2 Double
+                    - generic [ref=e662]: Wi-Fi
+                    - generic [ref=e667]: Breakfast
+                  - generic [ref=e670]:
+                    - generic [ref=e671]:
+                      - paragraph [ref=e672]: ₱4,500.00
+                      - paragraph [ref=e673]: per night
+                    - 'button "Fully booked: Deluxe Twin, room 202" [disabled]': Full
+              - generic [ref=e674]:
+                - generic [ref=e675]:
+                  - img "Executive Suite, room 401" [ref=e676]
+                  - generic [ref=e678]: Fully booked
+                  - generic [ref=e682]: 5.0 (2)
+                - generic [ref=e686]:
+                  - heading "Executive Suite" [level=3] [ref=e687]
+                  - paragraph [ref=e690]:
+                    - generic [ref=e691]: "2"
+                    - generic [ref=e696]: 1 King
+                    - generic [ref=e700]: Wi-Fi
+                    - generic [ref=e705]: Breakfast
+                  - generic [ref=e708]:
+                    - generic [ref=e709]:
+                      - paragraph [ref=e710]: ₱8,500.00
+                      - paragraph [ref=e711]: per night
+                    - 'button "Fully booked: Executive Suite, room 401" [disabled]': Full
+          - region "Unavailable" [ref=e712]:
+            - generic [ref=e713]:
+              - generic [ref=e714]:
+                - heading "Unavailable" [level=2] [ref=e715]
+                - paragraph [ref=e716]: These rooms are currently unavailable for booking
+              - generic [ref=e717]: 3 rooms
+            - generic [ref=e718]:
+              - generic [ref=e719]:
+                - generic [ref=e720]:
+                  - img "Garden Queen, room 104" [ref=e721]
+                  - generic [ref=e723]: Unavailable
+                  - generic [ref=e727]: 4.5 (2)
+                - generic [ref=e731]:
+                  - heading "Garden Queen" [level=3] [ref=e732]
+                  - paragraph [ref=e733]:
+                    - generic [ref=e734]: "2"
+                    - generic [ref=e739]: 1 Queen
+                    - generic [ref=e743]: Wi-Fi
+                  - generic [ref=e748]:
+                    - generic [ref=e749]:
+                      - paragraph [ref=e750]: ₱3,600.00
+                      - paragraph [ref=e751]: per night
+                    - 'button "Unavailable: Garden Queen, room 104" [disabled]': N/A
+              - generic [ref=e752]:
+                - generic [ref=e753]:
+                  - img "Balcony King, room 203" [ref=e754]
+                  - generic [ref=e756]: Unavailable
+                  - generic [ref=e760]: 4.5 (2)
+                - generic [ref=e764]:
+                  - heading "Balcony King" [level=3] [ref=e765]
+                  - paragraph [ref=e766]:
+                    - generic [ref=e767]: "2"
+                    - generic [ref=e772]: 1 King
+                    - generic [ref=e776]: Wi-Fi
+                    - generic [ref=e781]: Breakfast
+                  - generic [ref=e784]:
+                    - generic [ref=e785]:
+                      - paragraph [ref=e786]: ₱5,200.00
+                      - paragraph [ref=e787]: per night
+                    - 'button "Unavailable: Balcony King, room 203" [disabled]': N/A
+              - generic [ref=e788]:
+                - generic [ref=e789]:
+                  - img "Junior Suite, room 303" [ref=e790]
+                  - generic [ref=e792]: Unavailable
+                  - generic [ref=e796]: 4.5 (2)
+                - generic [ref=e800]:
+                  - heading "Junior Suite" [level=3] [ref=e801]
+                  - paragraph [ref=e802]:
+                    - generic [ref=e803]: "3"
+                    - generic [ref=e808]: 1 Queen
+                    - generic [ref=e812]: Wi-Fi
+                    - generic [ref=e817]: Breakfast
+                  - generic [ref=e820]:
+                    - generic [ref=e821]:
+                      - paragraph [ref=e822]: ₱7,200.00
+                      - paragraph [ref=e823]: per night
+                    - 'button "Unavailable: Junior Suite, room 303" [disabled]': N/A
+      - dialog "Guest details & payment" [ref=e1033]:
+        - generic [ref=e832]:
+          - heading "Guest details & payment" [level=2] [ref=e1034]
+          - button "Close dialog" [ref=e834]
+        - generic [ref=e902]:
+          - list "Booking progress" [ref=e903]:
+            - listitem [ref=e904]:
+              - generic [ref=e906]: Room
+            - listitem [ref=e907]:
+              - generic [ref=e908]: "2"
+              - generic [ref=e909]: Guest & payment
+          - generic [ref=e1037]:
+            - region "Who’s checking in?" [ref=e1038]:
+              - heading "Who’s checking in?" [level=3] [ref=e1039]
+              - paragraph [ref=e1040]: We’ll send the booking confirmation here.
+              - generic [ref=e1041]:
+                - generic [ref=e1042]:
+                  - text: Contact name
+                  - textbox "Contact name" [ref=e1043]: Jamie Demo
+                - generic [ref=e1044]:
+                  - text: Email
+                  - textbox "Email" [ref=e1045]: guest@example.com
+                - generic [ref=e1046]:
+                  - text: Phone number
+                  - textbox "Phone number" [ref=e1047]:
+                    - /placeholder: +63 917 123 4567
+                    - text: +63 917 123 4567
+                - generic [ref=e1048]:
+                  - text: Special requests
+                  - generic [ref=e1049]: (optional)
+                  - textbox "Special requests (optional)" [ref=e1050]:
+                    - /placeholder: Requests
+              - generic [ref=e1051]:
+                - heading "Guest rules & consent" [level=4] [ref=e1052]
+                - generic [ref=e1053]:
+                  - generic [ref=e1054]:
+                    - checkbox "Adult guests may present a valid government-issued ID at check-in, and the guest count must fit the room capacity." [checked] [active] [ref=e1055]
+                    - generic [ref=e1056]: Adult guests may present a valid government-issued ID at check-in, and the guest count must fit the room capacity.
+                  - generic [ref=e1057]:
+                    - checkbox "I agree to the hotel rules and consent to my information being used to manage this reservation under the Philippine Data Privacy Act of 2012." [ref=e1058]
+                    - generic [ref=e1059]: I agree to the hotel rules and consent to my information being used to manage this reservation under the Philippine Data Privacy Act of 2012.
+            - complementary "Booking summary" [ref=e1060]:
+              - generic [ref=e1061]:
+                - generic [ref=e1063]:
+                  - paragraph [ref=e1064]: Your room
+                  - heading "Standard Queen" [level=3] [ref=e1065]
+                  - paragraph [ref=e1066]: Room 103
+                - generic [ref=e1067]:
+                  - generic [ref=e1068]:
+                    - term [ref=e1069]: Stay
+                    - definition [ref=e1070]: Dec 4, 2026 – Dec 5, 2026
+                  - generic [ref=e1071]:
+                    - term [ref=e1072]: Guests · nights
+                    - definition [ref=e1073]: 2 · 1
+                - generic [ref=e1074]:
+                  - generic [ref=e1075]:
+                    - term [ref=e1076]: Room subtotal
+                    - definition [ref=e1077]: ₱3,200.00
+                  - generic [ref=e1078]:
+                    - term [ref=e1079]: VAT / room tax (12%)
+                    - definition [ref=e1080]: ₱384.00
+                  - generic [ref=e1081]:
+                    - term [ref=e1082]: Service charge (10%)
+                    - definition [ref=e1083]: ₱320.00
+                - generic [ref=e1084]:
+                  - generic [ref=e1085]:
+                    - paragraph [ref=e1086]: Total
+                    - paragraph [ref=e1087]: Philippine pesos
+                  - strong [ref=e1088]: ₱3,904.00
+              - group "Payment" [ref=e1089]:
+                - generic [ref=e1091]:
+                  - generic [ref=e1092] [cursor=pointer]:
+                    - radio "Pay at the property Settle by cash or card at check-in. Nothing is charged online." [ref=e1093]
+                    - generic [ref=e1094]:
+                      - strong [ref=e1095]: Pay at the property
+                      - generic [ref=e1099]: Settle by cash or card at check-in. Nothing is charged online.
+                  - generic [ref=e1100] [cursor=pointer]:
+                    - radio "Pay online now GCash, Maya, QR Ph, or credit/debit card on Xendit’s secure page." [checked] [ref=e1101]
+                    - generic [ref=e1102]:
+                      - strong [ref=e1103]: Pay online now
+                      - generic [ref=e1106]: GCash, Maya, QR Ph, or credit/debit card on Xendit’s secure page.
+                - paragraph [ref=e1116]: You’ll be redirected to Xendit’s secure checkout to finish payment. Your room is held for 30 minutes while you pay.
+          - generic [ref=e1107]:
+            - button "Back" [ref=e1108]
+            - button "Continue to payment" [ref=e1120]
+          - paragraph [ref=e1112]: No card details are stored by this website.
+      - button "Open illu agent" [ref=e826]

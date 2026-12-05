@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../../../config/database.js';
 import { requireUser, requireAdmin } from '../../../middleware/auth.js';
-import { route } from '../../../shared/utils/http.js';
+import { route, HttpError } from '../../../shared/utils/http.js';
 
 export const adminRouter = Router();
 adminRouter.use(requireUser, requireAdmin);
@@ -97,12 +97,16 @@ adminRouter.get(
       .parse(req.query);
     const from = q.from ?? new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
     const to = q.to ?? new Date().toISOString().slice(0, 10);
+    if (from > to) throw new HttpError(400, 'The report start date must be on or before the end date.');
+    if ((new Date(`${to}T00:00:00Z`).getTime() - new Date(`${from}T00:00:00Z`).getTime()) / 86400000 > 366)
+      throw new HttpError(400, 'Choose a report range of one year or less.');
 
-    const [daily, byType, byStatus, payments, refunds, topRooms] = await Promise.all([
+    const [daily, byType, byStatus, payments, refunds, topRooms, roomCategories, diningOps, lateCheckout] = await Promise.all([
       pool.query(
         `SELECT to_char(r.created_at::date,'YYYY-MM-DD') AS day,
                 count(*)::int AS reservations,
-                coalesce(sum(r.total_amount),0)::numeric AS booked_total
+                coalesce(sum(r.total_amount) FILTER (WHERE r.status NOT IN ('cancelled','expired','no_show')),0)::numeric AS booked_total,
+                coalesce(sum(r.total_amount) FILTER (WHERE r.status IN ('cancelled','expired','no_show')),0)::numeric AS released_total
          FROM reservations r
          WHERE r.created_at::date BETWEEN $1 AND $2
          GROUP BY 1 ORDER BY 1`,
@@ -110,7 +114,9 @@ adminRouter.get(
       ),
       pool.query(
         `SELECT reservation_type AS type, count(*)::int AS count,
-                coalesce(sum(total_amount),0)::numeric AS total
+                count(*) FILTER (WHERE status IN ('cancelled','expired','no_show'))::int AS released_count,
+                coalesce(sum(total_amount) FILTER (WHERE status NOT IN ('cancelled','expired','no_show')),0)::numeric AS total,
+                coalesce(sum(total_amount) FILTER (WHERE status IN ('cancelled','expired','no_show')),0)::numeric AS released_total
          FROM reservations WHERE created_at::date BETWEEN $1 AND $2
          GROUP BY 1`,
         [from, to],
@@ -133,18 +139,34 @@ adminRouter.get(
         [from, to],
       ),
       pool.query(
-        `SELECT rm.room_number, rm.room_type, count(*)::int AS stays,
+        `SELECT rm.room_number, coalesce(rm.room_type,rt.name) AS room_type, count(*)::int AS stays,
                 coalesce(sum(r.total_amount),0)::numeric AS revenue
          FROM reservations r
          JOIN hotel_reservations h ON h.reservation_id = r.id
-         JOIN rooms rm ON rm.id = h.room_id
-         WHERE r.created_at::date BETWEEN $1 AND $2
-         GROUP BY rm.room_number, rm.room_type ORDER BY revenue DESC LIMIT 8`,
+         JOIN room_types rt ON rt.id=h.room_type_id LEFT JOIN rooms rm ON rm.id = h.room_id
+         WHERE r.created_at::date BETWEEN $1 AND $2 AND r.status NOT IN ('cancelled','expired','no_show')
+         GROUP BY rm.room_number, coalesce(rm.room_type,rt.name) ORDER BY revenue DESC LIMIT 8`,
         [from, to],
       ),
+      pool.query(`SELECT rt.name AS room_type,count(r.id) FILTER (WHERE r.status NOT IN ('cancelled','expired','no_show'))::int AS stays,
+          coalesce(sum(h.check_out-h.check_in) FILTER (WHERE r.id IS NOT NULL AND r.status NOT IN ('cancelled','expired','no_show')),0)::int AS reserved_nights,
+          count(r.id) FILTER (WHERE r.status='no_show')::int AS no_shows,
+          coalesce(sum(r.total_amount) FILTER (WHERE r.status NOT IN ('cancelled','expired','no_show')),0)::numeric AS booked_value
+        FROM room_types rt LEFT JOIN hotel_reservations h ON h.room_type_id=rt.id
+        LEFT JOIN reservations r ON r.id=h.reservation_id AND r.created_at::date BETWEEN $1 AND $2
+        GROUP BY rt.id,rt.name ORDER BY stays DESC,rt.name`,[from,to]),
+      pool.query(`SELECT count(*) FILTER (WHERE r.status IN ('confirmed','arrived','seated','completed','no_show'))::int AS bookings,
+          coalesce(sum(d.guest_count) FILTER (WHERE r.status IN ('arrived','seated','completed')),0)::int AS covers,
+          count(*) FILTER (WHERE r.status='no_show')::int AS no_shows,
+          count(*) FILTER (WHERE d.table_assignment_status='provisional')::int AS unassigned
+        FROM restaurant_reservations d JOIN reservations r ON r.id=d.reservation_id
+        WHERE d.reservation_date BETWEEN $1 AND $2`,[from,to]),
+      pool.query(`SELECT count(*)::int AS approved_requests,coalesce(sum(fee_amount),0)::numeric AS total
+        FROM late_checkout_requests WHERE status='approved' AND updated_at::date BETWEEN $1 AND $2`,[from,to]),
     ]);
 
     const booked = daily.rows.reduce((n, row) => n + Number(row.booked_total), 0);
+    const released = daily.rows.reduce((n, row) => n + Number(row.released_total), 0);
     const paid = payments.rows.reduce((n, row) => n + Number(row.total), 0);
     const refundTotal = Number(refunds.rows[0]?.total ?? 0);
 
@@ -156,8 +178,12 @@ adminRouter.get(
       payments: payments.rows,
       refunds: refunds.rows[0],
       top_rooms: topRooms.rows,
+      room_categories: roomCategories.rows,
+      dining_operations: diningOps.rows[0],
+      late_checkout: lateCheckout.rows[0],
       totals: {
         booked,
+        released,
         paid,
         refunds: refundTotal,
         net: paid - refundTotal,

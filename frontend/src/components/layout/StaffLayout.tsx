@@ -15,6 +15,7 @@ import {
   LogOut,
   Menu,
   Users,
+  UserRound,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../app/providers/AuthContext';
@@ -153,10 +154,8 @@ export function StaffLayout() {
         </div>
       </nav>
       <div className="border-t border-white/10 px-4 py-4">
-        <Link
-          to="/profile"
-          className="mb-3 flex items-center gap-3 rounded-lg px-2 py-2 no-underline text-cream hover:bg-white/5"
-        >
+        {/* Profile is available from the top navbar. */}
+        {/*
           {user.profile_image ? (
             <img
               className="h-9 w-9 shrink-0 rounded-full border border-gold object-cover"
@@ -175,7 +174,7 @@ export function StaffLayout() {
             </span>
             <span className="block truncate text-[11px] text-cream/60">{user.email}</span>
           </span>
-        </Link>
+        */}
         <Button
           type="button"
           size="sm"
@@ -231,7 +230,7 @@ export function StaffLayout() {
                 <p className="m-0 truncate text-sm font-semibold text-navy">{deskLabel(role)}</p>
               </div>
             </div>
-            <NotificationBell />
+            <div className="flex items-center gap-2"><NotificationBell /><Button asChild size="sm" variant="outline"><Link to="/profile"><UserRound size={16} /><span className="hidden sm:inline">Profile</span></Link></Button></div>
           </div>
         </header>
         <main className="mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8 print:mx-0 print:max-w-none print:p-0 [&_label:not(.flex-row)]:flex [&_label:not(.flex-row)]:flex-col [&_label:not(.flex-row)]:gap-1.5">

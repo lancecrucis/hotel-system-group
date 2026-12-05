@@ -1,6 +1,6 @@
 # Hotel and Restaurant Reservation with Tracking System
 
-A working school prototype of a hotel + restaurant booking system.
+A single-property hotel and restaurant reservation and operations system. It supports online hotel booking and Xendit checkout, dining reservations with staff-entered checks, front desk and housekeeping operations, external refund tracking, and administrative reporting.
 
 - **Frontend:** React + TypeScript + Vite
 - **Backend:** Node.js + Express + TypeScript
@@ -49,7 +49,7 @@ npm ci
 npm run dev
 ```
 
-Open **http://localhost:5173** in your browser. Keep the terminal open while using the app; press `Ctrl+C` to stop it. The database starts automatically and can remain running between sessions.
+Open **https://localhost:5173** in your browser and accept the locally generated development certificate warning. Keep the terminal open while using the app; press `Ctrl+C` to stop it. The database starts automatically and can remain running between sessions.
 
 On the first run, the project also creates its local settings, database tables, and demo data. `npm run doctor` is an optional troubleshooting check if startup reports a missing tool.
 
@@ -134,7 +134,7 @@ Use these only on your own machine with the demo data.
 8. **For the restaurant:** book a table (confirmed immediately), then as staff click
    **Mark arrived → Seat guests → Complete visit**.
 
-**To see a refund:** record a hotel payment first, cancel the booking (or finish the stay), then record a refund against that original payment.
+**To see a refund:** complete a hotel or dining payment, open the finished reservation as the responsible staff role, create a refund ticket, process the refund with the external payment provider, then record its reference in the app.
 
 ---
 
@@ -144,7 +144,7 @@ Use these only on your own machine with the demo data.
 
 - Available online room bookings are confirmed immediately; staff do not need to approve them.
 - Available online dining bookings are also confirmed immediately (no guest hold step).
-- Confirming a room booking does not require any payment.
+- Confirmed hotel bookings require a deposit before Xendit checkout is created; authorized payment callbacks are idempotently recorded.
 - Hotel stays are **1 to 30 nights**.
 - Check-in is from **3 PM**, check-out by **11 AM**.
 - A room that still has a guest checked in cannot be booked again.
@@ -160,22 +160,21 @@ Use these only on your own machine with the demo data.
 
 **Payments**
 
-- **No online payment.** No cards, no GCash, no automatic charging.
-- Payments and refunds are just records that staff type in for cash, bank transfer, or a card terminal.
-- A "refund" only marks that money was returned outside the system. **The app does not move money.**
-- Dining bills are not part of this system.
+- Hotel booking deposits can be paid using the enabled Xendit payment channels. Staff can record cash, bank-transfer, or external-card collections against an outstanding balance.
+- Refunds are processed outside this app. A refund ticket reserves the amount against prior payments; staff must record the external return reference before it becomes a completed refund.
+- Dining checks are non-itemized linked invoices. Staff enter the subtotal; tax and service fees come from restaurant settings. This is not a menu, kitchen, or point-of-sale system.
 
 **Everything else**
 
-- Notifications are **inside the app only** — no email, no SMS.
-- Password reset links appear **on screen** in local development and expire after 15 minutes.
+- In-app notices are recorded for customers; verification, password-reset, and booking-update email use a durable outbox. Local development logs links; production requires SMTP.
+- Customer booking requires a verified email. Registration links are shown in development and emailed when SMTP is configured.
 - Room photos are **URLs, not uploads**.
-- Lists stop at **500** reservations/users and **200** notifications/activity entries.
-- Staff have a **Housekeeping** queue (dirty → cleaning → clean → inspected). Check-in requires clean or inspected.
-- Staff have a **Reports** page (date range, status breakdown, revenue, CSV export).
-- No multi-hotel support, no Booking.com/Agoda integration, no online card gateway, no restaurant POS/floor plan, no waitlist.
+- Reservation screens are server-filtered and paginated. Activity and transaction history are currently capped at 200 entries; notifications at 200; staff accounts at 500.
+- Housekeeping follows dirty → cleaning → clean → inspected. A room cannot be sold or checked in until inspection releases it.
+- Reports provide booking, collection, refund, and released-booking totals over a bounded date range with CSV export.
+- This launch target is one property. There is no channel-manager integration, multi-property tenancy, itemized POS, kitchen workflow, restaurant floor plan, or waitlist.
 - Prices display in **PHP (₱)**. To change currency, edit `frontend/src/utils/format.ts`.
-- Dates and times use the **Asia/Taipei** timezone.
+- Dates and times use the **Asia/Manila** timezone.
 
 ---
 
@@ -187,10 +186,12 @@ hotel-system-group/
 ├── frontend/src/features/     ← frontend, split by the same features
 ├── database/migrations/       ← SQL changes, applied in order
 ├── scripts/                   ← doctor + setup helpers
-├── tests/e2e/                 ← browser tests
+├── backend/tests/             ← API and PostgreSQL integration tests
 ├── docs/                      ← setup, ERD, API, workflows, team notes
 └── package.json               ← all the commands
 ```
+
+For hosted setup, secret handling, backups, and launch checks, see [Production deployment](docs/production-deployment.md).
 
 The four features repeat the same pattern. Learn it once, and every feature makes sense:
 

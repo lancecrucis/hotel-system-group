@@ -2,7 +2,7 @@ import type { PoolClient } from 'pg';
 import { pool } from '../../../config/database.js';
 import { transaction } from '../../../shared/utils/transaction.js';
 import { recordStatus } from '../../reservation-tracking/repositories/reservations.js';
-import { roomAvailable } from '../../hotel-reservations/repositories/rooms.js';
+import { roomAvailable, roomTypeAvailable } from '../../hotel-reservations/repositories/rooms.js';
 import { createTerminalRefundTicket } from '../../reservation-tracking/services/refunds.js';
 
 const CHANNEL_PAYMENT_METHOD: Record<string, string> = {
@@ -97,11 +97,12 @@ export async function markPaymentSessionPaid(
     if (!alreadyConfirmed) {
       const stay = (
         await c.query(
-          'SELECT room_id, check_in::text AS check_in, check_out::text AS check_out FROM hotel_reservations WHERE reservation_id=$1',
+          'SELECT room_id,room_type_id,guest_count,check_in::text AS check_in,check_out::text AS check_out FROM hotel_reservations WHERE reservation_id=$1',
           [reservation.id],
         )
       ).rows[0];
-      roomFree = !stay || (await roomAvailable(c, stay.room_id, stay.check_in, stay.check_out, reservation.id));
+      roomFree = !stay || (await roomTypeAvailable(c,stay.room_type_id,stay.check_in,stay.check_out,stay.guest_count,reservation.id)) &&
+        (!stay.room_id || await roomAvailable(c, stay.room_id, stay.check_in, stay.check_out, reservation.id));
     }
 
     if (!alreadyConfirmed && !roomFree) {

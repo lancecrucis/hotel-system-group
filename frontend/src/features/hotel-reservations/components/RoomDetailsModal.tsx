@@ -116,7 +116,7 @@ export function RoomDetailsModal({
         '/hotel/reservations',
         send('POST', {
           ...contact,
-          room_id: room.id,
+          room_type_id: room.room_type_id ?? room.id,
           check_in: stay.checkIn,
           check_out: stay.checkOut,
           guest_count: guests,
@@ -225,7 +225,7 @@ export function RoomDetailsModal({
                   <h3 className="m-0 font-sans text-[25px] font-semibold leading-tight text-navy">{room.room_type}</h3>
                 </div>
                 <span className="shrink-0 rounded-full border border-border bg-surface px-3 py-1.5 text-[11px] font-semibold text-muted">
-                  Room {room.room_number}
+                  {room.room_number ? `Room ${room.room_number}` : 'Room category'}
                 </span>
               </div>
               <div className="mb-4 flex flex-wrap gap-2">
@@ -467,7 +467,7 @@ export function RoomDetailsModal({
                           <h3 className="mb-0 mt-1 truncate font-sans text-sm font-semibold text-navy">
                             {room.room_type}
                           </h3>
-                          <p className="mb-0 mt-1 text-xs text-muted">Room {room.room_number}</p>
+                          <p className="mb-0 mt-1 text-xs text-muted">{room.room_number ? `Room ${room.room_number}` : 'Room category'}</p>
                         </div>
                       </div>
                       <dl className="m-0 mt-4 flex flex-col gap-2.5 border-t border-border pt-3 text-xs">
@@ -509,16 +509,23 @@ export function RoomDetailsModal({
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-border bg-surface p-4">
-                      <p className="m-0 text-xs font-semibold uppercase tracking-wide text-muted">
-                        Payment — one-night deposit
+                    <div className="rounded-xl border border-gold/40 bg-gold/5 p-4 ring-1 ring-gold/10">
+                      <p className="m-0 text-xs font-bold uppercase tracking-wide text-gold">
+                        Required to confirm · one-night deposit
                       </p>
-                      <div className="mt-2 flex items-center gap-2 text-sm font-semibold text-navy">
-                        <CreditCard size={15} /> Pay online to confirm your booking
+                      <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2.5">
+                        <div className="flex items-center gap-2 text-sm font-semibold text-navy">
+                          <CreditCard size={16} className="shrink-0 text-gold" /> Due now through Xendit
+                        </div>
+                        <strong className="shrink-0 text-lg font-bold tabular-nums text-navy">{money(deposit)}</strong>
                       </div>
-                      <p className="m-0 mt-1 text-xs leading-relaxed text-muted">
-                        Pay {money(deposit)} through Xendit to confirm your booking. The remaining {money(Math.max(0, total - deposit))} is due at the property before checkout.
+                      <p className="m-0 mt-2 text-xs leading-relaxed text-muted">
+                        You must pay this one-night deposit now. Your booking is confirmed after payment.
                       </p>
+                      <div className="mt-3 flex items-center justify-between gap-3 border-t border-gold/20 pt-2 text-xs">
+                        <span className="text-muted">Remaining balance · due at the property before checkout</span>
+                        <strong className="shrink-0 tabular-nums text-navy">{money(Math.max(0, total - deposit))}</strong>
+                      </div>
                       <p className="m-0 mt-3 flex items-start gap-1.5 rounded-lg bg-navy px-3 py-2 text-[11px] leading-relaxed text-cream">
                         <ShieldCheck size={14} className="mt-0.5 shrink-0 text-gold-soft" />
                         Your dates are reserved for 30 minutes while you pay. No card details are stored by this
@@ -542,7 +549,7 @@ export function RoomDetailsModal({
                     Back
                   </Button>
                   <Button type="submit" disabled={busy || !available}>
-                    {busy ? 'Redirecting to secure payment…' : `Pay & book — ${money(total)}`}
+                    {busy ? 'Redirecting to secure payment…' : `Pay deposit — ${money(deposit)}`}
                     {!busy && <ArrowRight size={16} />}
                   </Button>
                 </div>

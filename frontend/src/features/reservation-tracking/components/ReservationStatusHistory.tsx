@@ -45,9 +45,13 @@ export function filterByType(reservations: Reservation[], type: HistoryTypeId): 
 }
 
 export function filterByStage(reservations: Reservation[], stage: HistoryStageId): Reservation[] {
-  const config = statusStages.find((s) => s.id === stage);
-  if (!config?.statuses) return reservations;
-  return reservations.filter((r) => config.statuses!.includes(r.status));
+  const statuses = statusesForStage(stage);
+  if (!statuses) return reservations;
+  return reservations.filter((r) => statuses.includes(r.status));
+}
+
+export function statusesForStage(stage: HistoryStageId): string[] | null {
+  return statusStages.find((item) => item.id === stage)?.statuses ?? null;
 }
 
 function startDate(reservation: Reservation): string {

@@ -1,0 +1,58 @@
+- generic [ref=e4]:
+  - generic [ref=e9]:
+    - button "View account details" [ref=e20] [cursor=pointer]
+    - generic [ref=e29]:
+      - generic [ref=e30]: Lance
+      - heading "Complete your payment" [level=1] [ref=e31]
+    - generic [ref=e33]:
+      - generic [ref=e34]:
+        - generic [ref=e35]: Total
+        - generic [ref=e36]: ₱3,904
+      - generic [ref=e37]:
+        - separator [ref=e38]
+        - generic [ref=e39]:
+          - generic [ref=e40]: "Note:"
+          - generic [ref=e41]: Reservation HTL-B3652B31CF — La Illustrada Hotel
+  - generic [ref=e43]:
+    - generic [ref=e44]: Please make your payment by 4:48 PM tomorrow
+    - generic [ref=e46]:
+      - generic [ref=e50]:
+        - generic [ref=e51]:
+          - button "Google Pay" [ref=e56] [cursor=pointer]
+          - button "Apple Pay" [ref=e61] [cursor=pointer]:
+            - img [ref=e63]:
+              - img "Apple Logo" [ref=e64]
+        - generic [ref=e72]: or
+        - generic [ref=e76]:
+          - button "Cards VISA MASTERCARD JCB" [ref=e78] [cursor=pointer]:
+            - generic [ref=e81]: Cards
+            - generic [ref=e82]:
+              - img "VISA" [ref=e84]
+              - img "MASTERCARD" [ref=e86]
+              - img "JCB" [ref=e88]
+          - generic [ref=e90]:
+            - button "E-Wallet GCash PayMaya" [ref=e91] [cursor=pointer]:
+              - generic [ref=e94]: E-Wallet
+              - generic [ref=e95]:
+                - img "GCash" [ref=e97]
+                - img "PayMaya" [ref=e99]
+            - generic [ref=e102]:
+              - generic [ref=e103] [cursor=pointer]: Pay with
+              - button "Pay with" [ref=e105] [cursor=pointer]:
+                - generic [ref=e106]: Select E-Wallet
+          - generic [ref=e110]:
+            - button "QR Ph QR Ph" [ref=e111] [cursor=pointer]:
+              - generic [ref=e114]: QR Ph
+              - img "QR Ph" [ref=e117]
+            - generic [ref=e120]:
+              - generic [ref=e121] [cursor=pointer]: Pay with
+              - button "Pay with" [disabled] [ref=e123]:
+                - generic [ref=e125]: QR Ph
+      - generic [ref=e130]:
+        - generic [ref=e131]:
+          - generic [ref=e132]:
+            - generic [ref=e133]: Total amount to pay
+            - generic [ref=e134]: ₱3,904
+          - separator [ref=e135]
+          - button "Pay to Lance" [ref=e136] [cursor=pointer]
+        - generic [ref=e141]: Payment is secured by

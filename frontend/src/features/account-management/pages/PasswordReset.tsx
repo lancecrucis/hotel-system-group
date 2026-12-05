@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
@@ -169,7 +169,7 @@ export function VerifyEmail() {
   const [resendMessage, setResendMessage] = useState('');
   const [resendLink, setResendLink] = useState('');
 
-  useState(() => {
+  useEffect(() => {
     if (!token) {
       setError('Missing verification token.');
       return;
@@ -179,7 +179,7 @@ export function VerifyEmail() {
       .then((r) => setMessage(r.message))
       .catch((e) => setError(e.message))
       .finally(() => setBusy(false));
-  });
+  }, [token]);
 
   async function resend(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

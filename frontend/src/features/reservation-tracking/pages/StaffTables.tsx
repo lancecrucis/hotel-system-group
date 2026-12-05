@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LayoutGrid, MapPin, Plus, Search, Users } from 'lucide-react';
 import { useQuery } from '../../../hooks/useQuery';
+import { useAuth } from '../../../app/providers/AuthContext';
 import type { DiningTable, LocationCategory, Reservation } from '../../../types/models';
 import { LOCATION_LABELS, tableDisplayLabel } from '../../../types/models';
 import { ErrorBox, Loading, Empty, Badge } from '../../../components/ui/common';
@@ -18,6 +19,7 @@ type Occupancy = 'free' | 'reserved' | 'occupied' | 'offline';
  * Table inventory CRUD lives in the Tables section below (restaurant/admin).
  */
 export function StaffTables() {
+  const { user } = useAuth();
   const tablesQuery = useQuery<{ tables: DiningTable[] }>('/restaurant/tables', 20000);
   const bookings = useQuery<{ reservations: Reservation[] }>('/reservations', 15000);
   const dashboard = useQuery<{ summary: { today: string; diners: number } }>('/dashboard', 30000);
@@ -42,7 +44,7 @@ export function StaffTables() {
   const occupancyByTable = useMemo(() => {
     const nowTime = new Date().toTimeString().slice(0, 5);
     const map = new Map<string, Occupancy>();
-    for (const t of tables) if (!t.active) map.set(t.id, 'offline');
+    for (const t of tables) map.set(t.id, t.active ? 'free' : 'offline');
     for (const r of todayBookings) {
       const id = r.restaurant?.table_name;
       if (!id) continue;
@@ -70,9 +72,9 @@ export function StaffTables() {
 
   const counts = {
     total: tables.filter((t) => t.active).length,
-    free: tables.filter((t) => t.active && occupancyByTable.get(t.id) === 'free').length,
-    reserved: tables.filter((t) => occupancyByTable.get(t.id) === 'reserved').length,
-    occupied: tables.filter((t) => occupancyByTable.get(t.id) === 'occupied').length,
+    free: tables.filter((t) => t.active && (occupancyByTable.get(t.id) ?? 'free') === 'free').length,
+    reserved: tables.filter((t) => t.active && occupancyByTable.get(t.id) === 'reserved').length,
+    occupied: tables.filter((t) => t.active && occupancyByTable.get(t.id) === 'occupied').length,
   };
 
   const tone: Record<Occupancy, string> = {
@@ -107,13 +109,13 @@ export function StaffTables() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild><Link to="/walk-in"><Plus size={16} />Walk-in table</Link></Button>
-          <Button
+          {(user?.role === 'restaurant_staff' || user?.role === 'admin') && <Button
             type="button"
             variant="outline"
             onClick={() => setShowInventory((v) => !v)}
           >
             {showInventory ? 'Hide inventory' : 'Manage inventory'}
-          </Button>
+          </Button>}
         </div>
       </header>
 

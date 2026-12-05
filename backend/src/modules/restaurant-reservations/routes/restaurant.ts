@@ -2,11 +2,11 @@ import { Router } from 'express';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { pool } from '../../../config/database.js';
-import { requireUser, requireStaff, requireRestaurantStaff, isRestaurantDesk } from '../../../middleware/auth.js';
+import { requireUser, requireVerifiedCustomer, requireStaff, requireRestaurantStaff, isRestaurantDesk } from '../../../middleware/auth.js';
 import { transaction } from '../../../shared/utils/transaction.js';
 import { route, uuid, text, date, time, HttpError } from '../../../shared/utils/http.js';
 import { contactSchema } from '../../hotel-reservations/routes/hotel.js';
-import { expireHolds, recordStatus, audit } from '../../reservation-tracking/repositories/reservations.js';
+import { expireHolds, recordStatus, audit, notifyGuest } from '../../reservation-tracking/repositories/reservations.js';
 import { peakOccupancy, minutes, clock, tableFree, type DiningTable, type TableBooking } from '../repositories/capacity.js';
 import {
   LOCATION_CATEGORIES,
@@ -80,6 +80,33 @@ restaurantRouter.post(
   }),
 );
 restaurantRouter.patch(
+  '/reservations/:id/table-assignment',
+  requireUser,
+  requireRestaurantStaff,
+  route(async (req,res)=>{
+    const id=uuid.parse(req.params.id);
+    const data=z.object({table_id:uuid,note:text(500).default('Table assigned by restaurant staff.')}).parse(req.body);
+    const assignment=await transaction(async(c)=>{
+      const r=(await c.query('SELECT * FROM reservations WHERE id=$1 FOR UPDATE',[id])).rows[0];
+      if(!r||r.reservation_type!=='restaurant') throw new HttpError(404,'Dining reservation not found.');
+      if(!['confirmed','arrived','seated'].includes(r.status)) throw new HttpError(409,'Only active dining reservations can be assigned.');
+      const booking=(await c.query('SELECT * FROM restaurant_reservations WHERE reservation_id=$1 FOR UPDATE',[id])).rows[0];
+      const table=(await c.query('SELECT * FROM dining_tables WHERE id=$1 AND active=true FOR UPDATE',[data.table_id])).rows[0];
+      if(!table||table.capacity<booking.guest_count) throw new HttpError(409,'Choose an active table that can seat this party.');
+      const bookings=(await c.query(`SELECT d.table_id,d.start_time,d.end_time,to_char(d.completed_at,'HH24:MI') AS completed_time
+        FROM restaurant_reservations d JOIN reservations x ON x.id=d.reservation_id
+        WHERE d.reservation_date=$1 AND x.status IN ('confirmed','arrived','seated','completed') AND x.id<>$2`,[booking.reservation_date,id])).rows as TableBooking[];
+      if(!tableFree(bookings,table.id,minutes(String(booking.start_time).slice(0,5)),minutes(String(booking.end_time).slice(0,5))))
+        throw new HttpError(409,'That table is already allocated during this service.');
+      await c.query("UPDATE restaurant_reservations SET table_id=$1,table_assignment_status='confirmed',table_assigned_by=$2 WHERE reservation_id=$3",[table.id,req.user!.id,id]);
+      await notifyGuest(c,r,'Table assignment confirmed',`Your table is ${tableDisplayLabel(table)}.`);
+      await audit(c,req.user!.id,'assign_table','reservation',id,`${r.reservation_reference}: assigned ${tableDisplayLabel(table)}. ${data.note}`);
+      return {table_id:table.id,table_name:tableDisplayLabel(table)};
+    });
+    res.json({assignment});
+  }),
+);
+restaurantRouter.patch(
   '/tables/:id',
   requireUser,
   requireRestaurantStaff,
@@ -146,6 +173,9 @@ restaurantRouter.put(
         opening_time: time,
         closing_time: time,
         reservation_duration_minutes: z.number().int().min(15).max(600),
+        tax_rate: z.number().min(0).max(100),
+        service_fee_rate: z.number().min(0).max(100),
+        dining_reminder_hours: z.number().int().min(1).max(48),
       })
       .refine(
         (d) =>
@@ -176,13 +206,16 @@ restaurantRouter.put(
       if (peak.rows[0].n > data.max_capacity)
         throw new HttpError(409, 'Existing reservations exceed the proposed capacity.');
       await c.query(
-        'UPDATE restaurant_settings SET max_capacity=$1,max_guest_per_booking=$2,opening_time=$3,closing_time=$4,reservation_duration_minutes=$5,updated_at=now() WHERE id=1',
+        'UPDATE restaurant_settings SET max_capacity=$1,max_guest_per_booking=$2,opening_time=$3,closing_time=$4,reservation_duration_minutes=$5,tax_rate=$6,service_fee_rate=$7,dining_reminder_hours=$8,updated_at=now() WHERE id=1',
         [
           data.max_capacity,
           data.max_guest_per_booking,
           data.opening_time,
           data.closing_time,
           data.reservation_duration_minutes,
+          data.tax_rate,
+          data.service_fee_rate,
+          data.dining_reminder_hours,
         ],
       );
       await audit(
@@ -260,7 +293,7 @@ restaurantRouter.get(
         available_seats: Math.max(0, availableSeats),
         max_party_size: maxPartySize,
         available: slotTables.some((table) => table.available),
-        tables: slotTables,
+        tables: isRestaurantDesk(req.user?.role) ? slotTables : [],
       });
     }
     res.json({
@@ -273,13 +306,14 @@ restaurantRouter.get(
 restaurantRouter.post(
   '/reservations',
   requireUser,
+  requireVerifiedCustomer,
   route(async (req, res) => {
     const data = contactSchema
       .extend({
         reservation_date: date,
         start_time: time,
         guest_count: z.number().int().min(1).max(500),
-        table_id: z.string().uuid().optional(),
+        table_id: z.string().uuid().optional(), // legacy staff callers only; guests never choose a physical table
         walk_in: z.boolean().default(false),
       })
       .parse(req.body);
@@ -304,7 +338,7 @@ restaurantRouter.post(
       const tables = (
         await c.query<DiningTable>(
           'SELECT * FROM dining_tables WHERE active=true AND ($1::uuid IS NULL OR id=$1) AND capacity >= $2 ORDER BY capacity,name',
-          [data.table_id ?? null, data.guest_count],
+          [staffWalkIn ? (data.table_id ?? null) : null, data.guest_count],
         )
       ).rows;
       const bookings = (
@@ -320,7 +354,7 @@ restaurantRouter.post(
         )
       ).rows;
       let table: DiningTable | undefined;
-      if (data.table_id) {
+      if (staffWalkIn && data.table_id) {
         table = tables.find((candidate) => candidate.id === data.table_id);
         if (!table) throw new HttpError(404, 'That table is unavailable or cannot seat this party size.');
         if (!tableFree(bookings, table.id, start, start + duration))
@@ -349,8 +383,8 @@ restaurantRouter.post(
       );
       const r = inserted.rows[0];
       await c.query(
-        `INSERT INTO restaurant_reservations(reservation_id,reservation_date,start_time,end_time,guest_count,special_requests,table_id)
-         VALUES($1,$2,$3,$4,$5,$6,$7)`,
+        `INSERT INTO restaurant_reservations(reservation_id,reservation_date,start_time,end_time,guest_count,special_requests,table_id,table_assignment_status,table_assigned_by)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
         [
           r.id,
           data.reservation_date,
@@ -359,6 +393,8 @@ restaurantRouter.post(
           data.guest_count,
           data.special_requests,
           table.id,
+          staffWalkIn ? 'confirmed' : 'provisional',
+          staffWalkIn ? req.user!.id : null,
         ],
       );
       await recordStatus(

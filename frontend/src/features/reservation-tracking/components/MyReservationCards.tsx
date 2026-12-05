@@ -7,7 +7,6 @@ import {
   BedDouble,
   CalendarDays,
   Clock3,
-  Star,
   UsersRound,
   UtensilsCrossed,
   XCircle,
@@ -125,27 +124,19 @@ export function MyReservationCards({
     );
   }
 
-  const showRateHint = stage === 'completed' || stage === 'all';
-
   return (
     <section aria-label="Your reservations">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="m-0 text-sm font-medium text-navy">
           {reservations.length} {reservations.length === 1 ? 'reservation' : 'reservations'}
         </p>
-        {showRateHint && (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold/10 px-3 py-1 text-[11px] font-semibold text-navy">
-            <Star size={12} className="fill-gold text-gold" />
-            Open a completed stay to rate it
-          </span>
-        )}
       </div>
 
       <div className="grid gap-5">
         {reservations.map((reservation) => {
           const hotel = reservation.reservation_type === 'hotel';
           const name = hotel
-            ? `${reservation.hotel!.room_type} · Room ${reservation.hotel!.room_number}`
+            ? `${reservation.hotel!.room_type}${reservation.hotel!.room_number ? ` · Room ${reservation.hotel!.room_number}` : ' · Physical room assigned before arrival'}`
             : reservation.restaurant!.table_name
               ? tableDisplayLabel({
                   table_number: reservation.restaurant!.table_number,

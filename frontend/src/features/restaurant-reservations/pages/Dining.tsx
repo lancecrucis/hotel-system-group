@@ -16,7 +16,6 @@ import { useQuery } from '../../../hooks/useQuery';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { api, send } from '../../../services/client';
 import type { Settings, Reservation } from '../../../types/models';
-import { tableDisplayLabel } from '../../../types/models';
 import { ErrorBox } from '../../../components/ui/common';
 import { ContactFields } from '../../hotel-reservations/components/ContactFields';
 import { day } from '../../../utils/format';
@@ -37,23 +36,13 @@ function toISO(date: Date | undefined) {
   return date ? format(date, 'yyyy-MM-dd') : '';
 }
 
-interface SlotTable {
-  id: string;
-  name: string;
-  capacity: number;
-  available: boolean;
-  table_number?: string;
-  location_category?: string;
-  location_label?: string;
-  display_label?: string;
-}
 interface Slot {
   start_time: string;
   end_time: string;
   available: boolean;
   available_seats?: number;
   max_party_size?: number;
-  tables: SlotTable[];
+  tables?: unknown[];
 }
 
 function displayTime(time: string) {
@@ -365,7 +354,6 @@ export function Dining() {
   const [date, setDate] = useState(day(1));
   const [guests, setGuests] = useState('2');
   const [time, setTime] = useState('');
-  const [tableId, setTableId] = useState('');
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState('');
@@ -388,17 +376,13 @@ export function Dining() {
   }, [settings, duration, date]);
   const slot = availability?.slots.find((item) => item.start_time === time);
   const guestCount = Number(guests) || 0;
-  const freeTables = slot?.available
-    ? slot.tables.filter((table) => table.available && table.capacity >= guestCount)
-    : [];
-  const selectedTable = freeTables.find((table) => table.id === tableId) ?? null;
+  const slotAvailable = Boolean(slot?.available);
 
   function clearAvailability() {
     setAvailability(null);
     setSearched(false);
     setSearchError('');
     setError('');
-    setTableId('');
   }
 
   async function checkAvailability() {
@@ -407,7 +391,6 @@ export function Dining() {
     setSearched(false);
     setSearchError('');
     setError('');
-    setTableId('');
     try {
       const params = new URLSearchParams({ date, guests, time });
       const result = await api<{ slots: Slot[]; settings: Settings }>(`/restaurant/availability?${params}`);
@@ -424,8 +407,8 @@ export function Dining() {
 
   async function book(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!selectedTable) {
-      setError('Select an available table.');
+    if (!slotAvailable) {
+      setError('Choose an available dining time first.');
       return;
     }
     const contact = Object.fromEntries(new FormData(e.currentTarget));
@@ -439,7 +422,6 @@ export function Dining() {
           reservation_date: date,
           start_time: time,
           guest_count: guestCount,
-          table_id: selectedTable.id,
         }),
       );
       navigate(`/reservations/${reservation.id}`);
@@ -564,45 +546,17 @@ export function Dining() {
               </Button>
 
               {searchError && <ErrorBox message={searchError} />}
-              {searched && availability && freeTables.length > 0 && slot && (
+              {searched && availability && slotAvailable && slot && (
                 <div className="mt-5 rounded-xl border border-success/30 bg-success-bg p-4" role="status" aria-live="polite">
                   <p className="m-0 flex items-center gap-2 text-sm font-semibold text-success">
-                    <BadgeCheck size={16} /> {freeTables.length} {freeTables.length === 1 ? 'table is' : 'tables are'} available
+                    <BadgeCheck size={16} /> A table is available
                   </p>
                   <p className="mb-0 mt-1 text-sm text-muted">
-                    {guestCount} {guestCount === 1 ? 'guest' : 'guests'} on {new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} at {displayTime(time)} – {displayTime(slot.end_time)}. Choose a table.
+                    {guestCount} {guestCount === 1 ? 'guest' : 'guests'} on {new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} at {displayTime(time)} – {displayTime(slot.end_time)}. The restaurant will assign your table.
                   </p>
-                  <div className="mt-3 grid grid-cols-2 gap-2 max-[500px]:grid-cols-1" role="radiogroup" aria-label="Available tables">
-                    {freeTables.map((table) => {
-                      const selected = tableId === table.id;
-                      return (
-                        <label
-                          key={table.id}
-                          className={`cursor-pointer rounded-lg border px-3 py-2.5 transition ${selected ? 'border-navy bg-white shadow-[inset_0_0_0_1px_#1e2d4a]' : 'border-border bg-white hover:border-navy/30'}`}
-                        >
-                          <input
-                            className="sr-only"
-                            type="radio"
-                            name="selected-table"
-                            value={table.id}
-                            checked={selected}
-                            disabled={busy || checking}
-                            onChange={() => setTableId(table.id)}
-                          />
-                          <span className="flex items-center justify-between gap-2">
-                            <span>
-                              <strong className="block text-sm text-navy">{table.display_label || tableDisplayLabel(table)}</strong>
-                              <span className="mt-0.5 block text-xs text-muted">Seats {table.capacity}</span>
-                            </span>
-                            {selected && <BadgeCheck size={16} className="text-success" />}
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
                 </div>
               )}
-              {searched && availability && freeTables.length === 0 && (
+              {searched && availability && !slotAvailable && (
                 <div className="mt-5 rounded-xl border border-danger/30 bg-danger-bg p-4 text-sm text-danger" role="alert" aria-live="polite">
                   {slot
                     ? `No table is available for ${guestCount} ${guestCount === 1 ? 'guest' : 'guests'} at ${displayTime(time)}${
@@ -615,7 +569,7 @@ export function Dining() {
               )}
               <ErrorBox message={error} />
 
-              {user && selectedTable ? (
+              {user && slotAvailable ? (
                 <>
                   <div className="my-7 border-t border-border-soft" />
                   <h2 className="mb-4 flex items-center gap-2 text-2xl font-semibold text-navy">
@@ -626,19 +580,17 @@ export function Dining() {
                       <ContactFields />
                     </div>
                     <p className="mb-0 mt-4 rounded-lg border border-border-soft bg-cream px-4 py-3 text-sm text-navy">
-                      {selectedTable.display_label || tableDisplayLabel(selectedTable)} · {guestCount} {guestCount === 1 ? 'guest' : 'guests'} · {displayTime(time)} – {displayTime(slot!.end_time)}
+                      {guestCount} {guestCount === 1 ? 'guest' : 'guests'} · {displayTime(time)} – {displayTime(slot!.end_time)}
                     </p>
                     <div className="mt-4 flex flex-col items-stretch gap-3">
-                      <span className="text-xs text-muted">Your table is confirmed as soon as you reserve. Pay at the restaurant when you arrive.</span>
+                      <span className="text-xs text-muted">The restaurant will confirm your seating assignment before service. Pay at the restaurant when you arrive.</span>
                       <Button type="submit" className="w-full bg-gold text-white hover:bg-gold-hover" disabled={busy}>
                         {busy ? 'Booking your table…' : 'Reserve table'}
                       </Button>
                     </div>
                   </form>
                 </>
-              ) : user && freeTables.length > 0 && !selectedTable ? (
-                <p className="mb-0 mt-4 text-sm text-muted">Select a table to continue.</p>
-              ) : !user && freeTables.length > 0 ? (
+              ) : !user && slotAvailable ? (
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
                   <Button asChild variant="secondary"><Link to="/login" state={{ from: '/dining' }}>Sign in to reserve</Link></Button>
                 </div>

@@ -85,13 +85,13 @@ export function NotificationBell() {
           type="button"
           size="icon"
           variant="ghost"
-          className="relative text-cream hover:text-white"
+          className="relative text-navy hover:bg-cream hover:text-navy"
           aria-label={unreadCount ? `${unreadCount} unread notifications` : 'Notifications'}
           title="Notifications"
         >
           <Bell size={20} aria-hidden="true" />
           {unreadCount > 0 && (
-            <span className="absolute -right-0.5 top-0 min-w-[15px] rounded-full bg-gold px-1 py-px text-center text-[9px] text-white">
+            <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full border-2 border-white bg-danger px-1 text-[10px] font-bold leading-none text-white shadow-sm">
               {unreadCount}
             </span>
           )}

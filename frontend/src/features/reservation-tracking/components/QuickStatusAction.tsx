@@ -47,7 +47,7 @@ export function QuickStatusAction({
         type="button"
         size="sm"
         className={className}
-        disabled={busy}
+        disabled={busy || (action==='checked_in' && reservation.reservation_type==='hotel' && !reservation.hotel?.room_id)}
         onClick={() => {
           setError('');
           setNote('');
@@ -69,9 +69,9 @@ export function QuickStatusAction({
               {action === 'confirmed'
                 ? `Confirm ${reservation.reservation_reference} for ${reservation.contact_name}?`
                 : action === 'checked_in'
-                  ? `Check in ${reservation.contact_name} to Room ${reservation.hotel?.room_number}? The room will be marked occupied.`
+                  ? `Check in ${reservation.contact_name} to ${reservation.hotel?.room_number ? `Room ${reservation.hotel.room_number}` : 'the assigned room'}? The room will be marked occupied.`
                   : action === 'checked_out'
-                    ? `Check out ${reservation.contact_name} from Room ${reservation.hotel?.room_number}? The room will move to Needs cleaning. Any unpaid balance must be settled first.`
+                    ? `Check out ${reservation.contact_name} from ${reservation.hotel?.room_number ? `Room ${reservation.hotel.room_number}` : 'the assigned room'}? The room will move to Needs cleaning. Any unpaid balance must be settled first.`
                 : `Change ${reservation.reservation_reference} to ${label(action).toLowerCase()}?`}
               The guest will see this update on their booking.
             </p>
@@ -87,7 +87,7 @@ export function QuickStatusAction({
                 onChange={(e) => setNote(e.target.value)}
                 placeholder={
                   action === 'checked_in'
-                    ? 'Early check-in approval note (required before 3:00 PM)'
+                  ? 'Early check-in approval note (required before the configured check-in time)'
                     : 'Add a note for the guest record'
                 }
               />

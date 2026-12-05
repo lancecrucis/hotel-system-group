@@ -10,6 +10,8 @@ declare global {
         phone_number: string;
         date_of_birth: string | null;
         profile_image: string | null;
+        email_verified_at?: Date | string | null;
+        is_active?: boolean;
       };
     }
   }

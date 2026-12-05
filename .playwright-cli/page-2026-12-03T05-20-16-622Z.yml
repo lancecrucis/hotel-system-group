@@ -1,0 +1,201 @@
+- generic [ref=e4]:
+  - banner [ref=e5]:
+    - generic [ref=e6]:
+      - link "La Illustrada Hotel and Restaurant, home" [ref=e7] [cursor=pointer]:
+        - /url: /
+        - img "La Illustrada Hotel" [ref=e8]
+      - navigation "Primary" [ref=e9]:
+        - link "Home" [ref=e10] [cursor=pointer]:
+          - /url: /#top
+        - link "Rooms" [ref=e11] [cursor=pointer]:
+          - /url: /#rooms
+        - link "Restaurant" [ref=e12] [cursor=pointer]:
+          - /url: /#restaurant
+        - link "Visit" [ref=e13] [cursor=pointer]:
+          - /url: /#contact
+      - link "Book now" [ref=e15] [cursor=pointer]:
+        - /url: /rooms
+  - generic [ref=e16]:
+    - img "Suite with terrace overlooking the city and garden" [ref=e18]
+    - generic [ref=e21]:
+      - paragraph [ref=e23]: Tagaytay hotel & restaurant
+      - heading "Find your next stay in Tagaytay" [level=1] [ref=e25]
+      - paragraph [ref=e27]: Calm modern rooms and garden side dining in one place. Check live availability and book in minutes.
+      - form "Search rooms" [ref=e30]:
+        - button "Check-in Thu, Dec 10" [ref=e31]:
+          - generic [ref=e32]: Check-in
+          - generic [ref=e35]: Thu, Dec 10
+        - button "Check-out Sat, Dec 12" [ref=e36]:
+          - generic [ref=e37]: Check-out
+          - generic [ref=e40]: Sat, Dec 12
+        - generic [ref=e41]:
+          - generic [ref=e42]: Guests
+          - combobox [ref=e48]:
+            - generic: 2 guests
+          - combobox [aria-hidden] [ref=e51]
+        - button "Search rooms" [ref=e52]
+      - generic [ref=e54]:
+        - generic [ref=e55]: Free cancellation on select dates
+        - generic [ref=e58]: Check-in from 3 PM
+        - generic [ref=e61]: Rated 4.8 by recent guests
+  - generic [ref=e65]:
+    - generic [ref=e66]:
+      - generic [ref=e68]:
+        - paragraph [ref=e69]: Stay
+        - heading "Rooms made for unhurried stays" [level=2] [ref=e70]
+        - paragraph [ref=e71]: Real-time availability, clear pricing, and beds that actually fit your group.
+      - link "See all rooms" [ref=e73] [cursor=pointer]:
+        - /url: /rooms
+    - generic [ref=e76]:
+      - generic [ref=e78]:
+        - generic [ref=e79]:
+          - img "Deluxe King at La Illustrada" [ref=e80]
+          - generic [ref=e81]: "4.9"
+        - generic [ref=e84]:
+          - generic [ref=e85]: Deluxe King
+          - paragraph [ref=e86]: King bed, quiet layout, and a calm corner for slow mornings.
+          - generic [ref=e87]:
+            - generic [ref=e88]: 2 guests
+            - generic [ref=e94]: 1 King
+          - generic [ref=e98]:
+            - generic [ref=e99]:
+              - paragraph [ref=e100]: ₱4,500.00
+              - paragraph [ref=e101]: per night
+            - link "View room" [ref=e102] [cursor=pointer]:
+              - /url: /rooms
+      - generic [ref=e104]:
+        - generic [ref=e105]:
+          - img "Family Suite at La Illustrada" [ref=e106]
+          - generic [ref=e107]: "4.8"
+        - generic [ref=e110]:
+          - generic [ref=e111]: Family Suite
+          - paragraph [ref=e112]: Separate lounge space for families who want room to spread out.
+          - generic [ref=e113]:
+            - generic [ref=e114]: 4 guests
+            - generic [ref=e120]: 2 Queen
+          - generic [ref=e124]:
+            - generic [ref=e125]:
+              - paragraph [ref=e126]: ₱6,500.00
+              - paragraph [ref=e127]: per night
+            - link "View room" [ref=e128] [cursor=pointer]:
+              - /url: /rooms
+      - generic [ref=e130]:
+        - generic [ref=e131]:
+          - img "Executive Suite at La Illustrada" [ref=e132]
+          - generic [ref=e133]: "5.0"
+        - generic [ref=e136]:
+          - generic [ref=e137]: Executive Suite
+          - paragraph [ref=e138]: Our largest stay with a private lounge and terrace over the garden.
+          - generic [ref=e139]:
+            - generic [ref=e140]: 2 guests
+            - generic [ref=e146]: 1 King
+          - generic [ref=e150]:
+            - generic [ref=e151]:
+              - paragraph [ref=e152]: ₱8,500.00
+              - paragraph [ref=e153]: per night
+            - link "View room" [ref=e154] [cursor=pointer]:
+              - /url: /rooms
+  - generic [ref=e156]:
+    - generic [ref=e157]:
+      - generic [ref=e158]:
+        - paragraph [ref=e159]: The restaurant
+        - heading "Farm-to-table dining, garden-side" [level=2] [ref=e160]
+        - paragraph [ref=e161]: High produce, terrace herbs, and a room that opens to the garden. Join us for breakfast, lunch, dinner, or a table after your afternoon in Tagaytay.
+      - generic [ref=e162]:
+        - generic [ref=e164]:
+          - term [ref=e165]: Breakfast
+          - definition [ref=e166]: 6:30 – 10:30
+        - generic [ref=e168]:
+          - term [ref=e169]: Lunch
+          - definition [ref=e170]: 11:30 – 14:30
+        - generic [ref=e172]:
+          - term [ref=e173]: Dinner
+          - definition [ref=e174]: 18:00 – 22:00
+        - generic [ref=e176]:
+          - term [ref=e177]: Today
+          - definition [ref=e178]: 08:00–22:00
+      - generic [ref=e180]:
+        - link "Reserve a table" [ref=e181] [cursor=pointer]:
+          - /url: /dining
+        - link "Book a stay instead" [ref=e187] [cursor=pointer]:
+          - /url: /rooms
+    - generic [ref=e189]:
+      - img "Restaurant set with white linen beside garden windows" [ref=e190]
+      - generic [ref=e191]:
+        - paragraph [ref=e192]: Tonight’s seating still open
+        - paragraph [ref=e193]: Open daily · Walk-ins welcome · Smart casual
+  - generic [ref=e195]:
+    - generic [ref=e196]:
+      - generic [ref=e197]:
+        - paragraph [ref=e198]: Plan your visit
+        - heading "Everything you need before you arrive" [level=2] [ref=e199]
+        - paragraph [ref=e200]: Most guests book a room in under two minutes. Prefer the table only? Dining reservations confirm instantly for available slots.
+      - list [ref=e201]:
+        - listitem [ref=e202]:
+          - generic [ref=e207]:
+            - paragraph [ref=e208]: 88 Illustrada Avenue
+            - paragraph [ref=e209]: Tagaytay, Cavite 4120
+        - listitem [ref=e210]:
+          - generic [ref=e215]:
+            - paragraph [ref=e216]: Front desk 24 hours
+            - paragraph [ref=e217]: Restaurant 08:00–22:00
+        - listitem [ref=e218]:
+          - generic [ref=e222]:
+            - paragraph [ref=e223]: Book online in minutes
+            - paragraph [ref=e224]: Instant confirmation for available rooms and tables
+    - generic [ref=e226]:
+      - generic [ref=e227]: Start here
+      - generic [ref=e229]:
+        - paragraph [ref=e230]: Choose what you need. You can always add the other later from your account.
+        - generic [ref=e231]:
+          - link "Search rooms & rates" [ref=e232] [cursor=pointer]:
+            - /url: /rooms
+          - link "Reserve a dining table" [ref=e235] [cursor=pointer]:
+            - /url: /dining
+        - generic [ref=e236]:
+          - paragraph [ref=e237]: Guest support
+          - paragraph [ref=e238]:
+            - link "+63 917 555 0142" [ref=e239] [cursor=pointer]:
+              - /url: tel:+639175550142
+          - paragraph [ref=e240]:
+            - link "stay@lailustrada.example" [ref=e241] [cursor=pointer]:
+              - /url: mailto:stay@lailustrada.example
+        - paragraph [ref=e242]:
+          - text: New here?
+          - link "Create an account" [ref=e243] [cursor=pointer]:
+            - /url: /register
+          - text: · already a guest?
+          - link "Sign in" [ref=e244] [cursor=pointer]:
+            - /url: /login
+  - contentinfo [ref=e245]:
+    - generic [ref=e246]:
+      - generic [ref=e247]:
+        - paragraph [ref=e248]: La Illustrada
+        - paragraph [ref=e249]: Hotel & Restaurant
+        - paragraph [ref=e250]: A boutique stay in Tagaytay with rooms, garden dining, and a front desk that is always on.
+      - generic [ref=e251]:
+        - paragraph [ref=e252]: Explore
+        - list [ref=e253]:
+          - listitem [ref=e254]:
+            - link "Rooms & rates" [ref=e255] [cursor=pointer]:
+              - /url: /rooms
+          - listitem [ref=e256]:
+            - link "Restaurant" [ref=e257] [cursor=pointer]:
+              - /url: /dining
+          - listitem [ref=e258]:
+            - link "Visit info" [ref=e259] [cursor=pointer]:
+              - /url: "#contact"
+      - generic [ref=e260]:
+        - paragraph [ref=e261]: Account
+        - list [ref=e262]:
+          - listitem [ref=e263]:
+            - link "Sign in" [ref=e264] [cursor=pointer]:
+              - /url: /login
+          - listitem [ref=e265]:
+            - link "Create account" [ref=e266] [cursor=pointer]:
+              - /url: /register
+          - listitem [ref=e267]:
+            - link "My reservations" [ref=e268] [cursor=pointer]:
+              - /url: /reservations
+    - generic [ref=e269]: © 2026 La Illustrada Hotel & Restaurant · Tagaytay, Cavite
+  - button "Open illu agent" [ref=e272]

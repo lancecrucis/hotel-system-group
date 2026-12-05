@@ -7,7 +7,7 @@ export type AssistantCard =
 
 export type RoomCard = {
   id: string;
-  room_number: string;
+  room_type_id: string;
   room_type: string;
   description: string;
   price_per_night: string;
@@ -24,7 +24,7 @@ export type ReservationCard = {
   reference: string;
   status: string;
   room_type?: string;
-  room_number?: string;
+  room_number?: string | null;
   check_in?: string;
   check_out?: string;
   guest_count?: number;

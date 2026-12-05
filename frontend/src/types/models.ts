@@ -7,9 +7,12 @@ export interface User {
   phone_number: string;
   date_of_birth?: string | null;
   profile_image?: string | null;
+  is_active?: boolean;
+  email_verified_at?: string | null;
 }
 export interface Room {
   id: string;
+  room_type_id?: string;
   room_number: string;
   room_type: string;
   description: string;
@@ -18,15 +21,18 @@ export interface Room {
   bed_type: string;
   bed_count: number;
   status: string;
+  housekeeping_status?: 'clean' | 'inspected' | 'dirty' | 'cleaning' | 'out_of_order';
   front_desk_status?: string;
   image_url: string;
   has_wifi: boolean;
   breakfast_included: boolean;
   special_amenities: string;
+  inventory_count?: number;
+  rate_review_required?: boolean;
   rating: number;
   rating_count: number;
   available: boolean;
-  availability_reason?: 'unavailable' | 'fully_booked' | null;
+  availability_reason?: 'unavailable' | 'fully_booked' | 'rate_review' | null;
   images: { image_url: string }[];
 }
 export interface Reservation {
@@ -51,11 +57,13 @@ export interface Reservation {
   refunded_amount: string;
   cancellation_reason: string | null;
   hotel: {
-    room_number: string;
+    room_number: string | null;
     room_type: string;
     image_url: string;
-    room_id: string;
+    room_id: string | null;
+    room_type_id: string;
     room_status: string;
+    housekeeping_status: 'clean' | 'inspected' | 'dirty' | 'cleaning' | 'out_of_order' | null;
     check_in: string;
     check_out: string;
     guest_count: number;
@@ -63,6 +71,7 @@ export interface Reservation {
     special_requests: string;
     checked_in_at: string | null;
     checked_out_at: string | null;
+    arrived_at?: string | null;
   } | null;
   restaurant: {
     reservation_date: string;
@@ -77,17 +86,21 @@ export interface Reservation {
     arrived_at: string | null;
     seated_at: string | null;
     completed_at: string | null;
+    table_assignment_status?: 'provisional' | 'confirmed';
   } | null;
 }
 export interface HotelOperations {
   today: string;
   arrivals: Reservation[];
+  assignment_queue: Reservation[];
+  maintenance:Array<{id:string;issue:string;status:'open'|'in_progress';opened_at:string;room_id:string;room_number:string;room_type:string}>;
   occupied: Reservation[];
   departures: Reservation[];
   needs_cleaning: Array<{
     id: string;
     room_number: string;
     room_type: string;
+    housekeeping_status: 'clean' | 'inspected' | 'dirty' | 'cleaning' | 'out_of_order';
     contact_name: string | null;
     reservation_reference: string | null;
     checked_out_at: string | null;
@@ -101,6 +114,9 @@ export interface HotelSettings {
   no_show_grace_minutes: number;
   tax_rate: string | number;
   service_fee_rate: string | number;
+  late_checkout_hourly_rate: string | number;
+  max_late_checkout_hours: number;
+  arrival_reminder_hours: number;
   updated_at: string;
 }
 export interface Invoice {
@@ -156,6 +172,7 @@ export interface Detail {
   payments: Payment[];
   refunds: Refund[];
   refund_tickets: RefundTicket[];
+  late_checkout_requests: Array<{ id:string; requested_hours:number; requested_until:string; fee_amount:string; status:'requested'|'approved'|'declined'|'cancelled'; note:string }>;
   allowed_actions: string[];
 }
 export interface Settings {
@@ -164,6 +181,9 @@ export interface Settings {
   opening_time: string;
   closing_time: string;
   reservation_duration_minutes: number;
+  tax_rate: string | number;
+  service_fee_rate: string | number;
+  dining_reminder_hours: number;
   updated_at: string;
 }
 export type LocationCategory = 'west_wing' | 'east_wing' | 'terrace' | 'private';
