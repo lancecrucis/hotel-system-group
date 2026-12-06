@@ -109,18 +109,18 @@ export function Profile() {
   return (
     <>
       <PageHeader title="Profile" />
-      <div className="max-w-[720px] border border-[#c8a783] bg-[#fff8ee] p-[26px] max-[500px]:p-[19px]">
+      <div className="max-w-[720px] border border-[#d4c4b0] bg-[#ffffff] p-[26px] max-[500px]:p-[19px]">
         <ErrorBox message={error} />
         <Success message={message} />
         <section className="mb-6 flex items-center gap-5 border-b border-[#e4cfb5] pb-6">
   {user!.profile_image ? (
     <img
-      className="h-24 w-24 shrink-0 rounded-full border border-[#c8a783] object-cover"
+      className="h-24 w-24 shrink-0 rounded-full border border-[#d4c4b0] object-cover"
       src={user!.profile_image}
       alt="Your profile"
     />
   ) : (
-    <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border border-[#c8a783] bg-[#f3e1c7] font-serif text-3xl text-[#70462c]">
+    <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border border-[#d4c4b0] bg-[#f4f1ec] font-sans text-3xl text-[#5a6578]">
       {user!.first_name.charAt(0).toUpperCase()}
     </div>
   )}
@@ -183,7 +183,7 @@ export function Profile() {
             />
           </label>
           <label>
-            Date of birth <span className="text-[#806348]">(optional)</span>
+            Date of birth <span className="text-[#5a6578]">(optional)</span>
             <input type="date" name="date_of_birth" defaultValue={user!.date_of_birth ?? ''} max={day()} />
           </label>
           <label className="col-span-full max-[500px]:col-span-auto">

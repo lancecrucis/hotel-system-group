@@ -1,65 +1,80 @@
-import { useEffect, useMemo } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
-  Users,
   BedDouble,
-  Coffee,
-  Wifi,
-  MapPin,
+  CalendarDays,
+  Check,
   Clock,
+  MapPin,
+  Star,
+  Users,
   UtensilsCrossed,
-  CalendarCheck,
-  MessageCircle,
 } from 'lucide-react';
 import { useQuery } from '../../../hooks/useQuery';
+import { useAuth } from '../../../app/providers/AuthContext';
 import type { Room, Settings } from '../../../types/models';
-import { money } from '../../../utils/format';
+import { day, money } from '../../../utils/format';
 import { LandingNav } from '../components/LandingNav';
+import { ChatWidget } from '../components/ChatWidget';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
+import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
+import { Reveal } from '../components/motion';
 
-const HOTEL_NAME = 'LA Illustrada';
+const HOTEL_NAME = 'La Illustrada';
 
-/** Fallback content shown when the API is unreachable or empty. */
-const featured = [
+const fallbackRooms = [
   {
     room_type: 'Deluxe King',
-    description: 'A calm retreat with a king bed, warm timber, and views over the ridge.',
+    description: 'King bed, quiet layout, and a calm corner for slow mornings.',
     price_per_night: '4500',
     capacity: 2,
     bed_count: 1,
     bed_type: 'King',
     image: '/images/rooms/deluxe-king.webp',
-  },
-  {
-    room_type: 'Deluxe Twin',
-    description: 'A generous room for friends or a small family, with two double beds.',
-    price_per_night: '4500',
-    capacity: 3,
-    bed_count: 2,
-    bed_type: 'Double',
-    image: '/images/rooms/deluxe-twin.webp',
+    rating: 4.9,
+    rating_count: 24,
   },
   {
     room_type: 'Family Suite',
-    description: 'A separate lounge and space for the whole family to settle in.',
+    description: 'Separate lounge space for families who want room to spread out.',
     price_per_night: '6500',
     capacity: 4,
     bed_count: 2,
     bed_type: 'Queen',
     image: '/images/rooms/family-suite.webp',
+    rating: 4.8,
+    rating_count: 18,
   },
   {
     room_type: 'Executive Suite',
-    description: 'Our largest suite with a private lounge and a terrace over the garden.',
+    description: 'Our largest stay with a private lounge and terrace over the garden.',
     price_per_night: '8500',
     capacity: 2,
     bed_count: 1,
     bed_type: 'King',
     image: '/images/rooms/executive-suite.webp',
+    rating: 5.0,
+    rating_count: 12,
   },
 ];
 
-type Card = {
+type RoomCard = {
   type: string;
   description: string;
   price: string;
@@ -67,7 +82,8 @@ type Card = {
   bedCount: number;
   bedType: string;
   image: string;
-  amenities: string[];
+  rating: number;
+  ratingCount: number;
 };
 
 function roomImage(room: Room) {
@@ -78,364 +94,451 @@ function roomImage(room: Room) {
   return '/images/rooms/deluxe-king.webp';
 }
 
-/** One card per room type, cheapest first, so the grid stays tidy. */
-function buildCards(rooms: Room[] | null): Card[] {
-  if (!rooms?.length) return featured.slice(0, 3).map(toCard);
+function buildCards(rooms: Room[] | null): RoomCard[] {
+  if (!rooms?.length)
+    return fallbackRooms.map((r) => ({
+      type: r.room_type,
+      description: r.description,
+      price: r.price_per_night,
+      capacity: r.capacity,
+      bedCount: r.bed_count,
+      bedType: r.bed_type,
+      image: r.image,
+      rating: r.rating,
+      ratingCount: r.rating_count,
+    }));
   const seen = new Map<string, Room>();
   for (const room of [...rooms].sort((a, b) => Number(a.price_per_night) - Number(b.price_per_night))) {
     if (!seen.has(room.room_type)) seen.set(room.room_type, room);
   }
-  if (!seen.size) return featured.map(toCard);
   return [...seen.values()].slice(0, 3).map((room) => ({
     type: room.room_type,
-    description: room.description || 'A refined room with everything you need for a restful stay.',
+    description: room.description || 'A refined room designed for rest and slow stays.',
     price: room.price_per_night,
     capacity: room.capacity,
     bedCount: room.bed_count,
     bedType: room.bed_type,
     image: room.image_url || roomImage(room),
-    amenities: [
-      ...(room.has_wifi ? ['Wi-Fi'] : []),
-      ...(room.breakfast_included ? ['Breakfast'] : []),
-      ...(room.special_amenities
-        ? room.special_amenities
-            .split(',')
-            .map((item: string) => item.trim())
-            .filter(Boolean)
-            .slice(0, 2)
-        : []),
-    ],
+    rating: room.rating ?? 0,
+    ratingCount: room.rating_count ?? 0,
   }));
+
+  const liveTypes = new Set(liveCards.map((card) => card.type));
+  const supplementalCards = fallbackCards.filter((card) => !liveTypes.has(card.type));
+  return [...liveCards, ...supplementalCards].slice(0, 5);
 }
 
-function toCard(room: (typeof featured)[number]): Card {
-  return {
-    type: room.room_type,
-    description: room.description,
-    price: room.price_per_night,
-    capacity: room.capacity,
-    bedCount: room.bed_count,
-    bedType: room.bed_type,
-    image: room.image,
-    amenities: ['Wi-Fi', 'Breakfast'],
-  };
+function toDate(value: string) {
+  return value ? new Date(`${value}T12:00:00`) : undefined;
+}
+
+function toISO(date: Date | undefined) {
+  return date ? format(date, 'yyyy-MM-dd') : '';
+}
+
+function HeroSearch() {
+  const navigate = useNavigate();
+  const [checkIn, setCheckIn] = useState<Date | undefined>(toDate(day(7)));
+  const [checkOut, setCheckOut] = useState<Date | undefined>(toDate(day(9)));
+  const [guests, setGuests] = useState('2');
+
+  useEffect(() => {
+    if (!checkIn || !checkOut) return;
+    if (checkOut <= checkIn) {
+      const next = new Date(checkIn);
+      next.setDate(next.getDate() + 2);
+      setCheckOut(next);
+    }
+  }, [checkIn, checkOut]);
+
+  function search(e: FormEvent) {
+    e.preventDefault();
+    if (!checkIn || !checkOut) return;
+    const params = new URLSearchParams({
+      check_in: toISO(checkIn),
+      check_out: toISO(checkOut),
+      guests,
+    });
+    navigate(`/rooms?${params.toString()}`);
+  }
+
+  return (
+    <Card className="mx-auto w-full max-w-[980px] border-white/20 bg-white/95 p-2.5 shadow-[0_24px_60px_rgba(12,20,36,0.35)] backdrop-blur-md transition focus-within:ring-2 focus-within:ring-gold/40">
+      <form
+        className="grid grid-cols-[1.1fr_1.1fr_.8fr_auto] gap-2 max-[820px]:grid-cols-2 max-[520px]:grid-cols-1"
+        onSubmit={search}
+        aria-label="Search rooms"
+      >
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className={cn(
+                "flex min-h-[76px] flex-col items-start justify-center gap-1.5 rounded-xl border-2 border-border px-5 text-left shadow-sm transition hover:border-navy/30",
+                !checkIn && "text-muted",
+              )}
+            >
+              <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+                <CalendarDays size={13} /> Check-in
+              </span>
+              <span className="text-[15px] font-semibold text-navy">
+                {checkIn ? format(checkIn, 'EEE, MMM d') : 'Pick a date'}
+              </span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-0" align="start">
+            <Calendar
+              mode="single"
+              selected={checkIn}
+              onSelect={setCheckIn}
+              disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
+            />
+          </PopoverContent>
+        </Popover>
+
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className={cn(
+                "flex min-h-[76px] flex-col items-start justify-center gap-1.5 rounded-xl border-2 border-border px-5 text-left shadow-sm transition hover:border-navy/30",
+                !checkOut && "text-muted",
+              )}
+            >
+              <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+                <CalendarDays size={13} /> Check-out
+              </span>
+              <span className="text-[15px] font-semibold text-navy">
+                {checkOut ? format(checkOut, 'EEE, MMM d') : 'Pick a date'}
+              </span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-0" align="start">
+            <Calendar
+              mode="single"
+              selected={checkOut}
+              onSelect={setCheckOut}
+              disabled={(date) => !checkIn || date <= checkIn}
+            />
+          </PopoverContent>
+        </Popover>
+
+        <div className="flex min-h-[64px] flex-col justify-center gap-1 rounded-xl border border-border/80 px-4">
+          <Label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+            <Users size={13} /> Guests
+          </Label>
+          <Select value={guests} onValueChange={setGuests}>
+            <SelectTrigger className="h-auto min-h-0 border-0 bg-transparent px-0 py-0 shadow-none focus:ring-0">
+              <SelectValue placeholder="Guests" />
+            </SelectTrigger>
+            <SelectContent>
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <SelectItem key={n} value={String(n)}>
+                  {n} {n === 1 ? 'guest' : 'guests'}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <Button type="submit" size="lg" className="min-h-[64px] rounded-xl px-7 text-base">
+          Search rooms
+        </Button>
+      </form>
+    </Card>
+  );
 }
 
 export function Landing() {
   const rooms = useQuery<{ rooms: Room[] }>('/hotel/rooms?guests=1');
   const settings = useQuery<{ settings: Settings }>('/restaurant/settings');
+  const { user, loading } = useAuth();
   const { hash } = useLocation();
-  // Navbar links point at #rooms / #restaurant / #contact — scroll once mounted.
   useEffect(() => {
     if (!hash) return;
     const target = document.querySelector(hash);
     if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [hash]);
 
+  const heroRef = useRef<HTMLElement>(null);
+  const reducedMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: heroRef, offset: ['start start', 'end start'] });
+  const heroParallax = useTransform(scrollYProgress, [0, 1], ['0%', '7%']);
+
   const cards = useMemo(() => buildCards(rooms.data?.rooms ?? null), [rooms.data]);
   const openHours = settings.data?.settings;
+  const hoursLabel = openHours ? `${openHours.opening_time.slice(0, 5)}–${openHours.closing_time.slice(0, 5)}` : '08:00–22:00';
 
   return (
-    <div className="bg-[#f3e1c7] font-sans text-[#54220e]" id="top">
+    <div id="top" className="bg-cream">
       <LandingNav />
 
-      {/* ---------------- hero ---------------- */}
-      <section className="relative flex min-h-[calc(100vh-93px)] items-end overflow-hidden bg-[#54220e] text-[#f3e1c7]">
-        <div className="absolute inset-0">
+      {/* Hero */}
+      <section
+        ref={heroRef}
+        className="relative isolate flex min-h-[min(88vh,860px)] items-end overflow-hidden bg-navy text-cream"
+      >
+        {/* Parallax backdrop: drifts slower than the content scrolling over it. */}
+        <motion.div
+          className="absolute inset-x-0 -top-[10%] h-[120%]"
+          style={reducedMotion ? undefined : { y: heroParallax }}
+        >
           <img
             className="h-full w-full object-cover object-center"
             src="/images/landing/hero-1920.webp"
             srcSet="/images/landing/hero-800.webp 800w, /images/landing/hero-1280.webp 1280w, /images/landing/hero-1920.webp 1920w"
             sizes="100vw"
-            alt="A suite at LA Illustrada with a terrace overlooking the city"
+            alt="Suite with terrace overlooking the city and garden"
             fetchPriority="high"
           />
-        </div>
-        <div className="absolute inset-0 bg-gradient-to-t from-[#351506]/90 via-[#54220e]/25 to-[#351506]/10" />
-        <div className="relative mx-auto w-full max-w-[1280px] px-12 pb-[100px] pt-[180px] max-[900px]:px-[22px] max-[900px]:pb-[88px] max-[640px]:pt-[140px]">
-          <div className="max-w-[680px]">
-            <span className="mb-5 inline-block font-serif text-[15px] font-bold uppercase tracking-[.2em] text-[#f3e1c7]">Tagaytay Ridge · Est. 1998</span>
-            <h1 className="mb-5 font-['Gelasio'] text-[clamp(2.75rem,6vw,5.5rem)] font-normal leading-[1.02] tracking-[-.035em] text-[#fff5e6]">
-              Quiet luxury above <em>the ridge</em>
-            </h1>
-            <p className="mb-7 max-w-[580px] text-[17px] leading-[1.75] text-[#fff5e6]/85">
-              {HOTEL_NAME} is a boutique hotel and restaurant where warm Filipino hospitality meets
-              considered, contemporary comfort. Rooms that open to the garden, and a table that is
-              always yours.
+        </motion.div>
+        <div className="absolute inset-0 bg-gradient-to-r from-navy-deep/90 via-navy-deep/55 to-navy/20" />
+        <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-navy-deep/85 to-transparent" />
+
+        <div className="relative z-10 mx-auto w-full max-w-[1280px] px-8 pb-16 pt-28 max-[820px]:px-5 max-[820px]:pb-10 max-[820px]:pt-24">
+          <Reveal trigger="mount" delay={0.05} y={16}>
+            <p className="mb-4 text-xs font-semibold uppercase tracking-[0.16em] text-gold-soft">
+              Tagaytay hotel &amp; restaurant
             </p>
-            <div className="flex flex-wrap gap-3.5 max-[640px]:[&>a]:w-full">
-              <Link className="inline-flex items-center gap-2 bg-[#b8763c] px-6 py-3.5 font-serif text-[16px] font-bold uppercase text-white no-underline hover:bg-[#a76530]" to="/rooms">
-                Find a Room <ArrowRight size={15} />
-              </Link>
-              <Link className="border border-[#f3e1c7]/70 px-6 py-3.5 font-serif text-[16px] font-bold uppercase text-[#f3e1c7] no-underline hover:bg-white/10" to="/dining">
-                Book a Table
-              </Link>
+          </Reveal>
+          <Reveal trigger="mount" delay={0.16} y={20}>
+            <h1 className="max-w-[14ch] text-[clamp(2.5rem,5.5vw,4.5rem)] font-bold leading-[1.05] tracking-tight text-white">
+              Find your next stay in Tagaytay
+            </h1>
+          </Reveal>
+          <Reveal trigger="mount" delay={0.28} y={16}>
+            <p className="mt-5 max-w-[560px] text-lg leading-relaxed text-cream/90">
+              Calm modern rooms and garden side dining in one place. Check live availability and book in minutes.
+            </p>
+          </Reveal>
+
+          <Reveal trigger="mount" delay={0.4} y={24} className="mt-9">
+            <HeroSearch />
+          </Reveal>
+
+          <Reveal trigger="mount" delay={0.55} y={16}>
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-cream/80">
+              <span className="inline-flex items-center gap-1.5"><Check size={15} className="text-gold-soft" /> Free cancellation on select dates</span>
+              <span className="inline-flex items-center gap-1.5"><Check size={15} className="text-gold-soft" /> Check-in from 3 PM</span>
+              <span className="inline-flex items-center gap-1.5"><Star size={15} className="text-gold-soft" /> Rated 4.8 by recent guests</span>
             </div>
-            <dl className="mt-14 flex max-w-[560px] flex-wrap gap-x-[34px] gap-y-4 border-t border-white/20 pt-[26px]">
-              <div>
-                <dt className="font-['Gelasio'] text-[26px] text-[#fff5e6]">{rooms.data?.rooms.length ? `${rooms.data.rooms.length}` : '6'}</dt>
-                <dd className="mt-1 text-[12px] text-[#fff5e6]/75">Rooms &amp; suites</dd>
-              </div>
-              <div>
-                <dt className="font-['Gelasio'] text-[26px] text-[#fff5e6]">3 PM</dt>
-                <dd className="mt-1 text-[12px] text-[#fff5e6]/75">Check-in</dd>
-              </div>
-              <div>
-                <dt className="font-['Gelasio'] text-[26px] text-[#fff5e6]">
-                  {openHours
-                    ? `${openHours.opening_time.slice(0, 5)}–${openHours.closing_time.slice(0, 5)}`
-                    : '08:00–22:00'}
-                </dt>
-                <dd className="mt-1 text-[12px] text-[#fff5e6]/75">Restaurant hours</dd>
-              </div>
-            </dl>
-          </div>
-        </div>
-        <div className="absolute bottom-[30px] left-1/2 flex -translate-x-1/2 flex-col items-center gap-[9px] text-[9px] uppercase tracking-[.26em] text-white/60" aria-hidden="true">
-          <span />
-          Scroll
+          </Reveal>
         </div>
       </section>
 
-      {/* ---------------- rooms ---------------- */}
-      <section className="bg-[#f3e1c7] px-0 py-[110px] max-[900px]:py-[76px]" id="rooms">
-        <div className="mx-auto max-w-[1280px] px-12 max-[900px]:px-[22px]">
-          <div className="mb-14 flex items-end justify-between gap-8 max-[640px]:mb-9 max-[640px]:flex-col max-[640px]:items-start">
-            <div>
-              <span className="mb-3 inline-block font-serif text-[14px] font-bold uppercase tracking-[.2em] text-[#a64b1c]">Accommodation</span>
-              <h2 className="font-['Gelasio'] text-[42px] font-normal leading-[1.1] tracking-[-.02em] text-[#441901] max-[640px]:text-[34px]">Rooms designed for slow mornings</h2>
-            </div>
-            <Link className="border-b border-[#b08d57] pb-1 text-[11px] font-semibold uppercase tracking-[.16em] text-[#625b51] no-underline" to="/rooms">
-              View all rooms
-            </Link>
+      {/* Rooms */}
+      <section id="rooms" className="scroll-mt-24 bg-white py-20 max-[820px]:py-14">
+        <div className="mx-auto max-w-[1200px] px-8 max-[820px]:px-5">
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <Reveal>
+              <div>
+                <p className="section-label">Stay</p>
+                <h2 className="mt-2 text-4xl leading-tight max-[640px]:text-3xl">Rooms made for unhurried stays</h2>
+                <p className="mt-2 max-w-[520px] text-base text-muted">
+                  Real-time availability, clear pricing, and beds that actually fit your group.
+                </p>
+              </div>
+            </Reveal>
+            <Reveal delay={0.1}>
+              <Button variant="outline" asChild>
+                <Link to="/rooms" className="group">
+                  See all rooms <ArrowRight size={16} className="transition-transform duration-300 group-hover:translate-x-0.5" />
+                </Link>
+              </Button>
+            </Reveal>
           </div>
 
-          <div className="grid grid-cols-3 gap-[30px] max-[1080px]:grid-cols-2 max-[640px]:grid-cols-1">
+          <div className="mt-10 grid grid-cols-3 gap-7 max-[980px]:grid-cols-2 max-[640px]:grid-cols-1">
             {cards.map((card, index) => (
-              <article
-                className={`flex flex-col border border-[#c8a783] bg-[#fff8ee] transition hover:-translate-y-1.5 hover:border-[#9b623e] hover:shadow-[0_22px_44px_rgba(55,24,8,.12)] ${['delay-0', 'delay-[90ms]', 'delay-[180ms]'][index] ?? 'delay-0'}`}
-                key={card.type}
-              >
-                <figure className="relative aspect-[4/3] overflow-hidden bg-[#eee5d8]">
-                  <img className="h-full w-full object-cover" src={card.image} alt={`${card.type} at LA Illustrada`} loading="lazy" />
-                  <figcaption className="absolute bottom-0 left-0 bg-[#54220e]/90 px-[15px] py-2 font-serif text-[13px] font-bold uppercase tracking-[.12em] text-white">{card.type}</figcaption>
-                </figure>
-                <div className="flex flex-1 flex-col p-[26px] pb-7">
-                  <h3 className="font-serif text-[23px] font-normal">{card.type}</h3>
-                  <p className="mb-5 flex-1 text-[13.5px] leading-[1.65] text-[#625b51]">{card.description}</p>
-                  <div className="mb-5 flex flex-wrap gap-x-4 gap-y-[7px] border-t border-[#ded6c9] pt-4 text-[11.5px] text-[#625b51]">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Users size={13} /> {card.capacity} guests
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <BedDouble size={13} /> {card.bedCount} {card.bedType}
-                    </span>
-                    {card.amenities.includes('Wi-Fi') && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <Wifi size={13} /> Wi-Fi
-                      </span>
-                    )}
-                    {card.amenities.includes('Breakfast') && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <Coffee size={13} /> Breakfast
-                      </span>
+              <Reveal key={card.type} delay={index * 0.09} className="h-full">
+                <Card className="flex h-full flex-col overflow-hidden transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_18px_40px_rgba(30,45,74,0.1)]">
+                  <div className="relative aspect-[4/3] overflow-hidden bg-surface">
+                    <img className="h-full w-full object-cover transition duration-500 hover:scale-[1.03]" src={card.image} alt={`${card.type} at ${HOTEL_NAME}`} loading="lazy" />
+                    {card.ratingCount > 0 && (
+                      <Badge className="absolute right-3 top-3 bg-white text-navy shadow-sm">
+                        <Star size={12} className="fill-gold text-gold" /> {card.rating.toFixed(1)}
+                      </Badge>
                     )}
                   </div>
-                  <div className="flex items-end justify-between gap-4">
-                    <span className="flex flex-col gap-0.5">
-                      <strong className="font-serif text-[21px] font-normal">{money(card.price)}</strong>
-                      <small className="text-[10px] uppercase tracking-[.16em] text-[#625b51]">per night</small>
-                    </span>
-                    <Link className="border-b border-[#b08d57] pb-1 text-[11px] font-semibold uppercase tracking-[.16em] text-[#625b51] no-underline" to="/rooms">
-                      Reserve
-                    </Link>
-                  </div>
-                </div>
-              </article>
+                  <CardContent className="flex flex-1 flex-col p-5">
+                    <CardTitle className="text-xl">{card.type}</CardTitle>
+                    <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">{card.description}</p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Badge variant="outline"><Users size={12} /> {card.capacity} guests</Badge>
+                      <Badge variant="outline"><BedDouble size={12} /> {card.bedCount} {card.bedType}</Badge>
+                    </div>
+                    <CardFooter className="mt-5 flex items-end justify-between gap-3 border-t border-border-soft p-0 pt-4">
+                      <div>
+                        <p className="text-xl font-semibold text-navy">{money(card.price)}</p>
+                        <p className="text-xs text-muted">per night</p>
+                      </div>
+                      <Button asChild className="min-h-10 px-4">
+                        <Link to="/rooms">View room</Link>
+                      </Button>
+                    </CardFooter>
+                  </CardContent>
+                </Card>
+              </Reveal>
             ))}
           </div>
-          <p className="mt-[34px] text-[12.5px] text-[#625b51]">
-            Rates are per night. Deluxe rooms and suites include breakfast; Standard rooms do not.
-            Availability and final pricing are confirmed when you book.
-          </p>
         </div>
       </section>
 
-      {/* ---------------- restaurant ---------------- */}
-      <section className="relative overflow-hidden bg-[#54220e] px-0 py-[110px] text-[#f3e1c7] max-[900px]:py-[76px]" id="restaurant">
-        <div className="relative mx-auto grid max-w-[1280px] grid-cols-[1.05fr_1fr] items-center gap-[76px] px-12 max-[900px]:grid-cols-1 max-[900px]:gap-[52px] max-[900px]:px-[22px]">
+      {/* Restaurant */}
+      <section id="restaurant" className="scroll-mt-24 bg-navy py-20 text-cream max-[820px]:py-14">
+        <div className="mx-auto grid max-w-[1200px] grid-cols-[1.05fr_.95fr] items-center gap-12 px-8 max-[980px]:grid-cols-1 max-[820px]:px-5">
           <div>
-            <span className="mb-3 inline-block font-serif text-[14px] font-bold uppercase tracking-[.2em] text-[#e8bd91]">The Restaurant</span>
-            <h2 className="font-['Gelasio'] text-[46px] font-normal leading-[1.1] text-[#fff5e6] max-[640px]:text-[34px]">Farm-to-table dining, garden-side</h2>
-            <p className="max-w-[470px] text-[16px] leading-[1.8] text-[#fff5e6]/80">
-              Our kitchen cooks with what the season gives us — highland vegetables, herbs from the
-              terrace, and fish brought in each morning. Breakfast, lunch, and dinner are served in a
-              light-filled room that opens onto the garden.
-            </p>
-            <ul className="my-[30px] grid max-w-[470px] list-none gap-0 p-0">
-              <li className="flex items-baseline justify-between gap-5 border-b border-white/15 py-3.5 text-[13.5px] first:border-t">
-                <b>Breakfast</b>
-                <span>Daily · 6:30 – 10:30</span>
-              </li>
-              <li className="flex items-baseline justify-between gap-5 border-b border-white/15 py-3.5 text-[13.5px]">
-                <b>Lunch</b>
-                <span>Daily · 11:30 – 14:30</span>
-              </li>
-              <li className="flex items-baseline justify-between gap-5 border-b border-white/15 py-3.5 text-[13.5px]">
-                <b>Dinner</b>
-                <span>Daily · 18:00 – 22:00</span>
-              </li>
-              <li className="flex items-baseline justify-between gap-5 border-b border-white/15 py-3.5 text-[13.5px]">
-                <b>Dress</b>
-                <span>Smart casual</span>
-              </li>
-            </ul>
-            <Link className="inline-flex items-center gap-2 bg-[#b8763c] px-6 py-3.5 font-serif text-[16px] font-bold uppercase text-white no-underline hover:bg-[#a76530]" to="/dining">
-              Book a Table <UtensilsCrossed size={15} />
-            </Link>
-          </div>
-          <figure className="relative order-2 aspect-[5/6] overflow-hidden max-[900px]:aspect-[4/3]">
-            <img
-              className="h-full w-full object-cover"
-              src="/images/landing/dining-1280.webp"
-              alt="The LA Illustrada restaurant, set with white linen beside garden windows"
-              loading="lazy"
-            />
-            <span className="pointer-events-none absolute inset-4 border border-white/30" aria-hidden="true" />
-          </figure>
-        </div>
-      </section>
-
-      {/* ---------------- contact ---------------- */}
-      <section className="bg-[#ead5b8] px-0 py-[110px] max-[900px]:py-[76px]" id="contact">
-        <div className="mx-auto grid max-w-[1280px] grid-cols-[1fr_1.05fr] items-start gap-[72px] px-12 max-[900px]:grid-cols-1 max-[900px]:gap-[52px] max-[900px]:px-[22px]">
-          <div>
-            <span className="mb-3 inline-block font-serif text-[14px] font-bold uppercase tracking-[.2em] text-[#a64b1c]">Contact Us</span>
-            <h2 className="font-['Gelasio'] text-[42px] font-normal leading-[1.1] tracking-[-.02em] text-[#441901] max-[640px]:text-[34px]">We would love to hear from you</h2>
-            <dl className="mt-[34px] grid">
-              <div className="grid grid-cols-[124px_1fr] gap-5 border-b border-[#ded6c9] py-[19px] first:border-t max-[640px]:grid-cols-1 max-[640px]:gap-1">
-                <dt>Address</dt>
-                <dd>88 Illustrada Avenue, Tagaytay Ridge, Cavite 4120</dd>
-              </div>
-              <div className="grid grid-cols-[124px_1fr] gap-5 border-b border-[#ded6c9] py-[19px] max-[640px]:grid-cols-1 max-[640px]:gap-1">
-                <dt>Phone</dt>
-                <dd>
-                  <a href="tel:+639175550142">+63 917 555 0142</a>
-                </dd>
-              </div>
-              <div className="grid grid-cols-[124px_1fr] gap-5 border-b border-[#ded6c9] py-[19px] max-[640px]:grid-cols-1 max-[640px]:gap-1">
-                <dt>Email</dt>
-                <dd>
-                  <a href="mailto:stay@lailustrada.example">stay@lailustrada.example</a>
-                </dd>
-              </div>
-              <div className="grid grid-cols-[124px_1fr] gap-5 border-b border-[#ded6c9] py-[19px] max-[640px]:grid-cols-1 max-[640px]:gap-1">
-                <dt>Front desk</dt>
-                <dd>Open 24 hours, every day</dd>
-              </div>
-            </dl>
-          </div>
-
-          <div className="border border-[#b99673] bg-[#f7e8d2] px-10 py-11 max-[900px]:px-[26px]">
-            <h3 className="font-['Gelasio'] text-[25px] font-normal text-[#441901]">Plan your visit</h3>
-            <p>
-              Booking takes about two minutes. Sign in with your account, choose your dates, and
-              you will have a confirmation reference right away.
-            </p>
-            <div className="mb-[30px] grid">
-              <div className="flex items-center gap-4 border-t border-[#ded6c9] py-4">
-                <span className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full bg-[#eee5d8] text-[#b08d57]">
-                  <BedDouble size={17} />
-                </span>
-                <div>
-                  <b>Reserve a room</b>
-                  <span>Search live availability and nightly rates</span>
-                </div>
-              </div>
-              <div className="flex items-center gap-4 border-t border-[#ded6c9] py-4 last:border-b">
-                <span className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full bg-[#eee5d8] text-[#b08d57]">
-                  <CalendarCheck size={17} />
-                </span>
-                <div>
-                  <b>Reserve a table</b>
-                  <span>Lunch and dinner, every day of the week</span>
-                </div>
-              </div>
-              <div className="flex items-center gap-4 border-t border-[#ded6c9] py-4 last:border-b">
-                <span className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full bg-[#eee5d8] text-[#b08d57]">
-                  <MessageCircle size={17} />
-                </span>
-                <div>
-                  <b>Ask the concierge</b>
-                  <span>Use the chat button at the corner of this page</span>
-                </div>
-              </div>
-            </div>
-            <Link className="inline-flex items-center gap-2 bg-[#16211b] px-6 py-3.5 text-[10px] font-semibold uppercase tracking-[.16em] text-white no-underline" to="/rooms">
-              Start a Booking <ArrowRight size={15} />
-            </Link>
-            <p className="mt-5 text-[11px] leading-[1.6] text-[#625b51]">
-              New here? <Link to="/register">Create an account</Link> first, or{' '}
-              <Link to="/login">sign in</Link> if you already have one.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* ---------------- footer ---------------- */}
-      <footer className="bg-[#351506] px-0 pt-[76px] text-[#f3e1c7]/80">
-        <div className="mx-auto max-w-[1280px] px-12 max-[900px]:px-[22px]">
-          <div className="grid grid-cols-[1.4fr_1fr_1fr] gap-14 pb-[60px] max-[900px]:grid-cols-1 max-[900px]:gap-[38px] max-[900px]:pb-11">
-            <div>
-              <span className="flex flex-col text-[#f3e1c7]">
-                <span className="font-serif text-[21px] tracking-[.08em]">LA Illustrada</span>
-                <span className="text-[9px] uppercase tracking-[.28em] text-[#e8bd91]">Hotel &amp; Restaurant</span>
-              </span>
-              <p className="max-w-[330px] text-[13px] leading-[1.75] text-white/60">
-                A boutique hotel and restaurant on the Tagaytay ridge, welcoming guests since 1998.
+            <Reveal x={-24}>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold-soft">The restaurant</p>
+              <h2 className="mt-2 text-4xl leading-tight text-white max-[640px]:text-3xl">Farm-to-table dining, garden-side</h2>
+              <p className="mt-4 max-w-[480px] text-base leading-relaxed text-cream/85">
+                High produce, terrace herbs, and a room that opens to the garden. Join us for breakfast, lunch, dinner, or a table after your afternoon in Tagaytay.
               </p>
-            </div>
-            <div>
-              <h4 className="mb-4 font-serif text-xl font-bold text-[#f3e1c7]">Explore</h4>
-              <ul className="m-0 list-none space-y-2 p-0 text-[14px] text-[#f3e1c7]/80">
-                <li>
-                  <Link to="/rooms">Rooms &amp; suites</Link>
-                </li>
-                <li>
-                  <Link to="/dining">Restaurant</Link>
-                </li>
-                <li>
-                  <Link to="/">Contact us</Link>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="mb-4 font-serif text-xl font-bold text-[#f3e1c7]">Guest access</h4>
-              <ul className="m-0 list-none space-y-2 p-0 text-[14px] text-[#f3e1c7]/80">
-                <li>
-                  <Link to="/login">Login</Link>
-                </li>
-                <li>
-                  <Link to="/register">Create account</Link>
-                </li>
-                <li>
-                  <Link to="/reservations">My reservations</Link>
-                </li>
-              </ul>
-            </div>
+            </Reveal>
+
+            <dl className="mt-8 grid grid-cols-2 gap-4 max-[520px]:grid-cols-1">
+              {[
+                { label: 'Breakfast', value: '6:30 – 10:30' },
+                { label: 'Lunch', value: '11:30 – 14:30' },
+                { label: 'Dinner', value: '18:00 – 22:00' },
+                { label: 'Today', value: hoursLabel },
+              ].map((row, index) => (
+                <Reveal key={row.label} delay={0.08 + index * 0.07} y={16} className="h-full">
+                  <div className="h-full rounded-xl border border-white/10 bg-white/5 px-4 py-3">
+                    <dt className="text-xs uppercase tracking-wide text-cream/60">{row.label}</dt>
+                    <dd className="mt-1 text-sm font-semibold text-white">{row.value}</dd>
+                  </div>
+                </Reveal>
+              ))}
+            </dl>
+
+            <Reveal delay={0.15} y={16}>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Button asChild className="bg-gold text-white hover:bg-gold-hover">
+                  <Link to="/dining">
+                    Reserve a table <UtensilsCrossed size={16} />
+                  </Link>
+                </Button>
+                <Button variant="outline" asChild className="border-white/30 bg-white/5 text-cream hover:bg-white/15">
+                  <Link to="/rooms">Book a stay instead</Link>
+                </Button>
+              </div>
+            </Reveal>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-5 border-t border-white/10 py-[26px] pb-[30px] text-[11.5px] text-white/45">
-            <span>© 2026 LA Illustrada Hotel &amp; Restaurant</span>
-            <span>
-              <MapPin className="-mb-px" size={12} aria-hidden="true" /> Tagaytay
-              Ridge, Cavite
-              <Clock className="ml-3.5 -mb-px" size={12} aria-hidden="true" />{' '}
-              Front desk 24 hours
-            </span>
+
+          <Reveal x={28} delay={0.1}>
+            <div className="relative overflow-hidden rounded-3xl">
+              <img className="aspect-[4/5] h-full w-full object-cover max-[980px]:aspect-[16/10]" src="/images/landing/dining-1280.jpg" alt="Restaurant set with white linen beside garden windows" loading="lazy" />
+              <div className="absolute bottom-4 left-4 right-4 rounded-2xl bg-navy-deep/80 p-4 backdrop-blur-sm">
+                <p className="text-sm font-semibold text-white">Tonight’s seating still open</p>
+                <p className="mt-1 text-xs text-cream/80">Open daily · Walk-ins welcome · Smart casual</p>
+              </div>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* Contact / visit */}
+      <section id="contact" className="scroll-mt-24 bg-cream py-20 max-[820px]:py-14">
+        <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-12 px-8 max-[980px]:grid-cols-1 max-[820px]:px-5">
+          <div>
+            <Reveal>
+              <p className="section-label">Plan your visit</p>
+              <h2 className="mt-2 text-4xl leading-tight max-[640px]:text-3xl">Everything you need before you arrive</h2>
+              <p className="mt-4 max-w-[460px] text-base leading-relaxed text-muted">
+                Most guests book a room in under two minutes. Prefer the table only? Dining reservations confirm instantly for available slots.
+              </p>
+            </Reveal>
+
+            <ul className="mt-8 space-y-4">
+              {[
+                { icon: MapPin, title: '88 Illustrada Avenue', text: 'Tagaytay, Cavite 4120' },
+                { icon: Clock, title: 'Front desk 24 hours', text: `Restaurant ${hoursLabel}` },
+                { icon: Check, title: 'Book online in minutes', text: 'Instant confirmation for available rooms and tables' },
+              ].map((item, index) => (
+                <Reveal key={item.title} as="li" delay={index * 0.09} className="flex gap-3">
+                  <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-gold">
+                    <item.icon size={18} />
+                  </span>
+                  <div>
+                    <p className="text-[15px] font-semibold text-navy">{item.title}</p>
+                    <p className="mt-0.5 text-sm text-muted">{item.text}</p>
+                  </div>
+                </Reveal>
+              ))}
+            </ul>
           </div>
+
+          <Reveal delay={0.1} x={20}>
+            <Card className="rounded-3xl p-8 shadow-[0_16px_40px_rgba(30,45,74,0.06)]">
+              <CardHeader className="p-0">
+                <CardTitle className="text-2xl">Start here</CardTitle>
+              </CardHeader>
+              <CardContent className="p-0 pt-2">
+                <p className="text-sm leading-relaxed text-muted">
+                  Choose what you need. You can always add the other later from your account.
+                </p>
+                <div className="mt-6 grid gap-3">
+                  <Button asChild className="w-full bg-gold text-white hover:bg-gold-hover">
+                    <Link to="/rooms" className="group">
+                      Search rooms & rates <ArrowRight size={16} className="transition-transform duration-300 group-hover:translate-x-0.5" />
+                    </Link>
+                  </Button>
+                  <Button variant="outline" asChild className="w-full">
+                    <Link to="/dining">Reserve a dining table</Link>
+                  </Button>
+                </div>
+                <div className="mt-6 space-y-2 rounded-xl bg-surface p-4 text-sm text-muted">
+                  <p className="font-medium text-navy">Guest support</p>
+                  <p><a className="text-navy underline-offset-2 hover:underline" href="tel:+639175550142">+63 917 555 0142</a></p>
+                  <p><a className="text-navy underline-offset-2 hover:underline" href="mailto:stay@lailustrada.example">stay@lailustrada.example</a></p>
+                </div>
+                <p className="mt-5 text-xs text-muted">
+                  New here? <Link className="font-medium text-navy underline-offset-2 hover:underline" to="/register">Create an account</Link> · already a guest? <Link className="font-medium text-navy underline-offset-2 hover:underline" to="/login">Sign in</Link>
+                </p>
+              </CardContent>
+            </Card>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="bg-navy-deep pt-14 text-cream/80">
+        <div className="mx-auto grid max-w-[1200px] grid-cols-[1.4fr_1fr_1fr] gap-10 px-8 pb-12 max-[820px]:grid-cols-1 max-[820px]:px-5">
+          <div>
+            <p className="text-lg font-semibold text-white">{HOTEL_NAME}</p>
+            <p className="mt-1 text-xs font-medium uppercase tracking-[0.18em] text-gold-soft">Hotel & Restaurant</p>
+            <p className="mt-4 max-w-[320px] text-sm leading-relaxed">
+              A boutique stay in Tagaytay with rooms, garden dining, and a front desk that is always on.
+            </p>
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-white">Explore</p>
+            <ul className="mt-4 space-y-2 text-sm">
+              <li><Link className="hover:text-white" to="/rooms">Rooms & rates</Link></li>
+              <li><Link className="hover:text-white" to="/dining">Restaurant</Link></li>
+              <li><a className="hover:text-white" href="#contact">Visit info</a></li>
+            </ul>
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-white">Account</p>
+            <ul className="mt-4 space-y-2 text-sm">
+              <li><Link className="hover:text-white" to="/login">Sign in</Link></li>
+              <li><Link className="hover:text-white" to="/register">Create account</Link></li>
+              <li><Link className="hover:text-white" to="/reservations">My reservations</Link></li>
+            </ul>
+          </div>
+        </div>
+        <div className="border-t border-white/10 py-5 text-center text-xs text-white/50">
+          © {new Date().getFullYear()} {HOTEL_NAME} Hotel & Restaurant · Tagaytay, Cavite
         </div>
       </footer>
 
+      {!loading && (user?.role === 'customer' ? (
+        <ChatWidget key="agent" mode="agent" />
+      ) : !user ? (
+        <ChatWidget key="guest" mode="guest" />
+      ) : null)}
     </div>
   );
 }

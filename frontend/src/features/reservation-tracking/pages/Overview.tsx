@@ -42,7 +42,7 @@ export function Overview() {
       <PageHeader
         title="Operations dashboard"
         action={
-          <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#642c14] bg-[#642c14] px-5 py-2.5 text-sm font-semibold text-[#fff8ee] no-underline transition-colors hover:bg-[#54220e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8b4d28]" to="/walk-in">
+          <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-navy bg-navy px-5 py-2.5 text-sm font-semibold text-[#ffffff] no-underline transition-colors hover:bg-[#1e2d4a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b08d57]" to="/walk-in">
             <Plus size={17} aria-hidden="true" />
             New walk-in booking
           </Link>
@@ -52,24 +52,24 @@ export function Overview() {
       <section aria-label="Today's summary">
         <div className="mb-4 flex items-end justify-between gap-4">
           <div>
-            <p className="mb-1 text-sm font-medium text-[#98785b]">Today’s operations</p>
-            <h2 className="m-0 !font-sans text-xl !font-semibold tracking-[-.025em] text-[#54220e]">Operations summary</h2>
+            <p className="mb-1 text-sm font-medium text-[#5a6578]">Today’s operations</p>
+            <h2 className="m-0 !font-sans text-xl !font-semibold tracking-[-.025em] text-[#1e2d4a]">Operations summary</h2>
           </div>
-          {s?.today && <span className="pb-1 text-sm text-[#806348]">{dateLabel(s.today)}</span>}
+          {s?.today && <span className="pb-1 text-sm text-[#5a6578]">{dateLabel(s.today)}</span>}
         </div>
         <div className="grid grid-cols-4 gap-4 max-[1100px]:grid-cols-3 max-[900px]:grid-cols-2 max-[500px]:gap-2.5">
           {cards.map((c) => {
             const body = (
               <>
-                <span className="block max-w-[150px] text-xs font-semibold leading-snug text-[#70462c]">{c.name}</span>
-                <strong className="mt-3 block font-['Gelasio'] text-[30px] font-normal tracking-[-.4px] text-[#441901] max-[500px]:mt-2 max-[500px]:text-[25px]">{c.value ?? '—'}</strong>
-                <span className="mt-1 block text-[11px] font-medium text-[#9b6a43]">{c.to ? 'View housekeeping →' : ''}</span>
+                <span className="block max-w-[150px] text-xs font-semibold leading-snug text-[#5a6578]">{c.name}</span>
+                <strong className="mt-3 block font-sans text-[30px] font-normal tracking-[-.4px] text-[#1e2d4a] max-[500px]:mt-2 max-[500px]:text-[25px]">{c.value ?? '—'}</strong>
+                <span className="mt-1 block text-[11px] font-medium text-[#5a6578]">{c.to ? 'View housekeeping →' : ''}</span>
               </>
             );
             const inner = (
-              <span className="flex min-h-[122px] w-full items-start justify-between gap-3 rounded-2xl border border-[#e5d4bf] bg-[#fffaf2] p-5 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:min-h-[112px] max-[500px]:p-4">
+              <span className="flex min-h-[122px] w-full items-start justify-between gap-3 rounded-xl border border-[#e4dfd7] bg-[#faf9f7] p-5 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:min-h-[112px] max-[500px]:p-4">
                 <span className="min-w-0">{body}</span>
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#f3e1c7] text-[#a64b1c]">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#f4f1ec] text-[#b08d57]">
                   <c.icon size={20} aria-hidden="true" />
                 </span>
               </span>
@@ -87,21 +87,21 @@ export function Overview() {
       <section aria-labelledby="today-service-heading">
         <div className="mb-4 flex items-end justify-between gap-4 max-[500px]:items-start max-[500px]:flex-col">
           <div>
-            <p className="mb-1 text-sm font-medium text-[#98785b]">Service desk</p>
-            <h2 id="today-service-heading" className="m-0 !font-sans text-xl !font-semibold tracking-[-.025em] text-[#54220e]">Today’s service</h2>
+            <p className="mb-1 text-sm font-medium text-[#5a6578]">Service desk</p>
+            <h2 id="today-service-heading" className="m-0 !font-sans text-xl !font-semibold tracking-[-.025em] text-[#1e2d4a]">Today’s service</h2>
           </div>
-          <Link className="pb-1 text-sm font-semibold text-[#8b3b24] underline decoration-[#c1844c] underline-offset-4 hover:text-[#54220e]" to="/reservations">View all reservations</Link>
+          <Link className="pb-1 text-sm font-semibold text-[#8b3b24] underline decoration-[#c1844c] underline-offset-4 hover:text-[#1e2d4a]" to="/reservations">View all reservations</Link>
         </div>
-        <div className="overflow-hidden rounded-2xl border border-[#d8bfa0] bg-[#fffaf2] shadow-[0_10px_28px_rgba(84,34,14,.06)]">
+        <div className="overflow-hidden rounded-xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_10px_28px_rgba(84,34,14,.06)]">
           {bookings.loading && !bookings.data ? <Loading /> : <ReservationTable reservations={today} />}
         </div>
       </section>
       <section aria-labelledby="recent-bookings-heading">
         <div className="mb-4">
-          <p className="mb-1 text-sm font-medium text-[#98785b]">Latest activity</p>
-          <h2 id="recent-bookings-heading" className="m-0 !font-sans text-xl !font-semibold tracking-[-.025em] text-[#54220e]">Recent reservations</h2>
+          <p className="mb-1 text-sm font-medium text-[#5a6578]">Latest activity</p>
+          <h2 id="recent-bookings-heading" className="m-0 !font-sans text-xl !font-semibold tracking-[-.025em] text-[#1e2d4a]">Recent reservations</h2>
         </div>
-        <div className="overflow-hidden rounded-2xl border border-[#d8bfa0] bg-[#fffaf2] shadow-[0_10px_28px_rgba(84,34,14,.06)]">
+        <div className="overflow-hidden rounded-xl border border-[#d4c4b0] bg-[#faf9f7] shadow-[0_10px_28px_rgba(84,34,14,.06)]">
           <ReservationTable reservations={bookings.data?.reservations.slice(0, 6) ?? []} />
         </div>
       </section>

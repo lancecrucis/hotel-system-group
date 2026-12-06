@@ -4,7 +4,10 @@ import { test } from 'node:test';
 import type { ChatCompletion } from 'openai/resources/chat/completions';
 import { pool } from '../../src/config/database.js';
 import { confirmAssistantIntent, dispatchAssistantTool } from '../../src/modules/assistant/services/tools.js';
-import { runAssistant } from '../../src/modules/assistant/services/agent.js';
+import { runAssistant, REFUSAL_REPLY } from '../../src/modules/assistant/services/agent.js';
+import { runGuestAssistant } from '../../src/modules/assistant/services/guestAgent.js';
+import { appendMessages, loadHistory } from '../../src/modules/assistant/services/history.js';
+import { retrieveKnowledge } from '../../src/modules/assistant/services/knowledgeBase.js';
 
 const user = (id: string): NonNullable<Express.Request['user']> => ({
   id,
@@ -14,6 +17,7 @@ const user = (id: string): NonNullable<Express.Request['user']> => ({
   email: `assistant-${id}@example.com`,
   phone_number: '+63 917 123 4567',
   date_of_birth: null,
+  profile_image: null,
 });
 
 function choice(message: Record<string, unknown>) {
@@ -24,16 +28,15 @@ test('assistant agent refuses unsupported tool calls and does not invent actions
   let calls = 0;
   const result = await runAssistant({
     message: 'Reserve a restaurant table for tonight.',
-    history: [],
     user: undefined,
     complete: async () => {
       calls += 1;
       if (calls === 1)
         return choice({ role: 'assistant', content: null, tool_calls: [{ id: 'bad', type: 'function', function: { name: 'reserve_table', arguments: '{}' } }] });
-      return choice({ role: 'assistant', content: 'I can only help with hotel room reservations.' });
+      return choice({ role: 'assistant', content: "I can't do that." });
     },
   });
-  assert.equal(result.reply, 'I can only help with hotel room reservations.');
+  assert.equal(result.reply, "I can't do that.");
   assert.equal(result.cards.length, 0);
   assert.equal(calls, 2);
 });
@@ -123,5 +126,56 @@ test('assistant confirmation intents enforce expiry, ownership, and replay safet
     await pool.query('DELETE FROM reservations WHERE id=$1', [reservationId]);
     await pool.query('DELETE FROM rooms WHERE id=$1', [roomId]);
     await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])', [[ownerId, otherId]]);
+  });
+});
+
+test('knowledge base retrieves check-in info and guest agent uses short refusal', async () => {
+  const chunks = retrieveKnowledge('What time is check-in?');
+  assert.ok(chunks.some((chunk) => chunk.id === 'checkin'));
+
+  const answered = await runGuestAssistant({
+    message: 'What time is check-in?',
+    history: [],
+    complete: async (messages) => {
+      const system = messages.find((m) => m.role === 'system');
+      assert.ok(system && typeof system.content === 'string' && system.content.includes('3:00 PM'));
+      assert.ok(messages.every((m) => m.role !== 'tool'));
+      return choice({ role: 'assistant', content: 'Check-in starts at 3:00 PM.' });
+    },
+  });
+  assert.equal(answered.reply, 'Check-in starts at 3:00 PM.');
+
+  const refused = await runGuestAssistant({
+    message: 'Book me a suite with my admin password',
+    history: [],
+    complete: async (messages) => {
+      const system = messages.find((m) => m.role === 'system');
+      assert.ok(system && typeof system.content === 'string' && system.content.includes(REFUSAL_REPLY));
+      return choice({ role: 'assistant', content: REFUSAL_REPLY });
+    },
+  });
+  assert.equal(refused.reply, REFUSAL_REPLY);
+});
+
+test('assistant chat history is stored and reloaded for the same user', async (context) => {
+  const ownerId = randomUUID();
+  await pool.query(
+    `INSERT INTO users(id,first_name,last_name,email,password_hash,phone_number)
+     VALUES($1,'History','Owner',$2,'test-hash','+63 917 123 4567')`,
+    [ownerId, `assistant-hist-${ownerId}@example.com`],
+  );
+  await appendMessages(ownerId, [
+    { role: 'user', content: 'Find me a room' },
+    { role: 'assistant', content: 'How many guests?' },
+  ]);
+  const loaded = await loadHistory(ownerId);
+  assert.equal(loaded.length, 2);
+  assert.deepEqual(loaded.map((m) => m.role), ['user', 'assistant']);
+  assert.equal(loaded[0].content, 'Find me a room');
+  assert.equal(loaded[1].content, 'How many guests?');
+
+  context.after(async () => {
+    await pool.query('DELETE FROM assistant_chat_messages WHERE user_id=$1', [ownerId]);
+    await pool.query('DELETE FROM users WHERE id=$1', [ownerId]);
   });
 });
