@@ -10,6 +10,7 @@ import { audit, expireHolds, reservationSelect } from '../../reservation-trackin
 import { createHotelReservation, hotelReservationInput } from '../services/reservations.js';
 import { xenditConfigured } from '../../payments/services/xendit.js';
 import { createOnlineCheckout } from '../../payments/services/checkout.js';
+import { xenditGateway } from '../../payments/services/xendit-gateway.js';
 
 export const hotelRouter = Router();
 const safeImage = z.union([
@@ -522,7 +523,7 @@ hotelRouter.post(
       name: data.contact_name,
       email: data.contact_email,
       phone: data.contact_phone,
-    });
+    }, xenditGateway);
     res.status(201).json({ reservation: created, payment });
   }),
 );

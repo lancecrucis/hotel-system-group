@@ -3,7 +3,7 @@ import { pool } from '../../../config/database.js';
 import { transaction } from '../../../shared/utils/transaction.js';
 import { HttpError } from '../../../shared/utils/http.js';
 import { recordStatus } from '../../reservation-tracking/repositories/reservations.js';
-import { createXenditSession } from './xendit.js';
+import type { PaymentGateway } from './payment-gateway.js';
 import { createPaymentSessionRecord } from './fulfillment.js';
 
 export type CheckoutContact = { name: string; email: string; phone: string };
@@ -16,10 +16,11 @@ export type CheckoutContact = { name: string; email: string; phone: string };
 export async function createOnlineCheckout(
   reservation: { id: string; reservation_reference: string; total_amount: string | number; deposit_amount?: string | number },
   contact: CheckoutContact,
+  gateway: PaymentGateway,
 ) {
   const base = (env.APP_BASE_URL ?? env.CLIENT_ORIGIN).replace(/\/+$/, '');
   try {
-    const session = await createXenditSession({
+    const session = await gateway.createSession({
       reference: reservation.reservation_reference,
       amount: Number(reservation.deposit_amount ?? reservation.total_amount),
       description: `Reservation ${reservation.reservation_reference} — La Illustrada Hotel`,

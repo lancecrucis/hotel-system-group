@@ -1,5 +1,6 @@
 import { env } from '../../../config/env.js';
 import { HttpError } from '../../../shared/utils/http.js';
+import type { CreateSessionInput } from './payment-gateway.js';
 
 const API_BASE = 'https://api.xendit.co';
 
@@ -51,15 +52,6 @@ async function xenditFetch<T>(path: string, init: RequestInit = {}): Promise<T> 
   }
   return body as T;
 }
-
-export type CreateSessionInput = {
-  reference: string;
-  amount: number;
-  description: string;
-  customer: { name: string; email: string; phone: string };
-  returnUrl: string;
-  expiresAt?: Date;
-};
 
 function splitName(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);

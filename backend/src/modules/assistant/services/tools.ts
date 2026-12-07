@@ -9,6 +9,7 @@ import { createHotelReservation, hotelReservationInput } from '../../hotel-reser
 import { reservationSelect } from '../../reservation-tracking/repositories/reservations.js';
 import { prepareCustomerHotelCancellation } from '../../reservation-tracking/services/customer-cancellation.js';
 import { createOnlineCheckout } from '../../payments/services/checkout.js';
+import { xenditGateway } from '../../payments/services/xendit-gateway.js';
 import type { AssistantCard, ReservationCard, RoomCard } from '../types.js';
 
 type AssistantUser = Express.Request['user'] | undefined;
@@ -186,7 +187,7 @@ export async function confirmAssistantIntent(intentId: string, user: Express.Req
   });
   if (outcome.action === 'book_room' && !outcome.already_processed && 'contact' in outcome && outcome.contact && outcome.reservation.status === 'pending') {
     // Provider call after the transaction commits; cancels the hold if checkout cannot start.
-    const payment = await createOnlineCheckout(outcome.reservation, outcome.contact);
+    const payment = await createOnlineCheckout(outcome.reservation, outcome.contact, xenditGateway);
     return { ...outcome, payment };
   }
   return outcome;

@@ -1,6 +1,7 @@
 import { pool } from '../../../config/database.js';
 import { enqueueEmail } from '../../account-management/services/email.js';
 import { transaction } from '../../../shared/utils/transaction.js';
+import { reminderMessage } from './reminder-message.js';
 
 /** Queue one idempotent property-configured email reminder. */
 export async function enqueueDueReservationReminders() {
@@ -31,9 +32,7 @@ export async function enqueueDueReservationReminders() {
     if(!inserted.rowCount)return;
     const guest=await client.query('SELECT email FROM users WHERE id=(SELECT user_id FROM reservations WHERE id=$1) AND is_active=true',[item.id]);
     if(!guest.rows[0]?.email)return;
-    const hotel=item.reminder_type==='hotel_arrival_24h';
-    const subject=hotel?'A reminder about your hotel arrival':'A reminder about your dining reservation';
-    const text=`${item.reservation_reference}: ${hotel?'Check-in':'Dining'} is scheduled for ${item.service_date} at ${String(item.service_time).slice(0,5)}. Contact the property if your plans have changed.`;
-    await enqueueEmail(client,{to:guest.rows[0].email,subject,text,html:`<p>${text}</p>`});
+    const message = reminderMessage(item);
+    await enqueueEmail(client,{to:guest.rows[0].email,...message});
   });
 }

@@ -16,9 +16,12 @@ export function allowedActions(type: string, status: string, role: string) {
   return role === 'customer' ? actions.filter((a) => a === 'cancelled') : actions;
 }
 /** Staff desks only manage their own reservation type; admin manages both. */
+const managedTypes: Readonly<Record<string, readonly string[]>> = {
+  admin: ['hotel', 'restaurant'],
+  hotel_staff: ['hotel'],
+  restaurant_staff: ['restaurant'],
+};
+
 export function canManageType(role: string, type: string) {
-  if (role === 'admin') return true;
-  if (role === 'hotel_staff') return type === 'hotel';
-  if (role === 'restaurant_staff') return type === 'restaurant';
-  return false;
+  return managedTypes[role]?.includes(type) ?? false;
 }
