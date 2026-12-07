@@ -5,11 +5,14 @@ import { ErrorBox, Loading } from '@/components/ui/common';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useQuery } from '../../../hooks/useQuery';
 import { api, send } from '../../../services/client';
-import { dateLabel, money, timestamp } from '../../../utils/format';
+import { dateLabel, day, money, timestamp } from '../../../utils/format';
 import type { Room } from '../../../types/models';
 import { bookingLogin, ContactFields, PrivacyNotice } from './ContactFields';
 import { roomImage } from '../pages/Rooms';
-import { ArrowLeft, BedDouble, Coffee, UsersRound, Wifi } from 'lucide-react';
+import { ArrowLeft, BedDouble, CalendarRange, Coffee, UsersRound, Wifi } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { addDays, format } from 'date-fns';
 
 const galleryByType: Record<string, string[]> = {
   'Standard Queen': ['/images/rooms/deluxe-king.webp', '/images/rooms/deluxe-king-view.png'],
@@ -33,7 +36,9 @@ export function RoomCheckout() {
   const location = useLocation();
   const navigate = useNavigate();
   const params = new URLSearchParams(location.search);
-  const query = useQuery<{ rooms:Room[] }>('/hotel/rooms?' + params);
+  const queryParams = new URLSearchParams(params);
+  queryParams.set('include_unavailable', 'true');
+  const query = useQuery<{ rooms:Room[] }>('/hotel/rooms?' + queryParams);
   const room = query.data?.rooms.find(item => item.id===id);
   const quote = room?.quote;
   const { user } = useAuth();
@@ -42,12 +47,26 @@ export function RoomCheckout() {
   const [accepted,setAccepted] = useState('');
   const [step,setStep] = useState<'details'|'booking'>('details');
   const [photo,setPhoto] = useState(0);
+  const [checkInOpen,setCheckInOpen] = useState(false);
+  const [checkOutOpen,setCheckOutOpen] = useState(false);
   const returnPath = location.pathname+location.search;
   const photos = room ? roomPhotos(room) : [];
+  const checkIn = params.get('check_in') || day(1);
+  const checkOut = params.get('check_out') || day(2);
+  const calendarDate = (value: string) => new Date(`${value}T12:00:00`);
+  function changeDates(nextCheckIn: string, nextCheckOut: string) {
+    const next = new URLSearchParams(params);
+    next.set('check_in', nextCheckIn);
+    next.set('check_out', nextCheckOut);
+    setAccepted('');
+    setError('');
+    setStep('details');
+    navigate(`${location.pathname}?${next}`, { replace: true });
+  }
 
   async function reserve(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!room || !quote || accepted!==quote.key || busy) return;
+    if (!room || !room.available || !quote || accepted!==quote.key || busy || query.loading) return;
     setBusy(true);
     setError('');
     try {
@@ -75,7 +94,27 @@ export function RoomCheckout() {
           <div className="grid grid-cols-3 gap-2 p-3" aria-label="Room photos">{photos.map((source,index)=><button key={source} type="button" aria-label={`View room photo ${index+1}`} aria-pressed={photo===index} onClick={()=>setPhoto(index)} className={`overflow-hidden rounded-lg border-2 transition focus-visible:outline-2 focus-visible:outline-navy ${photo===index?'border-gold':'border-transparent hover:border-border'}`}><img src={source} alt="" className="aspect-[4/3] w-full object-cover" /></button>)}</div>
         </section>
         <section className="booking-panel"><p className="text-xs font-semibold uppercase tracking-wider text-muted">Selected room</p><h2 className="mt-1 text-2xl font-semibold text-navy">{room.room_type}</h2>
-          <p className="mt-2 text-sm text-muted">{dateLabel(params.get('check_in')!)} – {dateLabel(params.get('check_out')!)} · {params.get('guests')} guests</p>
+          <p className="mt-2 text-sm text-muted">{params.get('guests')} guests · {money(room.price_per_night)} per night</p>
+          <div className="mt-5 border-t border-border-soft pt-5">
+            <h3 className="mb-3 text-sm font-semibold text-navy">Your stay dates</h3>
+            <div className="grid grid-cols-2 gap-2">
+              <Popover open={checkInOpen} onOpenChange={setCheckInOpen}>
+                <PopoverTrigger asChild><Button type="button" variant="outline" className="h-auto min-h-[68px] flex-col items-start gap-1 px-3 py-2 text-left">
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-muted"><CalendarRange size={13} aria-hidden="true" />Check-in</span>
+                  <span className="text-sm font-semibold text-navy">{format(calendarDate(checkIn), 'MMM d, yyyy')}</span>
+                </Button></PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={calendarDate(checkIn)} onSelect={value=>{if(!value)return;const next=format(value,'yyyy-MM-dd');const checkout=checkOut>next && (Date.parse(checkOut)-Date.parse(next))/86400000<=30?checkOut:format(addDays(value,1),'yyyy-MM-dd');changeDates(next,checkout);setCheckInOpen(false);}} disabled={value=>format(value,'yyyy-MM-dd')<day()} /></PopoverContent>
+              </Popover>
+              <Popover open={checkOutOpen} onOpenChange={setCheckOutOpen}>
+                <PopoverTrigger asChild><Button type="button" variant="outline" className="h-auto min-h-[68px] flex-col items-start gap-1 px-3 py-2 text-left">
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-muted"><CalendarRange size={13} aria-hidden="true" />Check-out</span>
+                  <span className="text-sm font-semibold text-navy">{format(calendarDate(checkOut), 'MMM d, yyyy')}</span>
+                </Button></PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={calendarDate(checkOut)} onSelect={value=>{if(!value)return;changeDates(checkIn,format(value,'yyyy-MM-dd'));setCheckOutOpen(false);}} disabled={value=>{const iso=format(value,'yyyy-MM-dd');return iso<=checkIn || (Date.parse(iso)-Date.parse(checkIn))/86400000>30;}} /></PopoverContent>
+              </Popover>
+            </div>
+            <p className="mb-0 mt-2 text-xs text-muted">Change either date to check this room’s availability and updated price.</p>
+          </div>
           <p className="mt-5 text-sm leading-relaxed">{room.description}</p>
           <div className="mt-5 grid grid-cols-2 gap-3 border-y border-border-soft py-4 text-sm text-muted">
             <span className="inline-flex items-center gap-1.5"><UsersRound size={16} aria-hidden="true" />Up to {room.capacity}</span>
@@ -84,8 +123,14 @@ export function RoomCheckout() {
             {room.breakfast_included && <span className="inline-flex items-center gap-1.5"><Coffee size={16} aria-hidden="true" />Breakfast</span>}
           </div>
           {room.special_amenities && <p className="mt-4 text-sm text-muted">{room.special_amenities}</p>}
-          <div className="mt-6 border-t border-border-soft pt-5"><p className="text-sm text-muted">Total for your stay</p><p className="text-2xl font-semibold tabular-nums text-navy">{money(quote.total)}</p><p className="mt-1 text-xs text-muted">{money(quote.deposit)} deposit due now</p></div>
-          <Button type="button" className="mt-5 w-full" onClick={()=>setStep('booking')}>Continue to guest details</Button>
+          <div className="mt-6 border-t border-border-soft pt-5">
+            <p className="m-0 text-sm font-medium text-muted">Grand total for your stay</p>
+            <p className="mb-0 mt-1 text-[32px] font-semibold leading-tight tabular-nums tracking-tight text-navy">{money(quote.total)}</p>
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-gold/35 bg-gold/10 px-4 py-3"><span className="text-sm font-semibold text-navy">Due now</span><strong className="text-xl font-semibold tabular-nums text-navy">{money(quote.deposit)}</strong></div>
+            <p className="mb-0 mt-2 text-xs text-muted">The remaining {money(quote.total-quote.deposit)} is due at the hotel.</p>
+          </div>
+          {!room.available && <p className="mt-5 rounded-lg border border-border-soft bg-surface p-3 text-sm text-navy" role="status">This room is fully booked for these dates. Choose different dates to continue.</p>}
+          <Button type="button" className="mt-5 w-full" disabled={!room.available || query.loading} onClick={()=>setStep('booking')}>Continue to guest details</Button>
         </section>
       </div> :
       <form onSubmit={reserve} className="grid items-start gap-6 md:grid-cols-[1.1fr_1fr]">
@@ -93,8 +138,9 @@ export function RoomCheckout() {
           {user ? <><div className="grid gap-4 sm:grid-cols-2"><ContactFields/></div><PrivacyNotice/></> :
             <><p className="mb-4">Sign in to save this stay and receive your payment confirmation.</p><Button type="button" onClick={()=>navigate('/login',{state:bookingLogin(returnPath)})}>Sign in to continue</Button></>}
         </section>
-        <aside className="booking-panel"><div className="flex gap-3"><img src={photos[0]} alt="" className="h-20 w-24 shrink-0 rounded-lg object-cover" /><div><p className="text-xs font-semibold uppercase tracking-wider text-muted">Selected room</p><h2 className="text-xl font-semibold">{room.room_type}</h2><p className="text-sm text-muted">{dateLabel(params.get('check_in')!)} – {dateLabel(params.get('check_out')!)} · {params.get('guests')} guests</p></div></div>
-          <dl className="my-5 space-y-2 border-t border-border-soft pt-5">{([['Room charges',quote.subtotal],['Tax',quote.tax],['Service charge',quote.serviceFee],['Total stay',quote.total],['Due now',quote.deposit],['Due at the hotel',quote.total-quote.deposit]] as const).map(([label,value])=><div key={label} className="flex justify-between gap-4"><dt>{label}</dt><dd className="font-semibold tabular-nums">{money(value)}</dd></div>)}</dl>
+        <aside className="booking-panel"><div className="flex gap-3"><img src={photos[0]} alt="" className="h-20 w-24 shrink-0 rounded-lg object-cover" /><div><p className="text-xs font-semibold uppercase tracking-wider text-muted">Selected room</p><h2 className="text-xl font-semibold">{room.room_type}</h2><p className="text-sm text-muted">{dateLabel(params.get('check_in')!)} – {dateLabel(params.get('check_out')!)} · {params.get('guests')} guests</p><Button type="button" variant="link" size="sm" className="mt-1 h-auto min-h-0 !px-0 !py-0" onClick={()=>setStep('details')}>Change dates</Button></div></div>
+          <dl className="my-5 space-y-2 border-t border-border-soft pt-5">{([['Room charges',quote.subtotal],['Tax',quote.tax],['Service charge',quote.serviceFee]] as const).map(([label,value])=><div key={label} className="flex justify-between gap-4 text-sm"><dt className="text-muted">{label}</dt><dd className="font-medium tabular-nums text-navy">{money(value)}</dd></div>)}</dl>
+          <div className="border-t border-border-soft pt-4"><div className="flex items-baseline justify-between gap-3"><span className="text-sm font-semibold text-navy">Grand total</span><strong className="text-2xl font-semibold tabular-nums text-navy">{money(quote.total)}</strong></div><div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-gold/35 bg-gold/10 px-4 py-3"><span className="text-sm font-semibold text-navy">Due now</span><strong className="text-xl font-semibold tabular-nums text-navy">{money(quote.deposit)}</strong></div><p className="mb-0 mt-2 text-xs text-muted">{money(quote.total-quote.deposit)} due at the hotel</p></div>
           <p className="border-t border-border-soft pt-4 text-sm">Cancel by {timestamp(quote.cutoff)} (Manila) for a full return. After that, or for a no-show, the property retains up to one night’s room rate.</p>
           <p className="mt-3 rounded-lg bg-surface p-3 text-sm">Need a senior citizen or PWD benefit? Ask reception for a verified assisted quote before paying this standard rate. Staff record the eligible share and authorized POS reference.</p>
           {user && <><label className="my-4 flex flex-row items-start gap-3 rounded-lg border border-border-soft bg-surface p-3 text-sm leading-relaxed text-navy"><input className="!mt-0.5 !h-5 !min-h-0 !w-5 shrink-0 accent-navy" type="checkbox" required checked={accepted===quote.key} onChange={e=>setAccepted(e.target.checked?quote.key:'')}/><span>I accept the price, deposit, and cancellation terms shown here.</span></label><Button className="w-full" disabled={busy || query.loading || accepted!==quote.key}>{busy?'Opening payment…':'Pay '+money(quote.deposit)+' deposit'}</Button></>}

@@ -10,6 +10,7 @@ export const reservationSelect = `SELECT r.*,
     FROM hotel_reservations h CROSS JOIN hotel_settings hs JOIN room_types rt ON rt.id=h.room_type_id LEFT JOIN rooms rm ON rm.id=h.room_id WHERE h.reservation_id=r.id) h) AS hotel,
   (SELECT row_to_json(d) FROM (SELECT d.*,CASE WHEN d.table_assignment_status='confirmed' THEN t.name END AS table_name,t.shape AS table_shape,CASE WHEN d.table_assignment_status='confirmed' THEN t.table_number END AS table_number,t.location_category FROM restaurant_reservations d LEFT JOIN dining_tables t ON t.id=d.table_id WHERE d.reservation_id=r.id) d) AS restaurant,
   COALESCE((SELECT sum(amount) FROM payments p WHERE p.reservation_id=r.id),0)::text AS paid_amount,
+  (SELECT i.status FROM invoices i WHERE i.reservation_id=r.id) AS dining_check_status,
   COALESCE((SELECT sum(f.refund_amount) FROM refunds f JOIN payments p ON p.id=f.payment_id WHERE p.reservation_id=r.id),0)::text AS refunded_amount
   FROM reservations r`;
 

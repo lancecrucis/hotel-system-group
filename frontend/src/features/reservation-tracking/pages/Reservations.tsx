@@ -229,7 +229,7 @@ export function Reservations() {
           </>
         ) : (
           <>
-            <header>
+            <header className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-gold">Reservations desk</p>
                 <h1 className="m-0 text-[34px] font-semibold leading-tight tracking-tight text-navy max-[650px]:text-[29px]">
@@ -243,6 +243,7 @@ export function Reservations() {
                       : 'Search and manage hotel stays and dining reservations.'}
                 </p>
               </div>
+              {deskType === 'restaurant' && <Button asChild size="sm" className="shrink-0"><Link to="/walk-in">New reservation</Link></Button>}
             </header>
             {searchForm}
           </>

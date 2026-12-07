@@ -91,6 +91,7 @@ export async function markPaymentSessionPaid(
     );
 
     if (!captured.rowCount) throw new Error("Payment reference already belongs to another posting.");
+    await c.query('INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason) VALUES($1,$2,$3,$4)',[reservation.id,reservation.status,'payment_received',`Online payment received: ${Number(session.amount).toFixed(2)} PHP.`]);
     const alreadyConfirmed = ['confirmed', 'checked_in', 'checked_out'].includes(reservation.status);
     if (!alreadyConfirmed) {
       const stay = (await c.query('SELECT room_id,room_type_id,guest_count,check_in::text,check_out::text FROM hotel_reservations WHERE reservation_id=$1',[reservation.id])).rows[0];

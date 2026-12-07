@@ -56,6 +56,7 @@ export interface Reservation {
   created_at: string;
   hold_expires_at: string | null;
   paid_amount: string;
+  dining_check_status?: string | null;
   refunded_amount: string;
   cancellation_reason: string | null;
   hotel: {

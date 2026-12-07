@@ -105,7 +105,7 @@ hotelRouter.get(
            WHERE h.room_id=rm.id AND r.status='checked_out'
            ORDER BY h.checked_out_at DESC NULLS LAST,r.updated_at DESC LIMIT 1
          ) recent ON true
-         WHERE rm.status='needs_preparation'
+         WHERE rm.status='needs_preparation' OR (rm.status='available' AND rm.housekeeping_status='inspected' AND recent.checked_out_at > now()-interval '1 day')
          ORDER BY rm.room_number`,
       ),
       pool.query(

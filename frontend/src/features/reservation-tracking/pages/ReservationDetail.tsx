@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { ArrowLeft, Printer, Check, Clock, CalendarDays } from 'lucide-react';
+import { ArrowLeft, Printer, Check, Clock, CalendarDays, Phone } from 'lucide-react';
 import { useQuery } from '../../../hooks/useQuery';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { api, send } from '../../../services/client';
@@ -20,6 +20,14 @@ function timeLabel(value: string) {
   const hour = Number(hourText);
   return `${hour % 12 || 12}:${minute} ${hour >= 12 ? 'PM' : 'AM'}`;
 }
+const cancellationReasons = [
+  'Guest changed travel plans',
+  'Guest found another property',
+  'Dates no longer available',
+  'Payment was not completed',
+  'Duplicate reservation',
+  'Other',
+] as const;
 type ProgressStage = {
   key: string;
   name: string;
@@ -40,7 +48,10 @@ export function ReservationDetail() {
     [busy, setBusy] = useState(false),
     [action, setAction] = useState<string | null>(null),
     [rescheduling, setRescheduling] = useState(false),
+    [contactOpen, setContactOpen] = useState(false),
+    [scheduleAccepted, setScheduleAccepted] = useState(false),
     [financial, setFinancial] = useState(false),
+    [overdueConfirm, setOverdueConfirm] = useState(false),
     [note, setNote] = useState(''),
     [schedule, setSchedule] = useState({ check_in: '', check_out: '', reservation_date: '', start_time: '' }),
     [payAmount, setPayAmount] = useState(''),
@@ -95,17 +106,27 @@ export function ReservationDetail() {
     balance = Math.max(0, Number(r.total_amount) - paid);
   const stopped = ['cancelled', 'expired', 'no_show'].includes(r.status);
   const canReschedule = staff
-    ? ['pending', 'confirmed'].includes(r.status) && (user?.role === 'admin' || (r.reservation_type === 'hotel' ? user?.role === 'hotel_staff' : user?.role === 'restaurant_staff'))
-    : user?.id === r.user_id && r.status === 'confirmed';
+    ? ['pending', 'confirmed', 'checked_in'].includes(r.status) && (user?.role === 'admin' || (r.reservation_type === 'hotel' ? user?.role === 'hotel_staff' : user?.role === 'restaurant_staff'))
+    : user?.id === r.user_id && ['confirmed', 'checked_in'].includes(r.status);
   const noShowAvailableAt = r.hotel && hotelSettingsQuery.data?.settings
     ? new Date(`${r.hotel.check_in}T${hotelSettingsQuery.data.settings.check_in_time.slice(0, 5)}:00+08:00`).getTime() + Number(hotelSettingsQuery.data.settings.no_show_grace_minutes) * 60000
     : null;
   const hotelNoShowReady = noShowAvailableAt !== null && Date.now() >= noShowAvailableAt;
+  const checkoutDeadline = r.hotel && hotelSettingsQuery.data?.settings.check_out_time
+    ? new Date(`${r.hotel.check_out}T${hotelSettingsQuery.data.settings.check_out_time.slice(0,5)}:00+08:00`).getTime() : null;
+  const approvedUntil = lateCheckoutRequests.filter(request=>request.status==='approved').reduce((latest,request)=>Math.max(latest,new Date(request.requested_until).getTime()),0);
+  const effectiveCheckoutDeadline = checkoutDeadline ? Math.max(checkoutDeadline,approvedUntil) : null;
+  const overdueHours = r.status==='checked_in' && effectiveCheckoutDeadline && Date.now()>effectiveCheckoutDeadline ? Math.ceil((Date.now()-effectiveCheckoutDeadline)/3_600_000) : 0;
+  const overdueCharged = history.some(h=>h.new_status==='overdue_charge');
   const noShowDescription = noShowAvailableAt === null
     ? 'Waiting for the hotel grace-period setting.'
     : `Available after ${new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' }).format(noShowAvailableAt)}.`;
   const latestPayment = payments.at(-1),
     latestRefund = refunds.at(-1);
+  const currentNights = r.hotel ? Math.max(1, Math.round((Date.parse(r.hotel.check_out) - Date.parse(r.hotel.check_in)) / 86400000)) : 0;
+  const proposedNights = r.hotel && schedule.check_in && schedule.check_out ? Math.max(1, Math.round((Date.parse(schedule.check_out) - Date.parse(schedule.check_in)) / 86400000)) : currentNights;
+  const estimatedRescheduleTotal = r.hotel ? Math.round((Number(r.total_amount) / currentNights) * proposedNights * 100) / 100 : Number(r.total_amount);
+  const estimatedDifference = estimatedRescheduleTotal - Number(r.total_amount);
   const stages: ProgressStage[] = r.reservation_type === 'hotel'
     ? [
         { key: 'pending', name: 'Booking submitted', event: history.find((h) => h.new_status === 'pending'), done: history.some((h) => h.new_status === 'pending') },
@@ -173,6 +194,10 @@ export function ReservationDetail() {
   }
   async function rescheduleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!staff && !scheduleAccepted) {
+      setError('Please confirm the updated amount before continuing.');
+      return;
+    }
     if (r.hotel && schedule.check_out <= schedule.check_in) {
       setError('Check-out must be after check-in.');
       return;
@@ -184,6 +209,7 @@ export function ReservationDetail() {
     try {
       await api(`/reservations/${id}/schedule`, send('PATCH', data));
       setRescheduling(false);
+      setScheduleAccepted(false);
       setSuccess('Reservation rescheduled.');
       query.reload();
       invoiceQuery.reload();
@@ -224,8 +250,8 @@ export function ReservationDetail() {
             reservationType={r.reservation_type}
             status={r.status}
             role={user!.role}
-            disabledStatuses={r.reservation_type === 'hotel' ? [...(!hotelNoShowReady?['no_show']:[]),...(!r.hotel?.room_id?['checked_in']:[])] : []}
-            statusDescriptions={r.reservation_type === 'hotel' ? { no_show: noShowDescription, ...(!r.hotel?.room_id?{checked_in:'Assign a clean physical room before checking in.'}:{}) } : {}}
+            disabledStatuses={r.reservation_type === 'hotel' ? [...(!hotelNoShowReady?['no_show']:[]),...(!r.hotel?.room_id?['checked_in']:[]),...(overdueHours&&!overdueCharged?['checked_out']:[])] : r.reservation_type === 'restaurant' && (r.dining_check_status!=='paid' || balance>0) ? ['completed'] : []}
+            statusDescriptions={r.reservation_type === 'hotel' ? { no_show: noShowDescription, ...(!r.hotel?.room_id?{checked_in:'Assign a clean physical room before checking in.'}:{}),...(overdueHours&&!overdueCharged?{checked_out:'Record the overdue charge, then collect the outstanding payment.'}:{}) } : { completed:'Settle the dining check and record payment before completing the visit.' }}
             busy={busy}
             utilityActions={[
               ...(canReschedule
@@ -234,7 +260,7 @@ export function ReservationDetail() {
                     title: 'Reschedule reservation',
                     description: 'Change the stay dates or dining time.',
                     onClick: () => {
-                      setError('');
+                      setError(''); setScheduleAccepted(false);
                       setSchedule(
                         r.hotel
                           ? { check_in: r.hotel.check_in, check_out: r.hotel.check_out, reservation_date: '', start_time: '' }
@@ -258,15 +284,20 @@ export function ReservationDetail() {
           />
         </div>
       )}
+      {staff && overdueHours>0 && r.hotel && <section className="print:hidden mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger-bg p-4">
+        <div><strong className="block text-sm text-navy">Overdue checkout · {overdueHours} hour{overdueHours===1?'':'s'}</strong><p className="mb-0 mt-1 text-xs text-muted">{overdueCharged ? 'Overdue charge recorded. Collect the outstanding balance, then confirm checkout.' : 'Confirm the overdue charge using the hotel’s configured hourly rate. The guest will see it in their timeline and balance.'}</p></div>
+        {!overdueCharged && <Button size="sm" disabled={busy} onClick={()=>setOverdueConfirm(true)}>Review overdue charge</Button>}
+      </section>}
       {!staff && canReschedule && (
         <div className="print:hidden mb-5 flex justify-end">
           <Button variant="outline" onClick={() => {
-            setError('');
+            setError(''); setScheduleAccepted(false);
             setSchedule(r.hotel
               ? { check_in: r.hotel.check_in, check_out: r.hotel.check_out, reservation_date: '', start_time: '' }
               : { check_in: '', check_out: '', reservation_date: r.restaurant!.reservation_date, start_time: r.restaurant!.start_time.slice(0, 5) });
             setRescheduling(true);
           }}>Change booking</Button>
+          <Button variant="outline" onClick={() => setContactOpen(true)}><Phone size={15} aria-hidden="true" />Contact front desk</Button>
         </div>
       )}
       {staff && r.hotel?.room_id && r.hotel.room_status === 'needs_preparation' && (
@@ -446,7 +477,7 @@ export function ReservationDetail() {
                     <Check size={12} />
                   </span>
                   <div className="flex flex-wrap items-center justify-between gap-1">
-                    <strong>{label(h.new_status)}</strong>
+                    <strong>{({schedule_changed:'Dates or time changed',overdue_charge:'Overdue checkout charge',payment_recorded:'Payment recorded',payment_received:'Online payment received',room_assigned:'Room assigned',late_checkout_requested:'Late checkout requested',late_checkout_approved:'Late checkout approved',late_checkout_declined:'Late checkout declined',dining_check_updated:'Dining check updated',refund_requested:'Refund requested',refund_processing:'Refund processing',refund_completed:'Refund returned',refund_declined:'Refund declined'} as Record<string,string>)[h.new_status] ?? label(h.new_status)}</strong>
                     <small>{timestamp(h.changed_at)}</small>
                   </div>
                   <p>{h.reason}</p>
@@ -470,7 +501,7 @@ export function ReservationDetail() {
             </ol>
             {stopped && <p className="mt-4 text-xs text-[#5a6578]">Reservation {label(r.status).toLowerCase()}.</p>}
           </section>
-          <section className="border border-[#d4c4b0] bg-[#ffffff] p-[26px]">
+          <section id="payment-summary" className="scroll-mt-24 border border-[#d4c4b0] bg-[#ffffff] p-[26px]">
             <h2 className="mb-2 text-lg font-semibold tracking-tight text-navy">
               {r.reservation_type === 'hotel' ? 'Payment summary' : 'Dining check'}
             </h2>
@@ -580,7 +611,7 @@ export function ReservationDetail() {
             {staff && ['cancelled', 'no_show', 'checked_out', 'completed'].includes(r.status) && grossPaid - refunded - refundPending > 0 &&
               (user?.role === 'admin' || (r.reservation_type === 'hotel' ? user?.role === 'hotel_staff' : user?.role === 'restaurant_staff')) && (
                 <Button size="sm" variant="outline" className="print:hidden mt-2 w-full" disabled={busy} onClick={() => void requestRefund()}>
-                  Request external refund
+                  Review / request refund
                 </Button>
               )}
             {(payments.length > 0 || refunds.length > 0 || query.data.refund_tickets.length > 0) && (
@@ -627,7 +658,7 @@ export function ReservationDetail() {
               <p className="mt-2 text-sm font-semibold text-navy">{r.hotel ? `${dateLabel(r.hotel.check_in)} – ${dateLabel(r.hotel.check_out)}` : `${dateLabel(r.restaurant!.reservation_date)} at ${timeLabel(r.restaurant!.start_time)}`}</p>
               <p className="mt-1 text-xs text-muted">{r.hotel ? r.hotel.room_type : `${r.restaurant!.guest_count} guests`}</p>
             </div>
-            <p className="text-sm leading-relaxed text-muted">Choose the new {r.hotel ? 'stay dates' : 'dining date and time'}. {staff ? 'The guest will be notified when you save.' : 'Your reservation will update when you save.'}</p>
+            <p className="text-sm leading-relaxed text-muted">Choose the new {r.hotel ? 'stay dates' : 'dining date and time'}. {staff ? 'The guest will be notified when you save.' : 'Review and confirm the updated amount before the reservation changes.'}</p>
             {r.hotel ? (
               <div className="grid grid-cols-2 gap-3 max-[500px]:grid-cols-1">
                 <label className="flex flex-col gap-1.5 text-sm font-semibold text-navy">
@@ -652,12 +683,23 @@ export function ReservationDetail() {
               </div>
             )}
             {r.hotel && schedule.check_in && schedule.check_out && schedule.check_out <= schedule.check_in && <p className="text-sm text-danger">Check-out must be after check-in.</p>}
+            {r.hotel && schedule.check_in && schedule.check_out && schedule.check_out > schedule.check_in && <div className="rounded-xl border border-gold/35 bg-gold/10 p-4"><div className="flex justify-between gap-3 text-sm"><span>Estimated new total</span><strong className="tabular-nums">{money(estimatedRescheduleTotal)}</strong></div><div className="mt-2 flex justify-between gap-3 text-sm"><span>{estimatedDifference >= 0 ? 'Additional amount due' : 'Estimated credit'}</span><strong className="tabular-nums">{money(Math.abs(estimatedDifference))}</strong></div>{!staff && <label className="mt-4 flex items-start gap-2 border-t border-gold/25 pt-3 text-xs leading-relaxed text-navy"><input type="checkbox" className="mt-0.5" checked={scheduleAccepted} onChange={(event) => setScheduleAccepted(event.target.checked)} /><span>I confirm the new dates and understand that the final amount will be recalculated by the system.</span></label>}</div>}
             <div className="flex flex-wrap justify-end gap-2 border-t border-border-soft pt-4"><Button type="button" variant="outline" disabled={busy} onClick={() => setRescheduling(false)}>Cancel</Button><Button disabled={busy || Boolean(r.hotel && schedule.check_in && schedule.check_out && schedule.check_out <= schedule.check_in)}>
-              {busy ? 'Saving new schedule…' : 'Save new schedule'}
+              {busy ? 'Saving new schedule…' : staff ? 'Save new schedule' : 'Confirm new schedule'}
             </Button></div>
           </form>
         </Modal>
       )}
+      {contactOpen && <Modal title="Contact the front desk" onClose={() => setContactOpen(false)}>
+        <div className="space-y-4">
+          <p className="m-0 text-sm leading-relaxed text-muted">For changes after check-in, room moves, refunds, or any issue with your reservation, contact the property directly.</p>
+          <div className="divide-y divide-border-soft rounded-xl border border-border-soft bg-surface px-4">
+            <a className="flex items-center justify-between gap-4 py-4 text-navy no-underline" href="tel:+63281234567"><span><span className="block text-xs text-muted">Front desk</span><strong>+63 2 8123 4567</strong></span><Phone size={18} aria-hidden="true" /></a>
+            <a className="flex items-center justify-between gap-4 py-4 text-navy no-underline" href="tel:+639171234567"><span><span className="block text-xs text-muted">Mobile</span><strong>+63 917 123 4567</strong></span><Phone size={18} aria-hidden="true" /></a>
+          </div>
+          <Button type="button" variant="outline" className="w-full" onClick={() => setContactOpen(false)}>Close</Button>
+        </div>
+      </Modal>}
       {refundForm && <Modal title={refundForm.mode==='request'?'Request a refund':refundForm.mode==='declined'?'Decline refund':'Record returned payment'} onClose={()=>{if(!busy)setRefundForm(null);}}>
         <form onSubmit={submitRefund} className="grid gap-4"><p>{r.reservation_reference} · {money(refundForm.amount)} {refundForm.mode==='request'?'available to return':'on this ticket'}</p>
           {refundForm.mode==='request' && <label className="booking-field">Amount to return<input required type="number" name="amount" min=".01" max={refundForm.amount} step=".01" defaultValue={refundForm.amount}/></label>}
@@ -665,6 +707,14 @@ export function ReservationDetail() {
           <p className="text-muted">{refundForm.mode==='completed'?'Confirm that the funds have been sent through the original payment channel.':refundForm.mode==='request'?'This creates a ticket for staff to review.':'The guest will see the decision.'}</p>
           <ErrorBox message={error}/><Button disabled={busy}>Confirm {refundForm.mode==='request'?'request':refundForm.mode==='completed'?'return':'decision'}</Button>
         </form></Modal>}
+      {overdueConfirm && <Modal title="Confirm overdue checkout charge" onClose={()=>{if(!busy)setOverdueConfirm(false);}}>
+        <div className="space-y-4 text-sm text-navy">
+          <p className="m-0">{r.contact_name} · {r.reservation_reference}</p>
+          <p className="m-0 rounded-lg bg-surface p-3">{overdueHours} billable hour{overdueHours===1?'':'s'} at {money(hotelSettingsQuery.data?.settings.late_checkout_hourly_rate ?? 0)} per hour, plus applicable tax and service charge. The system calculates the final amount when you confirm.</p>
+          <p className="m-0 text-xs text-muted">The balance must be paid before checkout. The guest will be notified.</p>
+          <div className="flex justify-end gap-2"><Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>setOverdueConfirm(false)}>Back</Button><Button type="button" size="sm" disabled={busy} onClick={async()=>{await mutate(`/reservations/${id}/overdue-charge`,'POST',{},'Overdue charge recorded. Collect payment before checkout.');setOverdueConfirm(false);}}>Confirm charge</Button></div>
+        </div>
+      </Modal>}
       {action && (
         <Modal
           title={actionLabels[action] ?? label(action)}
@@ -674,35 +724,37 @@ export function ReservationDetail() {
         >
           <ErrorBox message={error} />
           <form
-            className="flex flex-col gap-[18px]"
+            className="flex flex-col gap-4"
             onSubmit={(e) => {
               e.preventDefault();
               const data = Object.fromEntries(new FormData(e.currentTarget));
+              const reason = data.reason === 'Other' ? String(data.other_reason || '') : String(data.reason || '');
               void mutate(
                 `/reservations/${id}/status`,
                 'PATCH',
-                { status: action, reason: data.reason || '' },
+                { status: action, reason },
                 'Reservation updated.',
               );
             }}
           >
-            <p>
-              {action === 'confirmed'
-                ? 'Confirm this reservation? The guest will see the booking as confirmed.'
-                : `Change status to ${label(action).toLowerCase()}? The guest will see this update on their booking.`}
-            </p>
-            <label>
-              {action === 'cancelled' ? 'Cancellation reason' : 'Note (optional)'}
-              <textarea
-                name="reason"
-                required={action === 'cancelled'}
-                maxLength={1000}
-                rows={3}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </label>
-            <Button disabled={busy}>{busy ? 'Updating…' : actionLabels[action]}</Button>
+            <div className="rounded-lg border border-[#c8d6e6] bg-[#edf3fa] px-3.5 py-3 text-sm text-[#1e2d4a]">
+              <strong className="block text-sm">{r.contact_name}</strong>
+              <span className="mt-0.5 block text-xs text-[#5a6578]">{r.reservation_reference}</span>
+              <p className="mb-0 mt-2 leading-relaxed">
+                {action === 'confirmed'
+                  ? 'Confirm this reservation? The guest will see the booking as confirmed.'
+                  : action === 'checked_out'
+                    ? `Check out from ${r.hotel?.room_number ? `Room ${r.hotel.room_number}` : 'the assigned room'}? The room will move to Needs cleaning.`
+                    : `Change status to ${label(action).toLowerCase()}? The guest will see this update on their booking.`}
+              </p>
+            </div>
+            {action === 'checked_out' && <p className="m-0 text-xs leading-relaxed text-[#5a6578]">Confirm the balance is settled before continuing. The room will become available for housekeeping after checkout.</p>}
+            {action === 'cancelled' ? <fieldset className="grid gap-2">
+              <legend className="text-sm font-semibold text-navy">Cancellation reason</legend>
+              {cancellationReasons.map((reason) => <label key={reason} className="!flex !flex-row items-center gap-3 rounded-lg border border-border-soft bg-surface px-3 py-2.5 text-sm font-normal text-navy"><input type="radio" name="reason" value={reason} required checked={note === reason} onChange={(e) => setNote(e.target.value)} />{reason}</label>)}
+              {note === 'Other' && <label className="booking-field">Tell us more<textarea name="other_reason" required minLength={3} maxLength={1000} placeholder="Briefly explain the cancellation." /></label>}
+            </fieldset> : null}
+            <Button size="sm" className="bg-[#1e2d4a] text-white hover:bg-[#15223a]" disabled={busy}>{busy ? 'Updating…' : actionLabels[action]}</Button>
           </form>
         </Modal>
       )}

@@ -11,33 +11,6 @@ import { enqueueEmail, passwordResetEmail, verificationEmail } from '../services
 import { transaction } from '../../../shared/utils/transaction.js';
 
 export const authRouter = Router();
-const privacyRequestLimit = rateLimit({windowMs:15*60*1000,limit:10,standardHeaders:'draft-8',legacyHeaders:false,
-  message:{error:'Too many requests. Please try again in 15 minutes.'}});
-
-authRouter.get('/privacy-requests', requireUser, route(async (req, res) => {
-  const requests = await pool.query(
-    `SELECT id,request_reference,request_type,details,status,response_note,created_at,updated_at,handled_at
-     FROM privacy_requests WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50`, [req.user!.id]);
-  res.json({ requests: requests.rows });
-}));
-authRouter.post('/privacy-requests', requireUser, privacyRequestLimit, route(async (req, res) => {
-  const data = z.object({
-    request_type: z.enum(['access','correction','erasure','objection']),
-    details: text(1000).min(10),
-  }).parse(req.body);
-  const reference = `PRV-${randomBytes(6).toString('hex').toUpperCase()}`;
-  try {
-    const created = await pool.query(
-      `INSERT INTO privacy_requests(request_reference,user_id,request_type,details)
-       VALUES($1,$2,$3,$4) RETURNING id,request_reference,request_type,details,status,created_at`,
-      [reference,req.user!.id,data.request_type,data.details]);
-    res.status(201).json({ request: created.rows[0] });
-  } catch (error) {
-    if ((error as {code?:string}).code === '23505') throw new HttpError(409,'You already have an open request of this type.');
-    throw error;
-  }
-}));
-
 const profile = z.object({
   first_name: text(80).min(1),
   last_name: text(80).min(1),

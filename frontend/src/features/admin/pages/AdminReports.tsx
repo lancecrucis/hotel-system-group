@@ -50,6 +50,7 @@ export function AdminReports() {
   );
   const data = query.data;
   const maxDaily = Math.max(1, ...(data?.daily ?? []).map((d) => Number(d.booked_total)));
+  const maxStatus = Math.max(1, ...(data?.by_status ?? []).map((row) => row.count));
 
   return (
     <div className="space-y-6">
@@ -64,17 +65,17 @@ export function AdminReports() {
       </header>
 
       <form
-        className="flex flex-wrap items-end gap-3 rounded-2xl border border-border-soft bg-white p-4 shadow-sm"
+        className={`${PANEL} flex flex-wrap items-end gap-3 p-4 sm:p-5`}
         onSubmit={(e) => {
           e.preventDefault();
           setApplied({ from, to });
           query.reload();
         }}
       >
-        <label className="flex flex-col gap-1.5 text-xs font-semibold text-navy">
+        <label className="flex min-w-[155px] flex-1 flex-col gap-1.5 text-xs font-semibold text-navy sm:flex-none">
           From
           <input
-            className="min-h-10 rounded-lg border border-border bg-white px-3 text-sm font-normal text-navy outline-none focus:border-gold focus:ring-2 focus:ring-gold/20"
+            className="min-h-11 rounded-lg border border-border bg-white px-3 text-sm font-normal text-navy outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
             type="date"
             value={from}
             max={to}
@@ -82,10 +83,10 @@ export function AdminReports() {
             required
           />
         </label>
-        <label className="flex flex-col gap-1.5 text-xs font-semibold text-navy">
+        <label className="flex min-w-[155px] flex-1 flex-col gap-1.5 text-xs font-semibold text-navy sm:flex-none">
           To
           <input
-            className="min-h-10 rounded-lg border border-border bg-white px-3 text-sm font-normal text-navy outline-none focus:border-gold focus:ring-2 focus:ring-gold/20"
+            className="min-h-11 rounded-lg border border-border bg-white px-3 text-sm font-normal text-navy outline-none focus:border-navy focus:ring-2 focus:ring-navy/15"
             type="date"
             value={to}
             min={from}
@@ -93,16 +94,18 @@ export function AdminReports() {
             required
           />
         </label>
-        <Button type="submit">
+        <Button type="submit" className="min-w-[120px]">
           Apply range
         </Button>
-        <div className="ml-auto flex gap-2">
+        <div className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
           {[7, 30, 90].map((days) => (
             <Button
               key={days}
               type="button"
               size="sm"
               variant="outline"
+              aria-pressed={applied.from === isoDaysAgo(days) && applied.to === new Date().toISOString().slice(0, 10)}
+              className={applied.from === isoDaysAgo(days) && applied.to === new Date().toISOString().slice(0, 10) ? 'border-navy bg-surface text-navy' : ''}
               onClick={() => {
                 const nextFrom = isoDaysAgo(days);
                 const nextTo = new Date().toISOString().slice(0, 10);
@@ -122,20 +125,20 @@ export function AdminReports() {
 
       {data && (
         <>
-          <section className="grid grid-cols-2 gap-4 md:grid-cols-4">
+          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Report totals">
             {[
+              { label: 'Net revenue', value: money(data.totals.net) },
               { label: 'Active reservation value', value: money(data.totals.booked) },
               { label: 'Cancelled / expired value', value: money(data.totals.released) },
               { label: 'Payments collected', value: money(data.totals.paid) },
               { label: 'Refunds', value: money(data.totals.refunds) },
-              { label: 'Net revenue', value: money(data.totals.net) },
-            ].map((card) => (
+            ].map((card, index) => (
               <article
                 key={card.label}
-                className="rounded-2xl border border-border-soft bg-white p-5 shadow-[0_10px_28px_rgba(30,45,74,0.06)]"
+                className={`${PANEL} min-w-0 p-5 ${index === 0 ? 'sm:col-span-2 xl:col-span-1' : ''}`}
               >
                 <p className="m-0 text-xs font-semibold text-muted">{card.label}</p>
-                <p className="mb-0 mt-2 text-[26px] font-semibold tracking-tight text-navy">
+                <p className="mb-0 mt-2 text-[22px] font-semibold tabular-nums tracking-tight text-navy">
                   {card.value}
                 </p>
               </article>
@@ -158,10 +161,10 @@ export function AdminReports() {
                 <table className="w-full min-w-[640px] border-collapse text-left text-sm">
                   <thead>
                     <tr className="bg-surface">
-                      {['Day', 'Reservations', 'Active value', 'Released value', ''].map((h) => (
+                      {['Day', 'Reservations', 'Active value', 'Released value', 'Relative value'].map((h, index) => (
                         <th
                           key={h}
-                          className="border-b border-border-soft px-5 py-3 text-xs font-semibold uppercase tracking-wide text-muted"
+                          className={`border-b border-border-soft px-5 py-3 text-xs font-semibold uppercase tracking-wide text-muted ${index > 0 && index < 4 ? 'text-right' : ''}`}
                         >
                           {h}
                         </th>
@@ -172,13 +175,13 @@ export function AdminReports() {
                     {data.daily.map((row) => (
                       <tr key={row.day} className="border-b border-border-soft last:border-b-0">
                         <td className="px-5 py-3 text-navy">{dateLabel(row.day)}</td>
-                        <td className="px-5 py-3 font-semibold text-navy">{row.reservations}</td>
-                        <td className="px-5 py-3 text-muted">{money(Number(row.booked_total))}</td>
-                        <td className="px-5 py-3 text-muted">{money(Number(row.released_total))}</td>
-                        <td className="w-[40%] px-5 py-3">
+                        <td className="px-5 py-3 text-right font-semibold tabular-nums text-navy">{row.reservations}</td>
+                        <td className="px-5 py-3 text-right tabular-nums text-navy">{money(Number(row.booked_total))}</td>
+                        <td className="px-5 py-3 text-right tabular-nums text-muted">{money(Number(row.released_total))}</td>
+                        <td className="w-[22%] px-5 py-3">
                           <div className="h-2 overflow-hidden rounded-full bg-cream">
                             <div
-                              className={`h-full rounded-full bg-gradient-to-r from-navy to-gold ${widthClass(Number(row.booked_total), maxDaily)}`}
+                              className={`h-full rounded-full bg-navy ${widthClass(Number(row.booked_total), maxDaily)}`}
                             />
                           </div>
                         </td>
@@ -193,16 +196,14 @@ export function AdminReports() {
           <div className="grid gap-6 lg:grid-cols-3">
             <section className={PANEL}>
               <div className="border-b border-border-soft px-5 py-4">
-                <p className={SECTION_LABEL}>Split</p>
-                <h2 className="mb-0 mt-1 text-lg font-semibold text-navy">By booking type</h2>
+                <p className={SECTION_LABEL}>Reservations</p>
+                <h2 className="mb-0 mt-1 text-lg font-semibold text-navy">Booking type</h2>
               </div>
               <ul className="m-0 list-none divide-y divide-border-soft p-0">
                 {data.by_type.map((row) => (
-                  <li key={row.type} className="flex items-center justify-between px-5 py-3.5">
-                    <span className="capitalize text-navy">{row.type}</span>
-                    <span className="text-sm text-muted">
-                      <strong className="text-navy">{row.count}</strong> · active {money(Number(row.total))} · released {money(Number(row.released_total))}
-                    </span>
+                  <li key={row.type} className="px-5 py-4">
+                    <div className="flex items-baseline justify-between gap-3"><strong className="capitalize text-navy">{row.type}</strong><span className="text-sm font-semibold tabular-nums text-navy">{row.count} bookings</span></div>
+                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted"><span>Active value {money(Number(row.total))}</span><span>Released value {money(Number(row.released_total))}</span></div>
                   </li>
                 ))}
                 {!data.by_type.length && <li className="px-5 py-4 text-sm text-muted">No data</li>}
@@ -212,15 +213,13 @@ export function AdminReports() {
             <section className={PANEL}>
               <div className="border-b border-border-soft px-5 py-4">
                 <p className={SECTION_LABEL}>Payments</p>
-                <h2 className="mb-0 mt-1 text-lg font-semibold text-navy">By method</h2>
+                <h2 className="mb-0 mt-1 text-lg font-semibold text-navy">Payment methods</h2>
               </div>
               <ul className="m-0 list-none divide-y divide-border-soft p-0">
                 {data.payments.map((row) => (
-                  <li key={row.payment_method} className="flex items-center justify-between px-5 py-3.5">
-                    <span className="capitalize text-navy">{row.payment_method.replaceAll('_', ' ')}</span>
-                    <span className="text-sm text-muted">
-                      <strong className="text-navy">{row.count}</strong> · {money(Number(row.total))}
-                    </span>
+                  <li key={row.payment_method} className="flex items-baseline justify-between gap-3 px-5 py-4">
+                    <span><strong className="block capitalize text-navy">{row.payment_method.replaceAll('_', ' ')}</strong><span className="mt-1 block text-xs text-muted">{row.count} payments</span></span>
+                    <strong className="text-right text-sm tabular-nums text-navy">{money(Number(row.total))}</strong>
                   </li>
                 ))}
                 {!data.payments.length && <li className="px-5 py-4 text-sm text-muted">No payments</li>}
@@ -252,9 +251,10 @@ export function AdminReports() {
             </section>
           </div>
 
-          <section className={`${PANEL} overflow-x-auto`}>
+          <section className={PANEL}>
             <div className="border-b border-border-soft px-5 py-4"><p className={SECTION_LABEL}>Inventory</p><h2 className="mb-0 mt-1 text-lg font-semibold text-navy">Room category performance</h2></div>
-            <table className="w-full min-w-[560px] text-left text-sm"><thead className="bg-surface text-xs text-muted"><tr>{['Category','Stays','Reserved nights','No-shows','Booked value'].map((name)=><th key={name} className="px-4 py-3">{name}</th>)}</tr></thead><tbody>{data.room_categories.map((row)=><tr key={row.room_type} className="border-t border-border-soft"><td className="px-4 py-3 font-semibold">{row.room_type}</td><td className="px-4 py-3">{row.stays}</td><td className="px-4 py-3">{row.reserved_nights}</td><td className="px-4 py-3">{row.no_shows}</td><td className="px-4 py-3">{money(Number(row.booked_value))}</td></tr>)}</tbody></table>
+            <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-sm"><thead className="bg-surface text-xs text-muted"><tr>{['Category','Stays','Reserved nights','No-shows','Booked value'].map((name,index)=><th key={name} className={`px-4 py-3 font-semibold ${index > 0 ? 'text-right' : ''}`}>{name}</th>)}</tr></thead><tbody>{data.room_categories.map((row)=><tr key={row.room_type} className="border-t border-border-soft"><td className="px-4 py-3 font-semibold text-navy">{row.room_type}</td><td className="px-4 py-3 text-right tabular-nums">{row.stays}</td><td className="px-4 py-3 text-right tabular-nums">{row.reserved_nights}</td><td className="px-4 py-3 text-right tabular-nums">{row.no_shows}</td><td className="px-4 py-3 text-right tabular-nums">{money(Number(row.booked_value))}</td></tr>)}</tbody></table></div>
+            {!data.room_categories.length && <p className="px-5 py-5 text-sm text-muted">No room stays in this range.</p>}
           </section>
           <section className="grid gap-4 sm:grid-cols-2">
             <div className={`${PANEL} p-5`}><p className={SECTION_LABEL}>Restaurant service dates</p><h2 className="mb-4 mt-1 text-lg font-semibold text-navy">Dining operations</h2><p className="text-sm text-muted">{data.dining_operations.bookings} bookings · {data.dining_operations.covers} covers · {data.dining_operations.no_shows} no-shows · {data.dining_operations.unassigned} provisional assignments</p></div>
@@ -263,19 +263,17 @@ export function AdminReports() {
 
           <section className={PANEL}>
             <div className="border-b border-border-soft px-5 py-4">
-              <p className={SECTION_LABEL}>Outcomes</p>
-              <h2 className="mb-0 mt-1 text-lg font-semibold text-navy">Status mix</h2>
+              <p className={SECTION_LABEL}>Reservation lifecycle</p>
+              <h2 className="mb-0 mt-1 text-lg font-semibold text-navy">Status breakdown</h2>
             </div>
-            <div className="flex flex-wrap gap-3 px-5 py-5">
+            <div className="grid gap-x-8 gap-y-4 px-5 py-5 sm:grid-cols-2 lg:grid-cols-3">
               {data.by_status.map((row) => (
-                <span
-                  key={row.status}
-                  className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold capitalize text-navy"
-                >
-                  {row.status.replaceAll('_', ' ')} · {row.count}
-                </span>
+                <div key={row.status}>
+                  <div className="mb-2 flex items-center justify-between gap-3 text-sm"><span className="capitalize text-navy">{row.status.replaceAll('_', ' ')}</span><strong className="tabular-nums text-navy">{row.count}</strong></div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-surface"><div className={`h-full rounded-full bg-navy ${widthClass(row.count, maxStatus)}`} /></div>
+                </div>
               ))}
-              {!data.by_status.length && <span className="text-sm text-muted">No data</span>}
+              {!data.by_status.length && <span className="text-sm text-muted">No reservations in this range.</span>}
             </div>
           </section>
         </>

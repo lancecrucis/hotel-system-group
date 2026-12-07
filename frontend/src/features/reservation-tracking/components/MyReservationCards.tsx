@@ -19,6 +19,14 @@ import { dateLabel, money } from '../../../utils/format';
 import type { HistoryStageId } from './ReservationStatusHistory';
 import { roomImage } from '../../hotel-reservations/pages/Rooms';
 
+const cancellationReasons = [
+  'Guest changed travel plans',
+  'Found another property',
+  'Dates no longer work',
+  'Booked by mistake',
+  'Other',
+] as const;
+
 function displayTime(value: string) {
   const [hours, minutes] = value.split(':').map(Number);
   const period = hours >= 12 ? 'PM' : 'AM';
@@ -82,6 +90,7 @@ export function MyReservationCards({
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [cancelError, setCancelError] = useState('');
+  const [refundNotice, setRefundNotice] = useState(false);
 
   async function submitCancel(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -89,9 +98,13 @@ export function MyReservationCards({
     setBusy(true);
     setCancelError('');
     try {
-      await api(`/reservations/${cancelling.id}/status`, send('PATCH', { status: 'cancelled', reason: reason.trim() }));
+      const fields = new FormData(event.currentTarget);
+      const selectedReason = String(fields.get('cancellation_reason') || reason).trim();
+      const finalReason = selectedReason === 'Other' ? String(fields.get('other_reason') || '').trim() : selectedReason;
+      await api(`/reservations/${cancelling.id}/status`, send('PATCH', { status: 'cancelled', reason: finalReason }));
       setCancelling(null);
       setReason('');
+      setRefundNotice(true);
       onCancelled?.();
     } catch (error) {
       setCancelError((error as Error).message);
@@ -299,18 +312,12 @@ export function MyReservationCards({
               Cancel reservation {cancelling.reservation_reference}? This cannot be undone.
             </p>
             {cancelling.reservation_type === 'hotel' && <p className="m-0 rounded-lg border border-gold/30 bg-cream px-3 py-2.5 text-xs leading-relaxed text-navy">Cancel by {cancelling.hotel?.cancellation_cutoff ? new Date(cancelling.hotel.cancellation_cutoff).toLocaleString('en-PH',{timeZone:'Asia/Manila'})+' (Manila)' : 'the cutoff stated in your booking terms'} for a full return. Later cancellations and no-shows retain up to one night’s room rate. Track eligible returns in your reservation.</p>}
-            <label className="flex flex-col gap-1.5 text-sm font-semibold text-navy">
-              Cancellation reason
-              <textarea
-                className="min-h-11 w-full rounded-lg border border-border bg-white px-3.5 py-2 text-sm text-ink placeholder:text-muted/70 focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
-                name="reason"
-                required
-                maxLength={1000}
-                rows={3}
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-              />
-            </label>
+            <p className="m-0 rounded-lg border border-border-soft bg-surface px-3 py-2.5 text-xs leading-relaxed text-muted">Eligible refunds are reviewed by the staff and may take up to 24 hours to process. The return will use the original payment method.</p>
+            <fieldset className="grid gap-2">
+              <legend className="text-sm font-semibold text-navy">Cancellation reason</legend>
+              {cancellationReasons.map((option) => <label key={option} className="!flex !flex-row items-center gap-3 rounded-lg border border-border-soft bg-surface px-3 py-2.5 text-sm font-normal text-navy"><input type="radio" name="cancellation_reason" value={option} required checked={reason === option} onChange={(event) => setReason(event.target.value)} />{option}</label>)}
+              {reason === 'Other' && <label className="booking-field">Tell us more<textarea name="other_reason" required minLength={3} maxLength={1000} placeholder="Briefly explain the cancellation." /></label>}
+            </fieldset>
             <div className="flex flex-wrap justify-end gap-2.5">
               <Button
                 type="button"
@@ -331,6 +338,16 @@ export function MyReservationCards({
           </form>
         </Modal>
       )}
+      {refundNotice && <Modal title="Cancellation received" onClose={() => setRefundNotice(false)}>
+        <div className="space-y-4">
+          <p className="m-0 text-sm leading-relaxed text-navy">Your reservation has been cancelled.</p>
+          <div className="rounded-xl border border-gold/35 bg-gold/10 p-4 text-sm leading-relaxed text-navy">
+            <strong className="block">Refund review</strong>
+            <span className="mt-1 block">If your booking qualifies for a refund, staff will review it and process it within up to 24 hours. The funds will be returned through the original payment method.</span>
+          </div>
+          <Button type="button" className="w-full" onClick={() => setRefundNotice(false)}>I understand</Button>
+        </div>
+      </Modal>}
     </section>
   );
 }

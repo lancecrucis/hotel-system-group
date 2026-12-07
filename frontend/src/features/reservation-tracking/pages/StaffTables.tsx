@@ -1,13 +1,13 @@
 import { Button } from '@/components/ui/button';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LayoutGrid, MapPin, Plus, Search, Users } from 'lucide-react';
+import { MapPin, Plus, Search, Users } from 'lucide-react';
 import { useQuery } from '../../../hooks/useQuery';
 import { useAuth } from '../../../app/providers/AuthContext';
 import type { DiningTable, LocationCategory, Reservation } from '../../../types/models';
 import { LOCATION_LABELS, tableDisplayLabel } from '../../../types/models';
-import { ErrorBox, Loading, Empty, Badge } from '../../../components/ui/common';
-import { SECTION_LABEL, PANEL } from '../../../lib/ui';
+import { ErrorBox, Loading, Empty } from '../../../components/ui/common';
+import { PANEL } from '../../../lib/ui';
 import { ReservationTable } from '../components/ReservationTable';
 import { Tables } from '../../restaurant-reservations/pages/Tables';
 import { dateLabel } from '../../../utils/format';
@@ -95,33 +95,35 @@ export function StaffTables() {
     .sort((a, b) => (a.restaurant!.start_time || '').localeCompare(b.restaurant!.start_time || ''));
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-7">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className={SECTION_LABEL}>Restaurant</p>
-          <h1 className="mb-2 mt-2 text-[32px] font-semibold tracking-tight text-navy">
-            Restaurant tables
+          <h1 className="mb-2 mt-0 text-[30px] font-semibold tracking-tight text-navy">
+            Tables
           </h1>
           <p className="m-0 max-w-[520px] text-sm text-muted">
-            Live floor occupancy, today’s bookings, and table inventory.
+            See today’s floor and manage table availability.
             {dashboard.data ? ` · ${dateLabel(today)}` : ''}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button asChild><Link to="/walk-in"><Plus size={16} />Walk-in table</Link></Button>
+          <Button asChild size="sm"><Link to="/walk-in"><Plus size={15} />New reservation</Link></Button>
           {(user?.role === 'restaurant_staff' || user?.role === 'admin') && <Button
             type="button"
+            size="sm"
             variant="outline"
+            aria-expanded={showInventory}
+            aria-controls="table-inventory"
             onClick={() => setShowInventory((v) => !v)}
           >
-            {showInventory ? 'Hide inventory' : 'Manage inventory'}
+            {showInventory ? 'Close table setup' : 'Table setup'}
           </Button>}
         </div>
       </header>
 
       <ErrorBox message={tablesQuery.error || bookings.error || dashboard.error} />
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-border-soft bg-white md:grid-cols-4" aria-label="Table overview">
         {[
           { label: 'Active tables', value: counts.total },
           { label: 'Available', value: counts.free },
@@ -130,10 +132,10 @@ export function StaffTables() {
         ].map((c) => (
           <span
             key={c.label}
-            className="rounded-2xl border border-border-soft bg-white p-5 shadow-[0_10px_28px_rgba(30,45,74,0.06)]"
+            className="border-b border-border-soft px-4 py-3 last:border-b-0 max-md:odd:border-r md:border-b-0 md:border-r md:last:border-r-0"
           >
             <span className="block text-xs font-semibold text-muted">{c.label}</span>
-            <strong className="mt-2 block text-[28px] font-normal text-navy">{c.value}</strong>
+            <strong className="mt-1 block text-2xl font-semibold tabular-nums text-navy">{c.value}</strong>
           </span>
         ))}
       </div>
@@ -141,10 +143,9 @@ export function StaffTables() {
       <section>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className={SECTION_LABEL}>Floor</p>
-            <h2 className="mb-0 mt-1.5 text-xl font-semibold text-navy">Table status</h2>
+            <h2 className="m-0 text-lg font-semibold text-navy">Floor status</h2>
           </div>
-          <label className="flex min-h-10 w-full max-w-[260px] items-center gap-2 rounded-lg border border-border bg-white px-3">
+          <label className="flex min-h-10 w-full max-w-[260px] items-center gap-2 rounded-lg border border-border bg-white px-3 focus-within:border-navy focus-within:ring-2 focus-within:ring-navy/15">
             <Search size={15} className="text-muted" aria-hidden="true" />
             <input
               className="min-h-9 w-full border-0 bg-transparent text-sm text-navy outline-none"
@@ -161,7 +162,7 @@ export function StaffTables() {
         ) : filtered.length === 0 ? (
           <Empty title="No tables match" />
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {filtered.map((table) => {
               const occ = occupancyByTable.get(table.id) ?? 'free';
               const booking = todayBookings.find(
@@ -173,22 +174,17 @@ export function StaffTables() {
               return (
                 <article
                   key={table.id}
-                  className="rounded-xl border border-border-soft bg-white p-4 shadow-[0_8px_20px_rgba(30,45,74,0.05)]"
+                  className="rounded-xl border border-border-soft bg-white p-4"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="grid h-10 w-10 place-items-center rounded-lg bg-cream text-gold">
-                      <LayoutGrid size={18} aria-hidden="true" />
-                    </span>
+                    <strong className="text-sm font-semibold text-navy">{tableDisplayLabel(table) || table.name}</strong>
                     <span
-                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${tone[occ]}`}
+                      className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${tone[occ]}`}
                     >
                       {statusLabel[occ]}
                     </span>
                   </div>
-                  <h3 className="mb-1 mt-3 text-sm font-semibold text-navy">
-                    {tableDisplayLabel(table) || table.name}
-                  </h3>
-                  <p className="m-0 flex items-center gap-1 text-xs text-muted">
+                  <p className="mb-0 mt-3 flex items-center gap-1 text-xs text-muted">
                     <MapPin size={12} /> {LOCATION_LABELS[table.location_category as LocationCategory]}
                   </p>
                   <p className="mb-0 mt-1 flex items-center gap-1 text-xs text-muted">
@@ -213,8 +209,7 @@ export function StaffTables() {
 
       <section>
         <div className="mb-4">
-          <p className={SECTION_LABEL}>Bookings</p>
-          <h2 className="mb-0 mt-1.5 text-xl font-semibold text-navy">Today’s reservations</h2>
+          <h2 className="m-0 text-lg font-semibold text-navy">Today’s reservations</h2>
         </div>
         <div className={PANEL}>
           {bookings.loading && !bookings.data ? (
@@ -236,15 +231,14 @@ export function StaffTables() {
       </section>
 
       {showInventory && (
-        <section>
+        <section id="table-inventory">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
-              <p className={SECTION_LABEL}>Inventory</p>
-              <h2 className="mb-0 mt-1.5 text-xl font-semibold text-navy">Table setup</h2>
+              <h2 className="m-0 text-lg font-semibold text-navy">Table setup</h2>
             </div>
-            <Badge status="active" />
+            <span className="text-xs text-muted">Add, edit, or disable tables</span>
           </div>
-          <Tables />
+          <Tables embedded />
         </section>
       )}
     </div>

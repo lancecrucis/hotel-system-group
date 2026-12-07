@@ -70,6 +70,10 @@ function navFor(role: string): NavSection[] {
         items: [
           { to: '/overview', label: 'Dashboard', icon: LayoutDashboard, end: true },
           { to: '/reservations', label: 'Reservations', icon: ClipboardList },
+          { to: '/restaurant/arrivals', label: 'Expected guests', icon: CalendarCheck2 },
+          { to: '/restaurant/seating', label: 'Ready to seat', icon: Users },
+          { to: '/restaurant/checkout', label: 'Checkout & payment', icon: CreditCard },
+          { to: '/restaurant/completed', label: 'Completed visits', icon: History },
           { to: '/staff/tables', label: 'Tables', icon: LayoutGrid },
           { to: '/walk-in', label: 'New reservation', icon: CalendarCheck2 },
         ],
@@ -88,7 +92,7 @@ function navFor(role: string): NavSection[] {
 
 const deskLabel = (role: string) =>
   role === 'admin'
-    ? 'Business oversight'
+    ? 'Administrator'
     : role === 'restaurant_staff'
       ? 'Restaurant desk'
       : 'Hotel front desk';

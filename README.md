@@ -113,9 +113,10 @@ These are also shown on the sign-in page.
 
 | Who | Email | Password |
 | --- | --- | --- |
-| Customer | `guest@example.com` | `Prototype123!` |
-| Reception staff | `staff@example.com` | `Prototype123!` |
-| Administrator | `admin@example.com` | `Prototype123!` |
+| Guest (Lance Crucis) | `lance.crucis@laillustrada.test` | `Prototype123!` |
+| Reception staff | `hotel@laillustrada.test` | `Prototype123!` |
+| Restaurant staff | `restaurant@laillustrada.test` | `Prototype123!` |
+| Administrator | `admin@laillustrada.test` | `Prototype123!` |
 
 Use these only on your own machine with the demo data.
 

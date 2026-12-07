@@ -1,5 +1,4 @@
-import { DailyClose } from './features/admin/pages/DailyClose';
-import { AdminPrivacy } from './features/admin/pages/AdminPrivacy';
+import { lazy, Suspense } from 'react';
 import { Button } from '@/components/ui/button';
 import { RoomCheckout } from './features/hotel-reservations/components/RoomDetailsModal';
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, Link } from 'react-router-dom';
@@ -20,10 +19,10 @@ import { Reservations } from './features/reservation-tracking/pages/Reservations
 import { ReservationDetail } from './features/reservation-tracking/pages/ReservationDetail';
 import { Dashboard } from './features/reservation-tracking/pages/Dashboard';
 import { StaffTables } from './features/reservation-tracking/pages/StaffTables';
+import { RestaurantQueue } from './features/reservation-tracking/pages/RestaurantQueue';
 import { StaffTransactions } from './features/reservation-tracking/pages/StaffTransactions';
 import { StaffActivity } from './features/reservation-tracking/pages/StaffActivity';
 import { WalkInReservation } from './features/reservation-tracking/pages/WalkInReservation';
-import { AdminDashboard } from './features/admin/pages/AdminDashboard';
 import { AdminReports } from './features/admin/pages/AdminReports';
 import { AdminRooms } from './features/admin/pages/AdminRooms';
 import { AdminMonitor } from './features/admin/pages/AdminMonitor';
@@ -31,6 +30,8 @@ import { AdminTeam } from './features/admin/pages/AdminTeam';
 import { AdminSettings } from './features/admin/pages/AdminSettings';
 import { AdminActivity } from './features/admin/pages/AdminActivity';
 import { Landing } from './features/landing/pages/Landing';
+
+const AdminDashboard = lazy(() => import('./features/admin/pages/AdminDashboard').then((module) => ({ default: module.AdminDashboard })));
 
 function Guard({ staff = false, admin = false }: { staff?: boolean; admin?: boolean }) {
   const { user } = useAuth(),
@@ -134,6 +135,7 @@ function AppRoutes() {
           <Route path="walk-in" element={<WalkInReservation />} />
           <Route path="staff/rooms" element={<Navigate to="/reservations" replace />} />
           <Route path="staff/tables" element={<StaffTables />} />
+          <Route path="restaurant/:queue" element={<RestaurantQueue />} />
           {/* Keep old customer-page links working by forwarding to guest-aware reservation search. */}
           <Route path="staff/customers" element={<Navigate to="/reservations" replace />} />
           <Route path="staff/transactions" element={<StaffTransactions />} />
@@ -144,8 +146,8 @@ function AppRoutes() {
 
         {/* Admin business oversight */}
         <Route element={<Guard admin />}>
-          <Route path="admin" element={<DailyClose />} />
-          <Route path="admin/business" element={<AdminDashboard />} />
+          <Route path="admin" element={<Suspense fallback={<Loading />}><AdminDashboard /></Suspense>} />
+          <Route path="admin/business" element={<Navigate to="/admin" replace />} />
           <Route path="admin/reports" element={<AdminReports />} />
           <Route path="admin/rooms" element={<AdminRooms />} />
           <Route path="admin/monitor" element={<AdminMonitor />} />
@@ -153,7 +155,6 @@ function AppRoutes() {
           <Route path="admin/announcements" element={<Navigate to="/admin" replace />} />
           <Route path="admin/complaints" element={<Navigate to="/admin" replace />} />
           <Route path="admin/activity" element={<AdminActivity />} />
-          <Route path="admin/privacy" element={<AdminPrivacy />} />
           <Route path="admin/settings" element={<AdminSettings />} />
         </Route>
 

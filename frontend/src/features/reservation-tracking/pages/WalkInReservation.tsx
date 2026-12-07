@@ -36,7 +36,6 @@ export function WalkInReservation() {
   const [time, setTime] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [benefitKind,setBenefitKind]=useState('');
 
   const roomParams = new URLSearchParams({ check_in: checkIn, check_out: checkOut, guests });
   const rooms = useQuery<{ rooms: Room[]; room_types: string[] }>(`/hotel/rooms?${roomParams}`);
@@ -84,10 +83,7 @@ export function WalkInReservation() {
               check_in: checkIn,
               check_out: checkOut,
               guest_count: Number(guests),
-              benefit:benefitKind?{kind:benefitKind,eligible_count:Number(contact.eligible_count),
-                external_reference:String(contact.benefit_pos_reference),tax_amount:Number(contact.benefit_tax),
-                service_fee_amount:Number(contact.benefit_service),discount_amount:Number(contact.benefit_discount),
-                vat_exempt_amount:Number(contact.benefit_vat_exempt)}:undefined,
+              guarantee_reason: 'Guest will pay at the property',
             }
           : {
               ...contact,
@@ -275,26 +271,6 @@ export function WalkInReservation() {
               <textarea className="!min-h-24 !rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" name="special_requests" rows={3} placeholder="Accessibility needs, arrival notes, dietary requests…" disabled={busy} />
             </label>
           </section>
-          {type === 'hotel' && <section className={`${PANEL} bg-surface p-6 max-[500px]:p-4`}>
-            <h2 className="mb-4 text-lg font-semibold text-navy">Payment and benefits</h2>
-            <label className="booking-field text-muted">Reason for payment at the property
-              <input name="guarantee_reason" required maxLength={300} placeholder="For example, guest checking in at reception" />
-            </label>
-            <div className="mt-5 border-t border-border-soft pt-4">
-              <p className="mb-3 text-sm text-muted">If a senior or PWD benefit applies, verify the guest and enter the amounts from the authorized POS. Keep ID evidence and the tax invoice in the POS.</p>
-              <label className="booking-field text-muted">Verified statutory benefit
-                <select value={benefitKind} onChange={(e) => setBenefitKind(e.target.value)}><option value="">None</option><option value="senior">Senior citizen</option><option value="pwd">Person with disability</option></select>
-              </label>
-              {benefitKind && <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <label className="booking-field text-muted">Eligible guests<input required name="eligible_count" type="number" min="1" max={guests} defaultValue="1" /></label>
-                <label className="booking-field text-muted">Authorized POS reference<input required name="benefit_pos_reference" minLength={3} maxLength={100} /></label>
-                <label className="booking-field text-muted">Tax amount (PHP)<input required name="benefit_tax" type="number" min="0" step="0.01" /></label>
-                <label className="booking-field text-muted">Service charge (PHP)<input required name="benefit_service" type="number" min="0" step="0.01" /></label>
-                <label className="booking-field text-muted">Statutory discount (PHP)<input required name="benefit_discount" type="number" min="0.01" step="0.01" /></label>
-                <label className="booking-field text-muted">VAT exemption (PHP)<input required name="benefit_vat_exempt" type="number" min="0" step="0.01" /></label>
-              </div>}
-            </div>
-          </section>}
         </div>
 
         <aside className={`${PANEL} sticky top-[168px] bg-surface p-6 max-[900px]:static max-[500px]:p-4`}>

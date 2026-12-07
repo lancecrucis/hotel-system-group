@@ -9,10 +9,6 @@ import type { User as UserModel } from '../../../types/models';
 import { ErrorBox, Success, PageHeader } from '../../../components/ui/common';
 import { SECTION_LABEL } from '../../../lib/ui';
 import { day } from '../../../utils/format';
-import { timestamp } from '../../../utils/format';
-import { useQuery } from '../../../hooks/useQuery';
-
-type PrivacyRequest={id:string;request_reference:string;request_type:string;details:string;status:string;response_note:string|null;created_at:string};
 
 const ROLE_LABEL: Record<string, string> = {
   admin: 'Administrator',
@@ -32,18 +28,6 @@ export function Profile() {
   const [busy, setBusy] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
-  const privacy=useQuery<{requests:PrivacyRequest[]}>('/auth/privacy-requests');
-  const [privacyBusy,setPrivacyBusy]=useState(false);
-
-  async function submitPrivacy(event:FormEvent<HTMLFormElement>){
-    event.preventDefault();setPrivacyBusy(true);setError('');setMessage('');
-    const formElement=event.currentTarget;
-    try{const form=new FormData(formElement);
-      await api('/auth/privacy-requests',send('POST',{request_type:form.get('request_type'),details:form.get('details')}));
-      formElement.reset();privacy.reload();setMessage('Privacy request sent. You can track it below.');
-    }catch(cause){setError((cause as Error).message);}finally{setPrivacyBusy(false);}
-  }
-
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(e.currentTarget));
@@ -285,22 +269,6 @@ export function Profile() {
               </Button>
             </div>
           </form>
-        </section>}
-        {!isStaff && <section className="rounded-2xl border border-border-soft bg-white p-6 shadow-[0_10px_28px_rgba(30,45,74,0.06)] max-[500px]:p-4">
-          <h3 className="mb-2 text-lg font-semibold text-navy">Your data requests</h3>
-          <p className="mb-4 text-sm text-muted">Request access, a correction, erasure review, or an objection to processing. An erasure request is reviewed against booking and record-keeping duties; it does not instantly delete transaction history. Do not enter ID numbers or medical details here.</p>
-          <form className="grid gap-3" onSubmit={submitPrivacy}>
-            <label className="booking-field">Request type<select required name="request_type"><option value="access">Access to my data</option><option value="correction">Correct my data</option><option value="erasure">Review erasure</option><option value="objection">Object to processing</option></select></label>
-            <label className="booking-field">What do you need?<textarea required minLength={10} maxLength={1000} name="details" placeholder="Describe the records or correction you are asking about."/></label>
-            <Button disabled={privacyBusy}>{privacyBusy?'Sending…':'Send request'}</Button>
-          </form>
-          <div className="mt-6 border-t border-border-soft pt-4"><h4 className="mb-2 font-semibold text-navy">Request history</h4>
-            <ErrorBox message={privacy.error}/>
-            {privacy.data?.requests.length ? <ul className="space-y-3">{privacy.data.requests.map(item=><li key={item.id} className="rounded-lg border border-border-soft p-3 text-sm">
-              <div className="flex flex-wrap justify-between gap-2"><strong>{item.request_reference} · {item.request_type}</strong><span>{item.status.replace('_',' ')} · {timestamp(item.created_at)}</span></div>
-              <p className="mt-2">{item.details}</p>{item.response_note&&<p className="mt-2 rounded-lg bg-surface p-3"><strong>Response:</strong> {item.response_note}</p>}
-            </li>)}</ul>:<p className="text-sm text-muted">No requests yet.</p>}
-          </div>
         </section>}
       </div>
     </>

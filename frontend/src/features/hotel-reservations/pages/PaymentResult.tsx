@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, Clock3, Loader2, RotateCw, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock3, Loader2, RotateCw } from 'lucide-react';
 import { ErrorBox, Loading } from '../../../components/ui/common';
 import { useQuery } from '../../../hooks/useQuery';
 import { Button } from '@/components/ui/button';
@@ -26,10 +26,7 @@ type PaymentResultData = {
   };
 };
 
-/**
- * Landing page after Xendit checkout: a confirmation popup over the site that
- * reconciles the session with Xendit (auto-books on success) and links to the reservation.
- */
+/** Landing page after checkout; reconciles the payment session and reservation. */
 export function PaymentResult() {
   const [params] = useSearchParams();
   const reference = (params.get('reference') ?? '').trim();
@@ -45,16 +42,16 @@ export function PaymentResult() {
   const failed = !returned && !paid && !pending && Boolean(payment);
 
   return (
-    <div className="mx-auto flex justify-center py-6">
+    <main className="mx-auto flex max-w-5xl justify-center px-4 py-8 sm:py-12">
       <div
         role="region"
         aria-label="Payment status"
-        className="w-full max-w-[520px] overflow-hidden rounded-2xl border border-border bg-white shadow-[0_30px_90px_rgba(18,26,44,.45)]"
+        className="w-full max-w-[600px] overflow-hidden rounded-2xl border border-border-soft bg-white shadow-[0_10px_28px_rgba(30,45,74,0.06)]"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-border bg-surface px-6 py-5">
+        <div className="border-b border-border-soft px-5 py-5 sm:px-8">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold m-0">Reservation payment</p>
-            <h1 className="m-0 mt-1 font-sans text-xl font-semibold text-navy">
+            <h1 className="m-0 mt-2 font-sans text-[28px] font-semibold tracking-tight text-navy">
               {returned ? 'Payment received after release' : paid ? 'Booking confirmed' : pending ? 'Confirming your payment' : failed ? 'Payment not completed' : 'Reservation payment'}
             </h1>
             {reservation && (
@@ -64,12 +61,9 @@ export function PaymentResult() {
               </p>
             )}
           </div>
-          <Button asChild size="iconSm" variant="ghost" className="shrink-0">
-            <Link to="/rooms" aria-label="Close"><X size={18} /></Link>
-          </Button>
         </div>
 
-        <div className="px-6 py-6">
+        <div className="px-5 py-6 sm:px-8 sm:py-8">
           {!reference ? (
             <div className="flex flex-col items-center gap-3 text-center">
               <ErrorBox message="Missing reservation reference." />
@@ -82,45 +76,44 @@ export function PaymentResult() {
               <ErrorBox message={query.error} />
 
               {paid && (
-                <div className="flex flex-col items-center gap-3 text-center" role="status">
-                  <span className="grid h-16 w-16 place-items-center rounded-full bg-success text-white">
-                    <CheckCircle2 size={32} />
+                <div className="space-y-5" role="status">
+                  <span className="grid h-12 w-12 place-items-center rounded-full bg-success-bg text-success">
+                    <CheckCircle2 size={26} aria-hidden="true" />
                   </span>
-                  <h2 className="m-0 font-sans text-2xl font-semibold text-navy">Your room is booked!</h2>
                   <p className="m-0 text-sm leading-relaxed text-muted">
                     We received <strong className="text-navy">{money(payment.amount)}</strong>
                     {payment.channel ? ` via ${payment.channel.toUpperCase()}` : ''} and your reservation is confirmed.
                     A confirmation was sent to your email.
                   </p>
                   {reservation && (
-                    <dl className="m-0 w-full rounded-xl border border-border bg-surface p-4 text-left text-xs">
-                      <div className="flex justify-between gap-3 py-1">
+                    <dl className="m-0 w-full divide-y divide-border-soft rounded-xl border border-border-soft bg-surface px-4 py-1 text-sm">
+                      <div className="flex justify-between gap-3 py-3">
                         <dt className="text-muted">Stay</dt>
                         <dd className="m-0 text-right font-semibold text-navy">
                           {dateLabel(reservation.check_in)} – {dateLabel(reservation.check_out)}
                         </dd>
                       </div>
-                      <div className="flex justify-between gap-3 py-1">
+                      <div className="flex justify-between gap-3 py-3">
                         <dt className="text-muted">Guests</dt>
                         <dd className="m-0 font-semibold text-navy">{reservation.guest_count}</dd>
                       </div>
-                      <div className="flex justify-between gap-3 py-1">
+                      <div className="flex justify-between gap-3 py-3">
                         <dt className="text-muted">Booking reference</dt>
                         <dd className="m-0 font-semibold text-navy">{reservation.reference}</dd>
                       </div>
-                      <div className="flex justify-between gap-3 py-1">
+                      <div className="flex justify-between gap-3 py-3">
                         <dt className="text-muted">Amount paid</dt>
                         <dd className="m-0 font-semibold text-navy">{money(payment.amount)}</dd>
                       </div>
-                      <div className="flex justify-between gap-3 py-1">
+                      <div className="flex justify-between gap-3 py-3">
                         <dt className="text-muted">Remaining at property</dt>
                         <dd className="m-0 font-semibold text-navy">{money(Math.max(0, Number(reservation.total_amount) - Number(payment.amount)))}</dd>
                       </div>
                     </dl>
                   )}
-                  <div className="mt-1 flex w-full flex-col gap-2.5">
-                    <Button asChild variant="secondary" className="w-full"><Link to={`/reservations/${reservation?.id ?? ''}`}>View my reservation</Link></Button>
-                    <Button asChild variant="outline" className="w-full"><Link to="/rooms">Back to rooms</Link></Button>
+                  <div className="flex flex-wrap gap-3 border-t border-border-soft pt-5">
+                    <Button asChild><Link to={`/reservations/${reservation?.id ?? ''}`}>View my reservation</Link></Button>
+                    <Button asChild variant="outline"><Link to="/rooms">Back to rooms</Link></Button>
                   </div>
                 </div>
               )}
@@ -172,6 +165,6 @@ export function PaymentResult() {
           )}
         </div>
       </div>
-    </div>
+    </main>
   );
 }

@@ -65,7 +65,7 @@ export function DiningSearch({compact=false}:{compact?:boolean}) {
     <ErrorBox message={error || availability.error}/>
     <fieldset className="my-4"><legend className="mb-2 font-semibold">Available seating times</legend>
       {availability.loading ? <p role="status">Checking tables…</p> : <div className="flex flex-wrap gap-2">
-        {slots.filter(slot=>slot.available).map(slot=><Button key={slot.start_time} type="button" size="sm" aria-pressed={slot.start_time===time} variant={slot.start_time===time?'default':'outline'} onClick={()=>change('time',slot.start_time)}>{seatingTime(slot.start_time)}</Button>)}
+        {slots.map(slot=><Button key={slot.start_time} type="button" size="sm" disabled={!slot.available} aria-pressed={slot.available && slot.start_time===time} variant={slot.start_time===time && slot.available?'default':'outline'} onClick={()=>change('time',slot.start_time)}>{seatingTime(slot.start_time)}{!slot.available && ' · Full'}</Button>)}
         {!availability.error && !slots.some(slot=>slot.available) && <p>There are no tables for this party on this date. Try another day.</p>}
         {time && !selected && <p className="w-full">Your selected time is unavailable. Choose another seating.</p>}
       </div>}

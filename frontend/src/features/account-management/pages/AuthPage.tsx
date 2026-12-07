@@ -250,7 +250,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                     className="min-h-8 justify-start rounded px-2 text-left text-navy"
                     role="menuitem"
                     onClick={() => {
-                      setEmail(`${role}@example.com`);
+                      setEmail({ guest: 'lance.crucis@laillustrada.test', hotel: 'hotel@laillustrada.test', restaurant: 'restaurant@laillustrada.test', admin: 'admin@laillustrada.test' }[role]);
                       setPassword('Prototype123!');
                       setError('');
                       setDemoOpen(false);

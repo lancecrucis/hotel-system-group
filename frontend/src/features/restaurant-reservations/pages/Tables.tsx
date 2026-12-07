@@ -34,7 +34,7 @@ function tableLabel(table: DiningTable) {
   return `Table ${number} · ${area}`;
 }
 
-export function Tables() {
+export function Tables({ embedded = false }: { embedded?: boolean }) {
   const query = useQuery<{ tables: DiningTable[] }>('/restaurant/tables');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -120,7 +120,7 @@ export function Tables() {
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        {!embedded && <div>
           <p className="mb-2 text-sm font-medium text-[#5a6578]">Restaurant floor</p>
           <h1 className="m-0 font-sans text-[34px] font-normal leading-tight tracking-[-.03em] text-[#1e2d4a] max-[650px]:text-[29px]">
             Table management
@@ -128,11 +128,12 @@ export function Tables() {
           <p className="mb-0 mt-2 max-w-[560px] text-sm leading-relaxed text-[#5a6578]">
             Organize dining tables by location, keep table numbers clear for guests, and control which tables accept bookings.
           </p>
-        </div>
+        </div>}
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm text-[#5a6578]">{activeCount} active · {totalSeats} seats</span>
           <Button
             type="button"
+            size="sm"
             disabled={busy}
             onClick={() => { setDraft({ ...EMPTY_DRAFT }); setError(''); setMessage(''); }}
           >
@@ -144,7 +145,7 @@ export function Tables() {
       <ErrorBox message={query.error || error} />
       <Success message={message} />
 
-      <section className="rounded-xl border border-[#d4c4b0] bg-[#faf9f7] p-4 shadow-[0_8px_24px_rgba(84,34,14,.055)]" aria-label="Table filters">
+      <section className="rounded-xl border border-border-soft bg-white p-4" aria-label="Table filters">
         <div className="flex flex-wrap items-center gap-3">
           <label className="relative min-w-[220px] flex-1">
             <span className="sr-only">Search tables</span>
@@ -165,7 +166,7 @@ export function Tables() {
                 variant={filter === key ? 'default' : 'outline'}
                 role="radio"
                 aria-checked={filter === key}
-                className={`rounded-full ${filter === key ? '' : 'text-muted hover:border-navy/40'}`}
+                className={filter === key ? '' : 'text-muted hover:border-navy/40'}
                 onClick={() => setFilter(key)}
               >
                 {key === 'all' ? 'All locations' : LOCATION_LABELS[key]}
@@ -324,12 +325,12 @@ export function Tables() {
                         {table.active ? 'Active' : 'Offline'}
                       </Badge>
                     </div>
-                    <div className="mt-4 flex gap-2">
+                    <div className="mt-4 flex flex-wrap gap-2 border-t border-border-soft pt-3">
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="flex-1"
+                        className="min-w-20"
                         disabled={busy}
                         onClick={() => {
                           setDraft({
@@ -350,7 +351,7 @@ export function Tables() {
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="flex-1 text-muted"
+                        className="min-w-20 text-muted"
                         disabled={busy}
                         onClick={() => void toggleActive(table)}
                       >

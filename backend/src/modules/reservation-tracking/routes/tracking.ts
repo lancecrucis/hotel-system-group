@@ -210,6 +210,7 @@ trackingRouter.patch(
       await c.query('INSERT INTO hotel_room_assignments(reservation_id,room_id,assigned_by,reason) VALUES($1,$2,$3,$4)',[id,room.id,req.user!.id,data.reason]);
       if (r.status==='checked_in' && stay.room_id) await c.query("UPDATE rooms SET status='needs_preparation',housekeeping_status='dirty',housekeeping_updated_at=now() WHERE id=$1",[stay.room_id]);
       await c.query('UPDATE hotel_reservations SET room_id=$1,inventory_room_id=$1 WHERE reservation_id=$2',[room.id,id]);
+      await c.query('INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason,changed_by) VALUES($1,$2,$3,$4,$5)',[id,r.status,'room_assigned',`Room ${room.room_number} assigned.`,req.user!.id]);
       await notifyGuest(c,r,r.status==='checked_in'?'Room changed during your stay':'Room assigned',`Your ${stay.room_type} room assignment is ${room.room_number}.`);
       await audit(c,req.user!.id,'assign_room','reservation',id,`${r.reservation_reference}: assigned room ${room.room_number}. ${data.reason}`);
       return {room_id:room.id,room_number:room.room_number,unchanged:false};
@@ -257,6 +258,7 @@ trackingRouter.post(
       if(!stay.room_id) throw new HttpError(409,'Reception must assign a room before requesting an extension.');
       const requested=(await c.query("SELECT ($1::date+$2::time+$3::int*interval '1 hour') AS until",[stay.check_out,stay.check_out_time,roundedHours])).rows[0].until;
       const inserted=await c.query("INSERT INTO late_checkout_requests(reservation_id,requested_hours,requested_until,requested_by,note) VALUES($1,$2,$3,$4,$5) RETURNING *",[id,roundedHours,requested,req.user!.id,`Requested ${roundedHours} additional hour(s).`]);
+      await c.query('INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason,changed_by) VALUES($1,$2,$3,$4,$5)',[id,r.status,'late_checkout_requested',`Late checkout requested for ${roundedHours} hour(s).`,req.user!.id]);
       if(req.user!.role==='customer') await c.query('INSERT INTO notifications(user_id,reservation_id,title,message) VALUES($1,$2,$3,$4)',[r.user_id,id,'Late checkout requested',`${r.reservation_reference}: Reception will review your request.`]);
       await audit(c,req.user!.id,'late_checkout_request','reservation',id,`${r.reservation_reference}: requested ${roundedHours} extra hour(s).`);
       return inserted.rows[0];
@@ -291,6 +293,7 @@ trackingRouter.patch(
         await c.query("UPDATE late_checkout_requests SET status='approved',approved_until=requested_until,fee_amount=$1,reviewed_by=$2,note=$3,updated_at=now() WHERE id=$4",[charge.total,req.user!.id,data.note,requestId]);
       } else await c.query("UPDATE late_checkout_requests SET status='declined',reviewed_by=$1,note=$2,updated_at=now() WHERE id=$3",[req.user!.id,data.note,requestId]);
       const message=data.status==='approved'?`Late checkout approved. Additional charge: ${request.requested_until}.`:`Late checkout request declined. ${data.note}`;
+      await c.query('INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason,changed_by) VALUES($1,$2,$3,$4,$5)',[r.id,r.status,`late_checkout_${data.status}`,message,req.user!.id]);
       if(r.user_id) await c.query('INSERT INTO notifications(user_id,reservation_id,title,message) VALUES($1,$2,$3,$4)',[r.user_id,r.id,'Late checkout update',`${r.reservation_reference}: ${message}`]);
       await audit(c,req.user!.id,`late_checkout_${data.status}`,'reservation',r.id,`${r.reservation_reference}: ${data.status}. ${data.note}`);
       return (await c.query('SELECT * FROM late_checkout_requests WHERE id=$1',[requestId])).rows[0];
@@ -298,6 +301,29 @@ trackingRouter.patch(
     res.json({request:updated});
   }),
 );
+trackingRouter.post('/reservations/:id/overdue-charge',requireStaff,route(async(req,res)=>{
+  const id=uuid.parse(req.params.id);
+  const result=await transaction(async(c)=>{
+    const r=await lockedReservation(c,id,req.user);
+    if(r.reservation_type!=='hotel'||!canManageType(req.user!.role,'hotel')) throw new HttpError(404,'Reservation not found.');
+    if(r.status!=='checked_in') throw new HttpError(409,'Only checked-in stays can incur an overdue checkout charge.');
+    const prior=await c.query("SELECT 1 FROM reservation_status_history WHERE reservation_id=$1 AND new_status='overdue_charge' LIMIT 1",[id]);
+    if(prior.rowCount) throw new HttpError(409,'The overdue charge was already recorded. Refresh the reservation.');
+    const timing=(await c.query(`SELECT greatest(0,ceil(extract(epoch from (timezone('Asia/Manila',now())-greatest(h.check_out+s.check_out_time,coalesce((SELECT timezone('Asia/Manila',max(approved_until)) FROM late_checkout_requests WHERE reservation_id=h.reservation_id AND status='approved'),h.check_out+s.check_out_time))))/3600))::int AS hours,
+      s.late_checkout_hourly_rate,s.tax_rate,s.service_fee_rate FROM hotel_reservations h CROSS JOIN hotel_settings s WHERE h.reservation_id=$1`,[id])).rows[0];
+    if(!timing||timing.hours<1) throw new HttpError(409,'Checkout time has not passed.');
+    if(Number(timing.late_checkout_hourly_rate)<=0) throw new HttpError(409,'Set a late checkout hourly rate before charging an overdue stay.');
+    const charge=calculateHotelTotals(Number(timing.late_checkout_hourly_rate)*timing.hours,Number(timing.tax_rate),Number(timing.service_fee_rate));
+    await c.query('UPDATE reservations SET subtotal_amount=subtotal_amount+$1,tax_amount=tax_amount+$2,service_fee_amount=service_fee_amount+$3,total_amount=total_amount+$4,updated_at=now() WHERE id=$5',[charge.subtotal,charge.tax,charge.serviceFee,charge.total,id]);
+    await c.query("UPDATE invoices SET subtotal_amount=subtotal_amount+$1,tax_amount=tax_amount+$2,service_fee_amount=service_fee_amount+$3,total_amount=total_amount+$4,status='issued',paid_at=NULL WHERE reservation_id=$5",[charge.subtotal,charge.tax,charge.serviceFee,charge.total,id]);
+    const reason=`Overdue checkout: ${timing.hours} hour(s) at the configured late checkout rate. Additional amount due: ${charge.total.toFixed(2)} PHP.`;
+    await c.query('INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason,changed_by) VALUES($1,$2,$3,$4,$5)',[id,r.status,'overdue_charge',reason,req.user!.id]);
+    await audit(c,req.user!.id,'overdue_charge','reservation',id,reason);
+    if(r.user_id) await c.query('INSERT INTO notifications(user_id,reservation_id,title,message) VALUES($1,$2,$3,$4)',[r.user_id,id,'Overdue checkout charge',reason]);
+    return {hours:timing.hours,amount:charge.total};
+  });
+  res.status(201).json({charge:result});
+}));
 trackingRouter.patch(
   '/reservations/:id/status',
   route(async (req, res) => {
@@ -339,8 +365,9 @@ trackingRouter.patch(
         visit.day === current.day &&
         current.time < String(policy.check_in_time)
       ) {
-        if (req.user!.role === 'customer' || !data.reason.trim())
-          throw new HttpError(400, `Hotel check-in starts at ${String(policy.check_in_time).slice(0,5)}. Staff must record an early check-in approval note.`);
+        if (req.user!.role === 'customer')
+          throw new HttpError(400, `Hotel check-in starts at ${String(policy.check_in_time).slice(0,5)}. Please contact the front desk for early check-in.`);
+        if (!data.reason.trim()) data.reason = 'Early check-in approved by staff at the front desk.';
       }
       if (data.status === 'no_show') {
         const grace = r.reservation_type === 'hotel'
@@ -372,6 +399,12 @@ trackingRouter.patch(
       if (req.user!.role === 'customer' && visit.day < current.day)
         throw new HttpError(400, 'Please contact reception to change a past reservation.');
       if (data.status === 'checked_out') {
+        const overdue = await c.query(`SELECT timezone('Asia/Manila',now()) > greatest(h.check_out+s.check_out_time,coalesce((SELECT timezone('Asia/Manila',max(approved_until)) FROM late_checkout_requests WHERE reservation_id=h.reservation_id AND status='approved'),h.check_out+s.check_out_time)) AS overdue
+          FROM hotel_reservations h CROSS JOIN hotel_settings s WHERE h.reservation_id=$1`,[id]);
+        if (r.reservation_type === 'hotel' && overdue.rows[0]?.overdue) {
+          const charged = await c.query("SELECT 1 FROM reservation_status_history WHERE reservation_id=$1 AND new_status='overdue_charge' LIMIT 1",[id]);
+          if (!charged.rowCount) throw new HttpError(409,'Record the overdue checkout charge before checking out.');
+        }
         const balance = await c.query(
           `SELECT r.total_amount-coalesce((SELECT sum(amount) FROM payments WHERE reservation_id=r.id),0)+coalesce((SELECT sum(f.refund_amount) FROM refunds f JOIN payments p ON p.id=f.payment_id WHERE p.reservation_id=r.id),0) AS due FROM reservations r WHERE r.id=$1`,
           [id],
@@ -386,6 +419,14 @@ trackingRouter.patch(
         const occupied = await c.query("SELECT 1 FROM restaurant_reservations d JOIN reservations r ON r.id=d.reservation_id WHERE d.table_id=$1 AND r.status='seated' AND r.id<>$2",[assigned.table_id,id]);
         if (occupied.rowCount) throw new HttpError(409,'This table is occupied. Release it or assign another table.');
         await c.query("UPDATE restaurant_reservations SET table_assignment_status='confirmed',table_assigned_by=$2 WHERE reservation_id=$1",[id,req.user!.id]);
+      }
+      if (data.status === 'completed' && r.reservation_type === 'restaurant') {
+        const settled = await c.query(`SELECT i.status,
+          i.total_amount-coalesce((SELECT sum(p.amount) FROM payments p WHERE p.reservation_id=$1),0)
+          +coalesce((SELECT sum(f.refund_amount) FROM refunds f JOIN payments p ON p.id=f.payment_id WHERE p.reservation_id=$1),0) AS due
+          FROM invoices i WHERE i.reservation_id=$1 FOR UPDATE`,[id]);
+        if (!settled.rows[0] || settled.rows[0].status !== 'paid' || Number(settled.rows[0].due)>0)
+          throw new HttpError(409,'Settle the dining check and record payment before completing the visit.');
       }
       if (data.status==='confirmed' && r.reservation_type==='hotel' && r.booking_source==='online' && Number(r.deposit_amount)>0) {
         const captured=await c.query('SELECT coalesce(sum(amount),0) AS paid FROM payments WHERE reservation_id=$1',[id]);
@@ -478,10 +519,10 @@ trackingRouter.patch(
       if (!customer && !canManageType(req.user!.role, r.reservation_type))
         throw new HttpError(404, 'Reservation not found.');
       if (customer && r.user_id !== req.user!.id) throw new HttpError(404, 'Reservation not found.');
-      if (customer && r.status !== 'confirmed')
-        throw new HttpError(409, 'Only confirmed bookings can be changed online. Contact the property for this booking.');
-      if (!['pending', 'confirmed'].includes(r.status))
-        throw new HttpError(409, 'Only pending or confirmed reservations can be rescheduled.');
+      if (customer && !['confirmed', 'checked_in'].includes(r.status))
+        throw new HttpError(409, 'Only confirmed or checked-in bookings can be changed online.');
+      if (!['pending', 'confirmed', 'checked_in'].includes(r.status))
+        throw new HttpError(409, 'Only pending, confirmed, or checked-in reservations can be rescheduled.');
       if (r.status === 'pending' && (!r.hold_expires_at || new Date(r.hold_expires_at).getTime() <= Date.now()))
         throw new HttpError(409, 'The hold expired. Please confirm the reservation again before rescheduling.');
 
@@ -495,18 +536,11 @@ trackingRouter.patch(
         ).rows[0];
         const stayNights = await validateStay(c, data.check_in, data.check_out);
         if (!stayNights) throw new HttpError(400, 'Choose a future stay between 1 and 30 nights.');
-        if (customer) {
-          const cutoff = (await c.query(
-            `SELECT (h.check_in + coalesce(h.quoted_check_in_time,s.check_in_time) - (coalesce(h.quoted_notice_hours,s.cancellation_notice_hours) * interval '1 hour')) >= timezone('Asia/Manila',now()) AS open
-             FROM hotel_reservations h CROSS JOIN hotel_settings s WHERE h.reservation_id=$1`, [id],
-          )).rows[0];
-          if (!cutoff?.open) throw new HttpError(409, 'The online change deadline has passed. Contact the front desk.');
-        }
         await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[current.room_type_id]);
         const inventoryRoomId = await findInventoryRoom(c,current.room_type_id,data.check_in,data.check_out,current.guest_count,id,current.room_id);
         if (!inventoryRoomId)
           throw new HttpError(409,'No room is available throughout the new dates.');
-        if(current.room_id){
+        if(current.room_id && r.status !== 'checked_in'){
           const room = (await c.query('SELECT id,status,housekeeping_status FROM rooms WHERE id=$1 FOR UPDATE', [current.room_id])).rows[0];
           if (!room || room.status !== 'available' || !['clean', 'inspected'].includes(room.housekeeping_status))
             throw new HttpError(409, 'The assigned room is currently not sellable. Contact the front desk to change rooms.');
@@ -527,6 +561,10 @@ trackingRouter.patch(
           `UPDATE invoices SET subtotal_amount=$1,tax_amount=$2,service_fee_amount=$3,total_amount=$4,status=$5,
            paid_at=CASE WHEN $5='paid' THEN coalesce(paid_at,now()) ELSE NULL END WHERE reservation_id=$6 AND status<>'void'`,
           [totals.subtotal, totals.tax, totals.serviceFee, totals.total, Math.round(Number(captured.amount) * 100) >= Math.round(totals.total * 100) ? 'paid' : 'issued', id],
+        );
+        await c.query(
+          'INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason,changed_by) VALUES($1,$2,$3,$4,$5)',
+          [id, r.status, 'schedule_changed', `Stay dates changed from ${current.check_in}–${current.check_out} to ${data.check_in}–${data.check_out}. Updated total: ${totals.total.toFixed(2)} PHP.`, req.user!.id],
         );
         const message = `Your hotel stay was moved to ${data.check_in}–${data.check_out}. Updated total: ${totals.total.toFixed(2)} PHP.`;
         if (!customer) await audit(c, req.user!.id, 'reschedule', 'reservation', id, `${r.reservation_reference}: ${message}`);
@@ -549,13 +587,6 @@ trackingRouter.patch(
           (data.reservation_date === now.today && data.start_time <= now.time)
         )
           throw new HttpError(400, 'Choose a future dining time.');
-        if (customer) {
-          const cutoff = (await c.query(
-            `SELECT (d.reservation_date + d.start_time - (s.cancellation_notice_hours * interval '1 hour')) > timezone('Asia/Manila',now()) AS open
-             FROM restaurant_reservations d CROSS JOIN restaurant_settings s WHERE d.reservation_id=$1`, [id],
-          )).rows[0];
-          if (!cutoff?.open) throw new HttpError(409, 'The online change deadline has passed. Contact the restaurant.');
-        }
         if (!fitsOperatingHours(data.start_time, settings) || start % 30 !== 0)
           throw new HttpError(400, 'Choose a start time inside restaurant operating hours, every 30 minutes.');
 
@@ -590,6 +621,10 @@ trackingRouter.patch(
           [data.reservation_date, data.start_time, end, table.id, id, customer],
         );
         await c.query('UPDATE reservations SET updated_at=now() WHERE id=$1', [id]);
+        await c.query(
+          'INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason,changed_by) VALUES($1,$2,$3,$4,$5)',
+          [id, r.status, 'schedule_changed', `Dining time changed from ${currentReservation.reservation_date} at ${currentReservation.start_time.slice(0, 5)} to ${data.reservation_date} at ${data.start_time}.`, req.user!.id],
+        );
         const message = `Your dining visit was moved to ${data.reservation_date} at ${data.start_time}.`;
         if (!customer) await audit(c, req.user!.id, 'reschedule', 'reservation', id, `${r.reservation_reference}: ${message}`);
         await notifyGuest(c, r, 'Table booking changed', message);
@@ -748,6 +783,7 @@ trackingRouter.post(
         }
       }
       await notifyGuest(c, r, 'Refund request received', `${ticketReference}: ${data.amount.toFixed(2)} PHP is being reviewed.`);
+      await c.query('INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason,changed_by) VALUES($1,$2,$3,$4,$5)',[id,r.status,'refund_requested',`${ticketReference}: ${data.amount.toFixed(2)} PHP requested.`,req.user!.id]);
       await audit(c, req.user!.id, 'refund_ticket_create', 'reservation', id, `${ticketReference}: ${data.amount} PHP requested. ${data.reason}`);
       return created;
     });
@@ -812,14 +848,15 @@ trackingRouter.post(
       const invoiceNumber = `DIN-${randomBytes(6).toString('hex').toUpperCase()}`;
       const invoice = (await c.query(
         `INSERT INTO invoices(reservation_id,invoice_number,subtotal_amount,tax_amount,service_fee_amount,total_amount,status,paid_at)
-         VALUES($1,$2,$3,$4,$5,$6,'issued',NULL)
+         VALUES($1,$2,$3,$4,$5,$6,CASE WHEN $6=0 THEN 'paid' ELSE 'issued' END,CASE WHEN $6=0 THEN now() ELSE NULL END)
          ON CONFLICT(reservation_id) DO UPDATE SET subtotal_amount=EXCLUDED.subtotal_amount,tax_amount=EXCLUDED.tax_amount,
            service_fee_amount=EXCLUDED.service_fee_amount,total_amount=EXCLUDED.total_amount,
-           status=CASE WHEN invoices.status='paid' THEN 'paid' ELSE 'issued' END,
-           paid_at=CASE WHEN invoices.status='paid' THEN invoices.paid_at ELSE NULL END
+           status=CASE WHEN EXCLUDED.total_amount=0 OR invoices.status='paid' THEN 'paid' ELSE 'issued' END,
+           paid_at=CASE WHEN EXCLUDED.total_amount=0 THEN now() WHEN invoices.status='paid' THEN invoices.paid_at ELSE NULL END
          RETURNING *`,
         [id, invoiceNumber, totals.subtotal, totals.tax, totals.serviceFee, totals.total],
       )).rows[0];
+      await c.query('INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason,changed_by) VALUES($1,$2,$3,$4,$5)',[id,r.status,'dining_check_updated',`Dining check updated. Total: ${totals.total.toFixed(2)} PHP.`,req.user!.id]);
       await audit(c, req.user!.id, 'dining_check_update', 'reservation', id,
         `${r.reservation_reference}: dining check set to ${totals.total} PHP.`);
       return { subtotal: totals.subtotal, tax: totals.tax, service_fee: totals.serviceFee, total: totals.total, note: data.note, invoice };
@@ -862,6 +899,7 @@ trackingRouter.post(
         'INSERT INTO payments(reservation_id,amount,payment_method,transaction_reference) VALUES($1,$2,$3,$4)',
         [id, data.amount, data.payment_method, data.transaction_reference],
       );
+      await c.query('INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason,changed_by) VALUES($1,$2,$3,$4,$5)',[id,r.status,'payment_recorded',`${data.amount.toFixed(2)} PHP received via ${data.payment_method.replaceAll('_',' ')}.`,req.user!.id]);
       if (r.reservation_type === 'restaurant') {
         const updatedPaid = paidNet + data.amount;
         if (Math.round(updatedPaid * 100) >= Math.round(Number(r.total_amount) * 100))
@@ -930,6 +968,7 @@ trackingRouter.patch(
          WHERE id=$5 RETURNING *`,
         [data.status, req.user!.id, data.external_reference, data.note, id],
       )).rows[0];
+      await c.query('INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason,changed_by) VALUES($1,$2,$3,$4,$5)',[r.id,r.status,`refund_${data.status}`,`${current.ticket_reference}: ${data.status}. ${data.note}`,req.user!.id]);
       const message = data.status === 'completed'
         ? `Refund ${current.ticket_reference} has been returned. Reference: ${data.external_reference}.`
         : data.status === 'declined'

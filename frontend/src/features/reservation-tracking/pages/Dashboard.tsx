@@ -106,6 +106,8 @@ function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: 
   const [busyRoom, setBusyRoom] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [issueRoom, setIssueRoom] = useState<string | null>(null);
+  const [cleanupFilter, setCleanupFilter] = useState('all');
   const data = operations.data;
   const queues: HotelQueue[] = ['assignment_queue','arrivals', 'occupied', 'departures', 'needs_cleaning','maintenance'];
 
@@ -131,7 +133,6 @@ function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: 
       setBusyRoom('');
     }
   }
-  async function reportMaintenance(roomId:string,roomNumber:string){const issue=window.prompt(`Describe the issue in room ${roomNumber}:`);if(!issue||issue.trim().length<3)return;setBusyRoom(roomId);setError('');try{await api(`/hotel/rooms/${roomId}/maintenance`,send('POST',{issue:issue.trim()}));setSuccess(`Maintenance opened for room ${roomNumber}.`);operations.reload();onDone();}catch(cause){setError((cause as Error).message);}finally{setBusyRoom('');}}
   async function changeMaintenance(id:string,status:'in_progress'|'resolved'){setBusyRoom(id);setError('');try{await api(`/hotel/maintenance/${id}`,send('PATCH',{status}));setSuccess(status==='resolved'?'Maintenance resolved; housekeeping must clean and inspect the room.':'Maintenance work started.');operations.reload();onDone();}catch(cause){setError((cause as Error).message);}finally{setBusyRoom('');}}
 
   const queueRooms: Record<HotelQueue, HotelOperations['arrivals']> = {
@@ -154,9 +155,14 @@ function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: 
   function queueContent(key: HotelQueue) {
     if (operations.loading && !data) return <Loading />;
     if (key === 'needs_cleaning') {
+      const cleanupLabels: Record<string,string> = { dirty:'Awaiting cleaning', cleaning:'Cleaning in progress', clean:'Ready for inspection', inspected:'Guest ready' };
       return data?.needs_cleaning.length ? (
-        <div className="divide-y divide-border-soft">
-          {data.needs_cleaning.map((room) => (
+        <div>
+          <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter room cleanup">
+            {[['all','All'],['dirty','Awaiting cleaning'],['cleaning','In progress'],['clean','Awaiting inspection'],['inspected','Guest ready']].map(([value,title])=><Button key={value} type="button" size="sm" variant={cleanupFilter===value?'default':'outline'} aria-pressed={cleanupFilter===value} onClick={()=>setCleanupFilter(value)}>{title}</Button>)}
+          </div>
+          <div className="divide-y divide-border-soft">
+          {data.needs_cleaning.filter(room=>cleanupFilter==='all'||room.housekeeping_status===cleanupFilter).map((room) => (
             <div key={room.id} className="grid gap-4 py-4 first:pt-0 last:pb-0 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
               <div className="min-w-0">
                 <strong className="block text-base font-semibold text-navy">Room {room.room_number} <span className="font-normal text-muted">· {room.room_type}</span></strong>
@@ -164,20 +170,22 @@ function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: 
                   {room.contact_name ? `Last guest: ${room.contact_name}` : 'Checkout completed'}
                   {room.reservation_reference ? ` · ${room.reservation_reference}` : ''}
                 </span>
-                <span className="mt-1 block text-xs font-medium text-navy">{room.housekeeping_status.replaceAll('_', ' ')}</span>
+                <span className="mt-1 block text-xs font-medium text-navy">{cleanupLabels[room.housekeeping_status] ?? room.housekeeping_status.replaceAll('_', ' ')}</span>
+                {issueRoom===room.id && <label className="mt-3 block text-xs font-medium text-navy">Issue details (placeholder only)<textarea className="mt-1 block w-full rounded-lg border border-border px-3 py-2 text-sm" rows={2} placeholder="Describe the room issue…" /></label>}
               </div>
-              <div className="flex flex-wrap gap-2 md:justify-end"><Button type="button" size="sm" variant="outline" disabled={busyRoom===room.id} onClick={()=>void reportMaintenance(room.id,room.room_number)}>Report issue</Button><Button type="button" size="sm" disabled={busyRoom === room.id || !['dirty', 'cleaning', 'clean'].includes(room.housekeeping_status)} className="disabled:cursor-wait" onClick={() => void advanceHousekeeping(room.id, room.room_number, room.housekeeping_status)}>
+              <div className="flex flex-wrap gap-2 md:justify-end"><Button type="button" size="sm" variant="outline" aria-expanded={issueRoom===room.id} onClick={()=>setIssueRoom(issueRoom===room.id?null:room.id)}>Report issue</Button><Button type="button" size="sm" disabled={busyRoom === room.id || !['dirty', 'cleaning', 'clean'].includes(room.housekeeping_status)} className="disabled:cursor-wait" onClick={() => void advanceHousekeeping(room.id, room.room_number, room.housekeeping_status)}>
                 {busyRoom === room.id ? 'Saving…' : room.housekeeping_status === 'dirty' ? 'Start cleaning' : room.housekeeping_status === 'cleaning' ? 'Mark cleaned' : room.housekeeping_status === 'clean' ? 'Inspect & release' : room.housekeeping_status === 'inspected' ? 'Ready for guests' : 'Out of order'}
               </Button></div>
             </div>
           ))}
+          </div>
         </div>
       ) : <Empty title="No rooms are waiting for turnaround" />;
     }
     if(key==='maintenance')return data?.maintenance.length?<div className="divide-y divide-border-soft">{data.maintenance.map((incident)=><div key={incident.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><strong className="block text-sm text-navy">Room {incident.room_number} · {incident.room_type}</strong><span className="text-xs text-muted">{incident.issue}</span></div><div className="flex gap-2">{incident.status==='open'&&<Button size="sm" variant="outline" disabled={busyRoom===incident.id} onClick={()=>void changeMaintenance(incident.id,'in_progress')}>Start work</Button>}<Button size="sm" disabled={busyRoom===incident.id} onClick={()=>void changeMaintenance(incident.id,'resolved')}>Resolve</Button></div></div>)}</div>:<Empty title="No maintenance work is open"/>;
     const reservations: Reservation[] = queueRooms[key] ?? [];
     return reservations.length
-      ? <ReservationTable reservations={reservations} alignOperations={queue === 'all'} checkoutTime={key === 'occupied' ? hotelSettings.data?.settings.check_out_time : undefined} now={now} onDone={() => { operations.reload(); onDone(); }} />
+      ? <ReservationTable reservations={reservations} alignOperations={queue === 'all'} checkoutTime={key === 'occupied'||key==='departures' ? hotelSettings.data?.settings.check_out_time : undefined} now={now} onDone={() => { operations.reload(); onDone(); }} />
       : <Empty title={key==='assignment_queue'?'No unassigned confirmed stays in the next 7 days':key === 'arrivals' ? 'No arrivals due today' : key === 'occupied' ? 'No guests are checked in' : 'No departures due today'} />;
   }
 
@@ -242,7 +250,7 @@ export function Dashboard() {
   const list = bookings.data?.reservations ?? [];
   const today = s?.today ?? '';
 
-  const pending = list.filter((r) => r.status === 'pending');
+  const pending = list.filter((r) => r.status === 'pending' && (role === 'restaurant_staff' ? r.reservation_type === 'restaurant' : role === 'hotel_staff' ? r.reservation_type === 'hotel' : true));
   const diningToday = list.filter(
     (r) => r.restaurant?.reservation_date === today && ['pending', 'confirmed', 'arrived', 'seated'].includes(r.status),
   );
@@ -332,18 +340,21 @@ export function Dashboard() {
     <div className="space-y-8">
       <header>
         <div>
-          <p className={SECTION_LABEL}>Operations</p>
+          <p className={SECTION_LABEL}>{role === 'restaurant_staff' ? 'Restaurant desk' : 'Operations'}</p>
           <h1 className="mb-2 mt-2 text-[32px] font-semibold leading-tight tracking-tight text-navy max-[650px]:text-[26px]">
-            Staff dashboard
+            {role === 'restaurant_staff' ? 'Restaurant dashboard' : 'Staff dashboard'}
           </h1>
           <p className="m-0 max-w-[520px] text-sm text-muted">
-            Track today’s arrivals, departures, and reservations.
+            {role === 'restaurant_staff' ? 'Move guests from arrival through seating and payment.' : 'Track today’s arrivals, departures, and reservations.'}
             {s?.today ? ` · ${dateLabel(s.today)}` : ''}
           </p>
         </div>
       </header>
 
       <ErrorBox message={stats.error || bookings.error} />
+      {role === 'restaurant_staff' && <nav className="flex flex-wrap gap-2" aria-label="Restaurant service queues">
+        {[['/restaurant/arrivals','Expected guests'],['/restaurant/seating','Ready to seat'],['/restaurant/checkout','Checkout & payment'],['/restaurant/completed','Completed visits']].map(([to,title])=><Button key={to} asChild size="sm" variant="outline"><Link to={to}>{title}</Link></Button>)}
+      </nav>}
 
       <section aria-label="Summary">
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">

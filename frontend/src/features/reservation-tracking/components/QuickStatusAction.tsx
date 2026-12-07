@@ -12,16 +12,16 @@ export function QuickStatusAction({
   reservation,
   onDone,
   className,
+  buttonLabel,
 }: {
   reservation: Reservation;
   onDone: () => void;
   className?: string;
+  buttonLabel?: string;
 }) {
   const { user } = useAuth();
   const action = primaryAction(reservation.reservation_type, reservation.status, user!.role);
   const [open, setOpen] = useState(false);
-  const [note, setNote] = useState('');
-  const [earlyNoteRequired, setEarlyNoteRequired] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   if (!action) return null;
@@ -32,13 +32,12 @@ export function QuickStatusAction({
     try {
       await api(
         `/reservations/${reservation.id}/status`,
-        send('PATCH', { status: action, reason: note }),
+        send('PATCH', { status: action }),
       );
       setOpen(false);
       onDone();
     } catch (err) {
       const message = (err as Error).message;
-      if (action === 'checked_in' && message.includes('early check-in approval note')) setEarlyNoteRequired(true);
       setError(message);
     } finally {
       setBusy(false);
@@ -50,57 +49,47 @@ export function QuickStatusAction({
         type="button"
         size="sm"
         className={className}
-        disabled={busy || (action==='checked_in' && reservation.reservation_type==='hotel' && !reservation.hotel?.room_id)}
+        disabled={busy || (action==='checked_in' && reservation.reservation_type==='hotel' && !reservation.hotel?.room_id) || (action==='completed' && (reservation.dining_check_status!=='paid' || Number(reservation.total_amount)>Number(reservation.paid_amount)-Number(reservation.refunded_amount)))}
+        title={action==='completed' && reservation.dining_check_status!=='paid' ? 'Settle the dining check before completing the visit.' : undefined}
         onClick={() => {
           setError('');
-          setNote('');
-          setEarlyNoteRequired(false);
           setOpen(true);
         }}
       >
-        {actionLabels[action] ?? label(action)}
+        {buttonLabel ?? actionLabels[action] ?? label(action)}
       </Button>
       {open && (
         <Modal
-          title={actionLabels[action] ?? label(action)}
+          title={buttonLabel ?? actionLabels[action] ?? label(action)}
           onClose={() => {
             if (!busy) setOpen(false);
           }}
         >
           <ErrorBox message={error} />
-          <form className="flex flex-col gap-[18px]" onSubmit={submit}>
-            <p className="text-sm leading-relaxed text-[#5a6578]">
-              {action === 'confirmed'
-                ? `Confirm ${reservation.reservation_reference} for ${reservation.contact_name}?`
-                : action === 'checked_in'
-                  ? `Check in ${reservation.contact_name} to ${reservation.hotel?.room_number ? `Room ${reservation.hotel.room_number}` : 'the assigned room'}? The room will be marked occupied.`
-                  : action === 'checked_out'
-                    ? `Check out ${reservation.contact_name} from ${reservation.hotel?.room_number ? `Room ${reservation.hotel.room_number}` : 'the assigned room'}? The room will move to Needs cleaning. Any unpaid balance must be settled first.`
-                : `Change ${reservation.reservation_reference} to ${label(action).toLowerCase()}?`}
+          <form className="flex flex-col gap-4" onSubmit={submit}>
+            <div className="rounded-lg border border-[#c8d6e6] bg-[#edf3fa] px-3.5 py-3 text-sm text-[#1e2d4a]">
+              <strong className="block text-sm">{reservation.contact_name}</strong>
+              <span className="mt-0.5 block text-xs text-[#5a6578]">{reservation.reservation_reference}</span>
+              <p className="mb-0 mt-2 leading-relaxed">
+                {action === 'confirmed'
+                  ? 'Confirm this reservation? The guest will see the booking as confirmed.'
+                  : action === 'checked_in'
+                    ? `Check in to ${reservation.hotel?.room_number ? `Room ${reservation.hotel.room_number}` : 'the assigned room'}? The room will be marked occupied.`
+                    : action === 'checked_out'
+                      ? `Check out from ${reservation.hotel?.room_number ? `Room ${reservation.hotel.room_number}` : 'the assigned room'}? The room will move to Needs cleaning.`
+                      : `Change this reservation to ${label(action).toLowerCase()}?`}
+              </p>
+            </div>
+            <p className="m-0 text-xs leading-relaxed text-[#5a6578]">
               The guest will see this update on their booking.
+              {action === 'checked_out' && ' Any unpaid balance must be settled before checkout.'}
             </p>
-            {(action === 'cancelled' || earlyNoteRequired) && <label className="text-sm font-semibold text-[#5a6578]">
-              {earlyNoteRequired ? 'Early check-in approval note' : 'Cancellation reason'}
-              <textarea
-                className="mt-1.5 w-full rounded-lg border border-[#d4c4b0] bg-white px-3 py-2 text-sm text-[#1e2d4a] focus:border-[#5a6578] focus:outline-none focus:ring-2 focus:ring-[#5a6578]/15"
-                name="reason"
-                required
-                maxLength={1000}
-                rows={3}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder={
-                  action === 'checked_in'
-                  ? 'Early check-in approval note (required before the configured check-in time)'
-                    : 'Add a note for the guest record'
-                }
-              />
-            </label>}
             <Button
-              className="w-full"
+              size="sm"
+              className="w-full bg-[#1e2d4a] text-white hover:bg-[#15223a]"
               disabled={busy}
             >
-              {busy ? 'Saving…' : actionLabels[action]}
+              {busy ? 'Saving…' : buttonLabel ?? actionLabels[action]}
             </Button>
           </form>
         </Modal>

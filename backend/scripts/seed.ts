@@ -11,21 +11,26 @@ try {
   await c.query(`UPDATE rooms SET status='inactive' WHERE room_number='E54' OR room_type ILIKE 'Assistant Suite%'`);
   await c.query(`UPDATE room_types SET is_active=false WHERE name ILIKE 'Assistant Suite%'`);
   const password = await hashPassword('Prototype123!');
-  const demoAccounts = [
-    ['admin', 'Alex', 'admin@example.com'],
-    ['hotel_staff', 'Sam', 'hotel@example.com'],
-    ['restaurant_staff', 'Rita', 'restaurant@example.com'],
-    ['customer', 'Jamie', 'guest@example.com'],
+  const accounts = [
+    ['admin', 'Victoria', 'Santos', 'admin@laillustrada.test', '+639171210101'],
+    ['hotel_staff', 'Miguel', 'Reyes', 'hotel@laillustrada.test', '+639171210102'],
+    ['restaurant_staff', 'Bianca', 'Navarro', 'restaurant@laillustrada.test', '+639171210103'],
+    ['customer', 'Lance', 'Crucis', 'lance.crucis@laillustrada.test', '+639171210111'],
+    ['customer', 'Redgie', 'Blanco', 'redgie.blanco@laillustrada.test', '+639171210112'],
+    ['customer', 'Kath', 'Batioco', 'kath.batioco@laillustrada.test', '+639171210113'],
+    ['customer', 'Jose', 'Velasques', 'jose.velasques@laillustrada.test', '+639171210114'],
+    ['customer', 'Andy', 'Anciro', 'andy.anciro@laillustrada.test', '+639171210115'],
+    ['customer', 'Jesus', 'Cruz', 'jesus.cruz@laillustrada.test', '+639171210116'],
   ] as const;
-  for (const [role, first, email] of demoAccounts) {
+  for (const [role, first, last, email, phone] of accounts) {
     await c.query(
-      `INSERT INTO users(role,first_name,last_name,email,password_hash,phone_number,email_verified_at) VALUES($1,$2,'Demo',$3,$4,'+63 917 123 4567',now()) ON CONFLICT(email) DO NOTHING`,
-      [role, first, email, password],
+      `INSERT INTO users(role,first_name,last_name,email,password_hash,phone_number,email_verified_at) VALUES($1,$2,$3,$4,$5,$6,now()) ON CONFLICT(email) DO NOTHING`,
+      [role, first, last, email, password, phone],
     );
   }
   await c.query(
     'UPDATE users SET email_verified_at=COALESCE(email_verified_at,now()) WHERE email = ANY($1::text[])',
-    [demoAccounts.map(([, , email]) => email)],
+    [accounts.map(([, , , email]) => email)],
   );
   const rooms = [
     [
@@ -257,25 +262,25 @@ try {
   );
   await c.query(`UPDATE rooms SET status='available' WHERE room_number='202'`);
   const sampleRatings = [
-    ['101', 'Mia R.', 5, 'Comfortable room and a lovely stay.'],
-    ['101', 'Daniel C.', 4, 'Clean, quiet, and great value.'],
-    ['101', 'Lara S.', 5, 'Warm service and a very comfortable bed.'],
-    ['102', 'Paolo M.', 5, 'The twin beds were perfect for our trip.'],
-    ['102', 'Nina T.', 4, 'Neat room with everything we needed.'],
-    ['103', 'Bea L.', 5, 'Peaceful room and helpful staff.'],
-    ['104', 'Ella M.', 5, 'Lovely garden view and a restful night.'],
-    ['104', 'Noah P.', 4, 'Bright room with a comfortable reading corner.'],
-    ['201', 'Marco D.', 5, 'Spacious room with a beautiful balcony.'],
-    ['201', 'Iris G.', 4, 'Lovely stay; breakfast was a nice bonus.'],
-    ['203', 'Rina C.', 5, 'The balcony and morning light were wonderful.'],
-    ['203', 'Adam J.', 4, 'A quiet corner room with a very comfortable bed.'],
-    ['202', 'Sam P.', 5, 'Plenty of room and a relaxing view.'],
-    ['301', 'Jules A.', 5, 'The family had lots of space to unwind.'],
-    ['302', 'Celine V.', 4, 'Bright, spacious, and comfortable.'],
-    ['303', 'Tess R.', 5, 'The sitting area made the suite feel special.'],
-    ['303', 'Owen K.', 4, 'Spacious, quiet, and perfect for a longer stay.'],
-    ['401', 'Theo B.', 5, 'A special stay with excellent amenities.'],
-    ['401', 'Ana F.', 5, 'Beautiful suite and attentive service.'],
+    ['101', 'Mia Ramos', 5, 'Comfortable room and a lovely stay.'],
+    ['101', 'Daniel Cruz', 4, 'Clean, quiet, and great value.'],
+    ['101', 'Lara Santos', 5, 'Warm service and a very comfortable bed.'],
+    ['102', 'Paolo Mendoza', 5, 'The twin beds were perfect for our trip.'],
+    ['102', 'Nina Torres', 4, 'Neat room with everything we needed.'],
+    ['103', 'Bea Lopez', 5, 'Peaceful room and helpful staff.'],
+    ['104', 'Ella Mercado', 5, 'Lovely garden view and a restful night.'],
+    ['104', 'Noah Perez', 4, 'Bright room with a comfortable reading corner.'],
+    ['201', 'Marco Dela Cruz', 5, 'Spacious room with a beautiful balcony.'],
+    ['201', 'Iris Garcia', 4, 'Lovely stay; breakfast was a nice bonus.'],
+    ['203', 'Rina Castillo', 5, 'The balcony and morning light were wonderful.'],
+    ['203', 'Adam Javier', 4, 'A quiet corner room with a very comfortable bed.'],
+    ['202', 'Samuel Pineda', 5, 'Plenty of room and a relaxing view.'],
+    ['301', 'Jules Aquino', 5, 'The family had lots of space to unwind.'],
+    ['302', 'Celine Villanueva', 4, 'Bright, spacious, and comfortable.'],
+    ['303', 'Tess Rivera', 5, 'The sitting area made the suite feel special.'],
+    ['303', 'Owen Kim', 4, 'Spacious, quiet, and perfect for a longer stay.'],
+    ['401', 'Theo Bautista', 5, 'A special stay with excellent amenities.'],
+    ['401', 'Ana Flores', 5, 'Beautiful suite and attentive service.'],
   ] as const;
   for (const [roomNumber, reviewer, rating, review] of sampleRatings) {
     await c.query(
@@ -304,237 +309,252 @@ try {
          ELSE location_category
        END`,
   );
-  const guest = (await c.query("SELECT id FROM users WHERE email='guest@example.com'")).rows[0].id;
+  const accountRows = await c.query<{ id: string; email: string }>(
+    'SELECT id,email FROM users WHERE email = ANY($1::text[])',
+    [accounts.map(([, , , email]) => email)],
+  );
+  const userIds = new Map(accountRows.rows.map((row) => [row.email, row.id]));
+  const hotelStaff = userIds.get('hotel@laillustrada.test')!;
+  const restaurantStaff = userIds.get('restaurant@laillustrada.test')!;
+  const dayMs = 86400000;
+  const daysAgo = (n: number) => new Date(Date.now() - n * dayMs);
 
-  // Remove legacy synthetic crowd records when this idempotent seed is run on an older dev database.
-  await c.query("DELETE FROM notifications WHERE reservation_id IN (SELECT id FROM reservations WHERE reservation_reference LIKE 'DEMO-CROWD-%')");
-  await c.query("DELETE FROM restaurant_reservations WHERE reservation_id IN (SELECT id FROM reservations WHERE reservation_reference LIKE 'DEMO-CROWD-%')");
-  await c.query("DELETE FROM reservations WHERE reservation_reference LIKE 'DEMO-CROWD-%'");
-  for (const [type, ref] of [
-    ['hotel', 'DEMO-HTL-001'],
-    ['hotel', 'DEMO-HTL-002'],
-    ['hotel', 'DEMO-HTL-003'],
-    ['restaurant', 'DEMO-DIN-001'],
-  ]) {
-    const inserted = await c.query(
-      `INSERT INTO reservations(user_id,reservation_type,status,total_amount,contact_name,contact_email,contact_phone,reservation_reference)
-      VALUES($1,$2,'confirmed',$3,'Jamie Demo','guest@example.com','+63 917 123 4567',$4) ON CONFLICT(reservation_reference) DO NOTHING RETURNING id`,
-      [guest, type, type === 'hotel' ? (ref === 'DEMO-HTL-002' ? 6400 : 9000) : 0, ref],
-    );
-    if (!inserted.rowCount) continue;
-    const id = inserted.rows[0].id;
-    if (type === 'hotel')
-      await c.query(
-        `INSERT INTO hotel_reservations(reservation_id,room_id,room_type_id,check_in,check_out,guest_count,price_per_night,special_requests)
-      SELECT $1,id,room_type_id,CURRENT_DATE+1,CURRENT_DATE+3,2,CASE WHEN $2='103' THEN 3200 ELSE 4500 END,'A quiet room, please.' FROM rooms WHERE room_number=$2`,
-        [id, ref === 'DEMO-HTL-002' ? '103' : ref === 'DEMO-HTL-003' ? '202' : '201'],
-      );
-    else
-      await c.query(
-        "INSERT INTO restaurant_reservations(reservation_id,reservation_date,start_time,end_time,guest_count,special_requests,table_id) VALUES($1,CURRENT_DATE+1,'18:00','19:00',4,'One vegetarian guest.',(SELECT id FROM dining_tables WHERE name='T05'))",
-        [id],
-      );
-    await c.query(
-      "INSERT INTO reservation_status_history(reservation_id,new_status,reason) VALUES($1,'confirmed','Demo reservation created.')",
-      [id],
-    );
-    await c.query(
-      "INSERT INTO notifications(user_id,reservation_id,title,message) VALUES($1,$2,'Booking confirmed',$3)",
-      [guest, id, `Your demo reservation ${ref} is confirmed.`],
-    );
-  }
-  const hotelStaff = (await c.query("SELECT id FROM users WHERE email='hotel@example.com'")).rows[0].id;
-  const restaurantStaff = (await c.query("SELECT id FROM users WHERE email='restaurant@example.com'")).rows[0].id;
-  const daysAgo = (n: number) => new Date(Date.now() - n * 86400000);
-  const demoStays = [
-    {
-      ref: 'DEMO-HTL-010', status: 'pending', room: '101', roomType: null, ci: 5, co: 7, guests: 2, source: 'online',
-      user: guest, name: 'Jamie Demo', email: 'guest@example.com', phone: '+63 917 123 4567',
-      created: 0, hold: "now() + interval '8 hours'", cancelledAt: null, cancelReason: null,
-      checkedInAt: null, checkedOutAt: null, roomAfter: null, special: 'High floor if available.',
-      history: [[null, 'pending', 'Online booking created; awaiting payment.']],
-      notify: ['Payment required', 'Complete your payment to confirm this stay.'],
-      invoice: false, payment: false,
-    },
-    {
-      ref: 'DEMO-HTL-011', status: 'confirmed', room: '302', roomType: null, ci: 0, co: 3, guests: 4, source: 'phone',
-      user: null, name: 'John Reyes', email: 'john.reyes@example.com', phone: '+63 918 555 0102',
-      created: 1, hold: null, cancelledAt: null, cancelReason: null,
-      checkedInAt: null, checkedOutAt: null, roomAfter: null, special: 'Family of four; crib requested.',
-      history: [[null, 'confirmed', 'Phone reservation confirmed by the front desk.']],
-      notify: null, invoice: false, payment: false,
-    },
-    {
-      ref: 'DEMO-HTL-012', status: 'checked_in', room: '401', roomType: null, ci: -1, co: 2, guests: 2, source: 'walk_in',
-      user: guest, name: 'Jamie Demo', email: 'guest@example.com', phone: '+63 917 123 4567',
-      created: 3, hold: null, cancelledAt: null, cancelReason: null,
-      checkedInAt: new Date(Date.now() - 20 * 3600000), checkedOutAt: null, roomAfter: null,
-      special: 'Late checkout if possible.',
-      history: [[null, 'confirmed', 'Walk-in booking confirmed at the front desk.'], ['confirmed', 'checked_in', 'Guest checked in to the executive suite.']],
-      notify: ['Room check-in', 'Your stay in room 401 has started. Enjoy your visit!'],
-      invoice: false, payment: false,
-    },
-    {
-      ref: 'DEMO-HTL-013', status: 'checked_out', room: '102', roomType: null, ci: -10, co: -8, guests: 2, source: 'online',
-      user: null, name: 'Roberto Lim', email: 'roberto.lim@example.com', phone: '+63 920 555 0104',
-      created: 12, hold: null, cancelledAt: null, cancelReason: null,
-      checkedInAt: daysAgo(10), checkedOutAt: daysAgo(8),
-      roomAfter: `UPDATE rooms SET status='needs_preparation',housekeeping_status='dirty',housekeeping_notes='Left after checkout of DEMO-HTL-013.',housekeeping_updated_at=now() WHERE room_number='102'`,
-      special: 'Quiet room away from the elevator.',
-      history: [[null, 'confirmed', 'Online booking confirmed.'], ['confirmed', 'checked_in', 'Guest checked in.'], ['checked_in', 'checked_out', 'Guest checked out; room released for housekeeping.']],
-      notify: null, invoice: true, payment: true,
-    },
-    {
-      ref: 'DEMO-HTL-014', status: 'cancelled', room: '302', roomType: null, ci: 3, co: 4, guests: 3, source: 'online',
-      user: guest, name: 'Jamie Demo', email: 'guest@example.com', phone: '+63 917 123 4567',
-      created: 6, hold: null, cancelledAt: daysAgo(2), cancelReason: 'Guest travel plans changed.',
-      checkedInAt: null, checkedOutAt: null, roomAfter: null, special: '',
-      history: [[null, 'confirmed', 'Online booking confirmed.'], ['confirmed', 'cancelled', 'Cancelled by guest: travel plans changed.']],
-      notify: ['Booking cancelled', 'Your reservation was cancelled. We hope to see you again.'],
-      invoice: false, payment: false,
-    },
-    {
-      ref: 'DEMO-HTL-015', status: 'no_show', room: '403', roomType: null, ci: -2, co: 0, guests: 3, source: 'phone',
-      user: null, name: 'Kevin Tan', email: 'kevin.tan@example.com', phone: '+63 922 555 0106',
-      created: 5, hold: null, cancelledAt: null, cancelReason: null,
-      checkedInAt: null, checkedOutAt: null, roomAfter: null, special: 'Requested a late arrival.',
-      history: [[null, 'confirmed', 'Phone reservation confirmed.'], ['confirmed', 'no_show', 'Guest did not arrive before the no-show cutoff.']],
-      notify: null, invoice: false, payment: false,
-    },
-    {
-      ref: 'DEMO-HTL-016', status: 'confirmed', room: null, roomType: 'Family Suite', ci: 2, co: 4, guests: 4, source: 'staff',
-      user: null, name: 'Priya Patel', email: 'priya.patel@example.com', phone: '+63 923 555 0107',
-      created: 0, hold: null, cancelledAt: null, cancelReason: null,
-      checkedInAt: null, checkedOutAt: null, roomAfter: null,
-      special: 'Category booking; assign any Family Suite before arrival.',
-      history: [[null, 'confirmed', 'Confirmed by staff; room assignment pending.']],
-      notify: null, invoice: false, payment: false,
-    },
+  const contacts = {
+    lance: ['Lance Crucis', 'lance.crucis@laillustrada.test', '+639171210111'],
+    redgie: ['Redgie Blanco', 'redgie.blanco@laillustrada.test', '+639171210112'],
+    kath: ['Kath Batioco', 'kath.batioco@laillustrada.test', '+639171210113'],
+    jose: ['Jose Velasques', 'jose.velasques@laillustrada.test', '+639171210114'],
+    andy: ['Andy Anciro', 'andy.anciro@laillustrada.test', '+639171210115'],
+    jesus: ['Jesus Cruz', 'jesus.cruz@laillustrada.test', '+639171210116'],
+    maria: ['Maria Villanueva', 'maria.villanueva@laillustrada.test', '+639171210117'],
+  } as const;
+  type Person = keyof typeof contacts;
+  type Stay = {
+    ref: string; person: Person; status: string; room: string | null; roomType?: string;
+    ci: number; co: number; guests: number; source: 'online' | 'phone' | 'walk_in' | 'staff';
+    created: number; special: string; payment?: 'deposit' | 'total';
+    refund?: 'requested' | 'processing' | 'completed'; refundReason?: string;
+  };
+  const stays: Stay[] = [
+    { ref: 'H-1001', person: 'lance', status: 'checked_in', room: '201', ci: -1, co: 2, guests: 2, source: 'online', created: 7, special: 'Quiet room requested.', payment: 'deposit' },
+    { ref: 'H-1002', person: 'redgie', status: 'confirmed', room: '101', ci: 1, co: 3, guests: 2, source: 'online', created: 5, special: 'Arrival after 6 PM.', payment: 'deposit' },
+    { ref: 'H-1003', person: 'kath', status: 'confirmed', room: '302', ci: 3, co: 6, guests: 4, source: 'online', created: 4, special: 'Extra pillows requested.', payment: 'deposit' },
+    { ref: 'H-1004', person: 'jose', status: 'checked_in', room: '103', ci: -4, co: -1, guests: 1, source: 'walk_in', created: 5, special: 'Guest has not checked out; front desk follow-up required.', payment: 'deposit' },
+    { ref: 'H-1005', person: 'andy', status: 'checked_in', room: '401', ci: 0, co: 2, guests: 2, source: 'phone', created: 3, special: 'Airport arrival confirmed.', payment: 'total' },
+    { ref: 'H-1006', person: 'jesus', status: 'checked_out', room: '102', ci: -9, co: -7, guests: 2, source: 'online', created: 14, special: '', payment: 'total' },
+    { ref: 'H-1007', person: 'jesus', status: 'confirmed', room: '202', ci: 2, co: 5, guests: 3, source: 'online', created: 3, special: 'Twin beds requested.', payment: 'deposit' },
+    { ref: 'H-1008', person: 'lance', status: 'confirmed', room: '501', ci: 7, co: 9, guests: 2, source: 'online', created: 2, special: '', payment: 'deposit' },
+    { ref: 'H-1009', person: 'redgie', status: 'cancelled', room: '504', ci: 4, co: 6, guests: 4, source: 'online', created: 9, special: '', payment: 'deposit', refund: 'completed', refundReason: 'Guest cancelled before the refund cutoff.' },
+    { ref: 'H-1010', person: 'kath', status: 'cancelled', room: '503', ci: 5, co: 7, guests: 4, source: 'online', created: 8, special: '', payment: 'deposit', refund: 'processing', refundReason: 'Guest requested a refund after cancelling.' },
+    { ref: 'H-1011', person: 'andy', status: 'cancelled', room: '506', ci: 4, co: 6, guests: 5, source: 'phone', created: 6, special: '', payment: 'deposit', refund: 'requested', refundReason: 'Reservation cancelled due to a change in travel dates.' },
+    { ref: 'H-1012', person: 'jose', status: 'expired', room: '505', ci: 1, co: 2, guests: 3, source: 'online', created: 3, special: '' },
+    { ref: 'H-1013', person: 'jesus', status: 'no_show', room: '502', ci: -3, co: -1, guests: 2, source: 'phone', created: 6, special: 'Expected late arrival.', payment: 'deposit' },
+    { ref: 'H-1014', person: 'maria', status: 'confirmed', room: null, roomType: 'Family Suite', ci: 2, co: 4, guests: 4, source: 'phone', created: 2, special: 'Assign a Family Suite before arrival.' },
+    { ref: 'H-1015', person: 'lance', status: 'pending', room: '404', ci: 7, co: 9, guests: 4, source: 'online', created: 0, special: '' },
   ];
-  for (const stay of demoStays) {
-    let roomId: string | null = null;
-    let typeId: string;
-    let rate: number;
-    if (stay.room) {
-      const r = (await c.query('SELECT id,room_type_id,price_per_night FROM rooms WHERE room_number=$1', [stay.room])).rows[0];
-      roomId = r.id;
-      typeId = r.room_type_id;
-      rate = Number(r.price_per_night);
-    } else {
-      const t = (await c.query('SELECT id,public_rate FROM room_types WHERE name=$1', [stay.roomType!])).rows[0];
-      typeId = t.id;
-      rate = Number(t.public_rate);
-    }
+
+  for (const stay of stays) {
+    const [name, email, phone] = contacts[stay.person];
+    const userId = stay.source === 'online' ? userIds.get(email) ?? null : null;
+    const room = stay.room
+      ? (await c.query<{ id: string; room_type_id: string; price_per_night: string }>(
+          'SELECT id,room_type_id,price_per_night FROM rooms WHERE room_number=$1', [stay.room],
+        )).rows[0]
+      : null;
+    const category = room ? null
+      : (await c.query<{ id: string; public_rate: string }>(
+          'SELECT id,public_rate FROM room_types WHERE name=$1', [stay.roomType],
+        )).rows[0];
+    if (!room && !category) throw new Error(`Missing category for ${stay.ref}`);
+    const rate = Number(room?.price_per_night ?? category!.public_rate);
     const nights = stay.co - stay.ci;
     const subtotal = rate * nights;
     const tax = Math.round(subtotal * 0.12 * 100) / 100;
-    const svc = Math.round(subtotal * 0.1 * 100) / 100;
-    const total = Math.round((subtotal + tax + svc) * 100) / 100;
+    const service = Math.round(subtotal * 0.1 * 100) / 100;
+    const total = Math.round((subtotal + tax + service) * 100) / 100;
     const deposit = Math.min(total, rate);
-    const inserted = await c.query(
-      `INSERT INTO reservations(user_id,created_by,booking_source,reservation_type,status,subtotal_amount,tax_amount,service_fee_amount,total_amount,deposit_amount,contact_name,contact_email,contact_phone,reservation_reference,hold_expires_at,cancelled_at,cancellation_reason,created_at)
-       VALUES($1,$2,$3,'hotel',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,${stay.hold ?? 'NULL'},$14,$15,now()-($16::int * interval '1 day'))
+    const cancelledAt = stay.status === 'cancelled' ? daysAgo(1) : null;
+    const hold = stay.status === 'pending' ? new Date(Date.now() + 2 * 3600000)
+      : stay.status === 'expired' ? daysAgo(2) : null;
+    const inserted = await c.query<{ id: string }>(
+      `INSERT INTO reservations(user_id,created_by,booking_source,reservation_type,status,
+        subtotal_amount,tax_amount,service_fee_amount,total_amount,deposit_amount,
+        contact_name,contact_email,contact_phone,reservation_reference,hold_expires_at,
+        cancelled_at,cancellation_reason,created_at)
+       VALUES($1,$2,$3,'hotel',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
        ON CONFLICT(reservation_reference) DO NOTHING RETURNING id`,
-      [stay.user, stay.user ?? hotelStaff, stay.source, stay.status, subtotal, tax, svc, total, deposit,
-       stay.name, stay.email, stay.phone, stay.ref, stay.cancelledAt, stay.cancelReason, stay.created],
+      [userId, userId ?? hotelStaff, stay.source, stay.status, subtotal, tax, service, total,
+       deposit, name, email, phone, stay.ref, hold, cancelledAt,
+       cancelledAt ? 'Guest cancelled before arrival.' : null, daysAgo(stay.created)],
     );
     if (!inserted.rowCount) continue;
     const id = inserted.rows[0].id;
+    const checkedInAt = stay.status === 'checked_in' || stay.status === 'checked_out'
+      ? daysAgo(Math.max(0, -stay.ci)) : null;
+    const checkedOutAt = stay.status === 'checked_out' ? daysAgo(Math.max(0, -stay.co)) : null;
     await c.query(
-      `INSERT INTO hotel_reservations(reservation_id,room_id,room_type_id,check_in,check_out,guest_count,price_per_night,special_requests,checked_in_at,checked_out_at)
-       VALUES($1,$2,$3,CURRENT_DATE+$4::int,CURRENT_DATE+$5::int,$6,$7,$8,$9,$10)`,
-      [id, roomId, typeId, stay.ci, stay.co, stay.guests, rate, stay.special, stay.checkedInAt, stay.checkedOutAt],
+      `INSERT INTO hotel_reservations(reservation_id,room_id,inventory_room_id,room_type_id,
+         check_in,check_out,guest_count,price_per_night,special_requests,checked_in_at,checked_out_at)
+       VALUES($1,$2,$2,$3,CURRENT_DATE+$4::int,CURRENT_DATE+$5::int,$6,$7,$8,$9,$10)`,
+      [id, room?.id ?? null, room?.room_type_id ?? category!.id, stay.ci, stay.co, stay.guests,
+       rate, stay.special, checkedInAt, checkedOutAt],
     );
-    if (roomId)
-      await c.query(
-        `INSERT INTO hotel_room_assignments(reservation_id,room_id,assigned_by,reason,assigned_at,released_at)
-         VALUES($1,$2,$3,'Pre-arrival room assignment',now(),$4)`,
-        [id, roomId, hotelStaff,
-         ['checked_out', 'cancelled', 'no_show'].includes(stay.status)
-           ? (stay.checkedOutAt ?? stay.cancelledAt ?? new Date())
-           : null],
-      );
-    for (const [prev, next, reason] of stay.history)
-      await c.query(
-        'INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason,changed_by) VALUES($1,$2,$3,$4,$5)',
-        [id, prev, next, reason, hotelStaff],
-      );
-    if (stay.notify && stay.user)
-      await c.query('INSERT INTO notifications(user_id,reservation_id,title,message) VALUES($1,$2,$3,$4)', [
-        stay.user, id, stay.notify[0], `${stay.ref}: ${stay.notify[1]}`,
-      ]);
-    if (stay.invoice)
-      await c.query(
-        `INSERT INTO invoices(reservation_id,invoice_number,subtotal_amount,tax_amount,service_fee_amount,total_amount,status,paid_at)
-         VALUES($1,'DEMO-INV-013',$2,$3,$4,$5,'paid',$6)`,
-        [id, subtotal, tax, svc, total, stay.checkedOutAt],
-      );
-    if (stay.payment)
-      await c.query(
+    if (room) await c.query(
+      `INSERT INTO hotel_room_assignments(reservation_id,room_id,assigned_by,reason,assigned_at,released_at)
+       VALUES($1,$2,$3,'Room assigned at booking',$4,$5)`,
+      [id, room.id, hotelStaff, daysAgo(stay.created),
+       ['checked_out', 'cancelled', 'no_show', 'expired'].includes(stay.status)
+         ? checkedOutAt ?? cancelledAt ?? daysAgo(1) : null],
+    );
+    const history: Array<[string | null, string, string]> = [[null, stay.status === 'pending' || stay.status === 'expired' ? 'pending' : 'confirmed', 'Reservation recorded.']];
+    if (stay.status === 'checked_out') history.push(['confirmed', 'checked_in', 'Guest checked in at the front desk.']);
+    if (stay.status !== 'pending' && stay.status !== 'confirmed') {
+      history.push([stay.status === 'expired' ? 'pending' : stay.status === 'checked_out' ? 'checked_in' : 'confirmed', stay.status, stay.status === 'checked_in'
+        ? 'Guest checked in at the front desk.'
+        : stay.status === 'checked_out' ? 'Guest checked out.'
+        : stay.status === 'cancelled' ? 'Guest cancelled the reservation.'
+        : stay.status === 'no_show' ? 'Guest did not arrive.'
+        : 'Payment hold expired.']);
+    }
+    for (const [previous, next, reason] of history) await c.query(
+      'INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason,changed_by) VALUES($1,$2,$3,$4,$5)',
+      [id, previous, next, reason, hotelStaff],
+    );
+    if (userId && ['confirmed', 'checked_in'].includes(stay.status)) await c.query(
+      'INSERT INTO notifications(user_id,reservation_id,title,message) VALUES($1,$2,$3,$4)',
+      [userId, id, 'Reservation update', `${stay.ref}: Your stay is ${stay.status.replace('_', ' ')}.`],
+    );
+    if (stay.payment) {
+      const paid = stay.payment === 'total' ? total : deposit;
+      const paymentRef = stay.ref.replace('H-', 'PAY-');
+      const paidAt = daysAgo(Math.max(0, stay.created - 1));
+      const payment = await c.query<{ id: string }>(
         `INSERT INTO payments(reservation_id,amount,payment_method,payment_status,transaction_reference,paid_at)
-         VALUES($1,$2,'cash','completed','DEMO-PAY-013',$3)`,
-        [id, total, stay.checkedOutAt],
+         VALUES($1,$2,$3,'completed',$4,$5) RETURNING id`,
+        [id, paid, stay.source === 'online' ? 'external_card' : 'cash', paymentRef, paidAt],
       );
-    if (stay.roomAfter) await c.query(stay.roomAfter);
+      if (stay.status === 'checked_out') await c.query(
+        `INSERT INTO invoices(reservation_id,invoice_number,subtotal_amount,tax_amount,service_fee_amount,total_amount,status,paid_at)
+         VALUES($1,$2,$3,$4,$5,$6,'paid',$7)`,
+        [id, stay.ref.replace('H-', 'INV-'), subtotal, tax, service, total, checkedOutAt],
+      );
+      if (stay.refund) {
+        const ticketRef = stay.ref.replace('H-', 'RFT-');
+        const completed = stay.refund === 'completed';
+        const processing = stay.refund === 'processing';
+        const ticket = await c.query<{ id: string }>(
+          `INSERT INTO refund_tickets(reservation_id,ticket_reference,requested_amount,refund_reason,
+             status,requested_by,reviewed_by,external_reference,review_note,requested_at,
+             processing_started_at,processed_at)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+          [id, ticketRef, paid, stay.refundReason, stay.refund, userId ?? hotelStaff,
+           completed || processing ? hotelStaff : null, completed ? `BANK-${stay.ref.slice(2)}` : '',
+           completed ? 'Return sent to the original payment method.' : processing ? 'Return initiated with the payment provider.' : '',
+           daysAgo(1), completed || processing ? daysAgo(1) : null, completed ? daysAgo(0) : null],
+        );
+        await c.query(
+          'INSERT INTO refund_ticket_allocations(ticket_id,payment_id,amount) VALUES($1,$2,$3)',
+          [ticket.rows[0].id, payment.rows[0].id, paid],
+        );
+        if (completed) {
+          await c.query(
+            `INSERT INTO refunds(payment_id,refund_amount,refund_reason,refund_reference,processed_by,processed_at)
+             VALUES($1,$2,$3,$4,$5,$6)`,
+            [payment.rows[0].id, paid, stay.refundReason, `${ticketRef}-1`, hotelStaff, daysAgo(0)],
+          );
+          await c.query('UPDATE payments SET payment_status=$1 WHERE id=$2', ['refunded', payment.rows[0].id]);
+        }
+      }
+    }
   }
-  const demoDining = [
-    {
-      ref: 'DEMO-DIN-002', status: 'confirmed', day: 2, start: '19:00', end: '21:00', guests: 6, table: 'T10',
-      source: 'phone', user: null, name: 'Carlos Mendoza', email: 'carlos.mendoza@example.com', phone: '+63 924 555 0108',
-      created: 1, special: 'Birthday dinner; window table if possible.',
-      history: [[null, 'confirmed', 'Phone reservation confirmed.']],
-      notify: null, arrivedAt: null, seatedAt: null, completedAt: null, cancelledAt: null, cancelReason: null,
-    },
-    {
-      ref: 'DEMO-DIN-003', status: 'completed', day: -3, start: '18:00', end: '20:00', guests: 4, table: 'T06',
-      source: 'walk_in', user: null, name: 'Yumi Tanaka', email: 'yumi.tanaka@example.com', phone: '+63 925 555 0109',
-      created: 4, special: '',
-      history: [[null, 'confirmed', 'Walk-in reservation recorded.'], ['confirmed', 'arrived', 'Party arrived.'], ['arrived', 'seated', 'Party seated at table 6.'], ['seated', 'completed', 'Dining visit completed.']],
-      notify: null, arrivedAt: daysAgo(3), seatedAt: new Date(Date.now() - 3 * 86400000 + 5 * 60000),
-      completedAt: new Date(Date.now() - 3 * 86400000 + 2 * 3600000), cancelledAt: null, cancelReason: null,
-    },
-    {
-      ref: 'DEMO-DIN-004', status: 'cancelled', day: 1, start: '12:00', end: '14:00', guests: 2, table: 'T02',
-      source: 'online', user: guest, name: 'Jamie Demo', email: 'guest@example.com', phone: '+63 917 123 4567',
-      created: 2, special: 'Anniversary lunch.',
-      history: [[null, 'confirmed', 'Online reservation confirmed.'], ['confirmed', 'cancelled', 'Cancelled by guest before the deadline.']],
-      notify: ['Booking cancelled', 'Your dining reservation was cancelled.'],
-      arrivedAt: null, seatedAt: null, completedAt: null, cancelledAt: daysAgo(1), cancelReason: 'Cancelled by guest before the deadline.',
-    },
-  ];
-  for (const dine of demoDining) {
-    const inserted = await c.query(
-      `INSERT INTO reservations(user_id,created_by,booking_source,reservation_type,status,total_amount,contact_name,contact_email,contact_phone,reservation_reference,hold_expires_at,cancelled_at,cancellation_reason,created_at)
-       VALUES($1,$2,$3,'restaurant',$4,0,$5,$6,$7,$8,NULL,$9,$10,now()-($11::int * interval '1 day'))
+
+  await c.query(
+    `UPDATE rooms SET status='needs_preparation',housekeeping_status='dirty',
+      housekeeping_notes='Awaiting cleaning after checkout from H-1006.',housekeeping_updated_at=now()
+     WHERE room_number='102'`,
+  );
+
+  const dining = [
+    { ref: 'D-2001', person: 'lance' as Person, status: 'confirmed', day: 1, start: '18:00', end: '20:00', guests: 2, table: 'T05', source: 'online', created: 3, special: 'Window table if available.' },
+    { ref: 'D-2002', person: 'kath' as Person, status: 'confirmed', day: 2, start: '19:00', end: '21:00', guests: 4, table: 'T10', source: 'phone', created: 2, special: 'Birthday dinner.' },
+    { ref: 'D-2003', person: 'redgie' as Person, status: 'completed', day: -2, start: '12:00', end: '14:00', guests: 3, table: 'T06', source: 'walk_in', created: 3, special: '' },
+    { ref: 'D-2004', person: 'jose' as Person, status: 'cancelled', day: 1, start: '12:00', end: '14:00', guests: 2, table: 'T02', source: 'online', created: 4, special: '' },
+  ] as const;
+  for (const visit of dining) {
+    const [name, email, phone] = contacts[visit.person];
+    const userId = visit.source === 'online' ? userIds.get(email) ?? null : null;
+    const inserted = await c.query<{ id: string }>(
+      `INSERT INTO reservations(user_id,created_by,booking_source,reservation_type,status,
+         total_amount,contact_name,contact_email,contact_phone,reservation_reference,
+         cancelled_at,cancellation_reason,created_at)
+       VALUES($1,$2,$3,'restaurant',$4,0,$5,$6,$7,$8,$9,$10,$11)
        ON CONFLICT(reservation_reference) DO NOTHING RETURNING id`,
-      [dine.user, dine.user ?? restaurantStaff, dine.source, dine.status, dine.name, dine.email, dine.phone,
-       dine.ref, dine.cancelledAt, dine.cancelReason, dine.created],
+      [userId, userId ?? restaurantStaff, visit.source, visit.status, name, email, phone,
+       visit.ref, visit.status === 'cancelled' ? daysAgo(1) : null,
+       visit.status === 'cancelled' ? 'Guest cancelled before the visit.' : null, daysAgo(visit.created)],
     );
     if (!inserted.rowCount) continue;
     const id = inserted.rows[0].id;
     await c.query(
-      `INSERT INTO restaurant_reservations(reservation_id,reservation_date,start_time,end_time,guest_count,special_requests,table_id,table_assignment_status,table_assigned_by,arrived_at,seated_at,completed_at)
-       VALUES($1,CURRENT_DATE+$2::int,$3,$4,$5,$6,(SELECT id FROM dining_tables WHERE name=$7),'confirmed',$8,$9,$10,$11)`,
-      [id, dine.day, dine.start, dine.end, dine.guests, dine.special, dine.table, restaurantStaff,
-       dine.arrivedAt, dine.seatedAt, dine.completedAt],
+      `INSERT INTO restaurant_reservations(reservation_id,reservation_date,start_time,end_time,
+         guest_count,special_requests,table_id,table_assignment_status,table_assigned_by,
+         arrived_at,seated_at,completed_at)
+       VALUES($1,CURRENT_DATE+$2::int,$3,$4,$5,$6,(SELECT id FROM dining_tables WHERE name=$7),
+         'confirmed',$8,$9,$10,$11)`,
+      [id, visit.day, visit.start, visit.end, visit.guests, visit.special, visit.table,
+       restaurantStaff, visit.status === 'completed' ? daysAgo(2) : null,
+       visit.status === 'completed' ? daysAgo(2) : null,
+       visit.status === 'completed' ? daysAgo(2) : null],
     );
-    for (const [prev, next, reason] of dine.history)
-      await c.query(
-        'INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason,changed_by) VALUES($1,$2,$3,$4,$5)',
-        [id, prev, next, reason, restaurantStaff],
-      );
-    if (dine.notify && dine.user)
-      await c.query('INSERT INTO notifications(user_id,reservation_id,title,message) VALUES($1,$2,$3,$4)', [
-        dine.user, id, dine.notify[0], `${dine.ref}: ${dine.notify[1]}`,
-      ]);
+    await c.query(
+      'INSERT INTO reservation_status_history(reservation_id,new_status,reason,changed_by) VALUES($1,$2,$3,$4)',
+      [id, 'confirmed', 'Dining reservation recorded.', restaurantStaff],
+    );
+    if (visit.status !== 'confirmed') await c.query(
+      'INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason,changed_by) VALUES($1,$2,$3,$4,$5)',
+      [id, 'confirmed', visit.status, visit.status === 'cancelled' ? 'Guest cancelled the table.' : 'Dining visit completed.', restaurantStaff],
+    );
+  }
+  // Tomorrow's dinner service is busy across all tables from 18:00 to 20:00.
+  // D-2001 already occupies T05; these parties fill the remaining tables.
+  const dinnerBookings = [
+    ['D-2101', 'T01', 2, 'Sofia Ramirez', 'sofia.ramirez@laillustrada.test', '+639181220101'],
+    ['D-2102', 'T02', 2, 'Paolo Mendoza', 'paolo.mendoza@laillustrada.test', '+639181220102'],
+    ['D-2103', 'T03', 2, 'Isabella Garcia', 'isabella.garcia@laillustrada.test', '+639181220103'],
+    ['D-2104', 'T04', 2, 'Daniel Cruz', 'daniel.cruz@laillustrada.test', '+639181220104'],
+    ['D-2105', 'T06', 3, 'Celine Villanueva', 'celine.villanueva@laillustrada.test', '+639181220105'],
+    ['D-2106', 'T07', 3, 'Marco Dela Cruz', 'marco.delacruz@laillustrada.test', '+639181220106'],
+    ['D-2107', 'T08', 3, 'Ana Flores', 'ana.flores@laillustrada.test', '+639181220107'],
+    ['D-2108', 'T09', 3, 'Rina Castillo', 'rina.castillo@laillustrada.test', '+639181220108'],
+    ['D-2109', 'T10', 4, 'Victor Lim', 'victor.lim@laillustrada.test', '+639181220109'],
+    ['D-2110', 'T11', 4, 'Mara Bautista', 'mara.bautista@laillustrada.test', '+639181220110'],
+    ['D-2111', 'T12', 8, 'Teresa Aquino', 'teresa.aquino@laillustrada.test', '+639181220111'],
+  ] as const;
+  for (const [ref, table, guests, name, email, phone] of dinnerBookings) {
+    const inserted = await c.query<{ id: string }>(
+      `INSERT INTO reservations(created_by,booking_source,reservation_type,status,total_amount,
+         contact_name,contact_email,contact_phone,reservation_reference,created_at)
+       VALUES($1,'phone','restaurant','confirmed',0,$2,$3,$4,$5,now()-interval '2 days')
+       ON CONFLICT(reservation_reference) DO NOTHING RETURNING id`,
+      [restaurantStaff, name, email, phone, ref],
+    );
+    if (!inserted.rowCount) continue;
+    await c.query(
+      `INSERT INTO restaurant_reservations(reservation_id,reservation_date,start_time,end_time,
+         guest_count,special_requests,table_id,table_assignment_status,table_assigned_by)
+       VALUES($1,CURRENT_DATE+1,'18:00','20:00',$2,'',(SELECT id FROM dining_tables WHERE name=$3),
+         'confirmed',$4)`,
+      [inserted.rows[0].id, guests, table, restaurantStaff],
+    );
+    await c.query(
+      `INSERT INTO reservation_status_history(reservation_id,new_status,reason,changed_by)
+       VALUES($1,'confirmed','Dinner reservation confirmed by phone.',$2)`,
+      [inserted.rows[0].id, restaurantStaff],
+    );
   }
   await c.query('COMMIT');
-  console.log(
-    'Demo data ready. admin@example.com / hotel@example.com / restaurant@example.com / guest@example.com — password: Prototype123!',
-  );
-  console.log(
-    'Demo bookings: DEMO-HTL-010..016 (pending/confirmed/in-house/checked-out/cancelled/no-show) and DEMO-DIN-002..004 — search by reference, name (John Reyes, Roberto Lim, Kevin Tan), email, or phone.',
-  );
+  console.log('Reservation data ready. Accounts: admin@laillustrada.test, hotel@laillustrada.test, restaurant@laillustrada.test, lance.crucis@laillustrada.test — password: Prototype123!');
+  console.log('Hotel references H-1001 through H-1015; dining references D-2001 through D-2004 and D-2101 through D-2111.');
 } catch (error) {
   await c.query('ROLLBACK');
   throw error;

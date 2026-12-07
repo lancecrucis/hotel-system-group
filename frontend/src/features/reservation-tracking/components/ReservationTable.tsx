@@ -64,7 +64,7 @@ export function ReservationTable({
                   const hours = Math.floor(remaining / 3_600_000);
                   const minutes = Math.ceil((remaining % 3_600_000) / 60_000);
                   return <small className={`mt-1 block text-xs font-semibold tabular-nums ${remaining <= 0 ? 'text-danger' : 'text-navy'}`}>
-                    {remaining <= 0 ? 'Checkout time passed' : hours >= 24 ? `${Math.floor(hours / 24)}d ${hours % 24}h left` : `${hours}h ${minutes}m left`}
+                    {remaining <= 0 ? `Overdue · ${Math.ceil(-remaining / 3_600_000)}h past checkout` : hours >= 24 ? `${Math.floor(hours / 24)}d ${hours % 24}h left` : `${hours}h ${minutes}m left`}
                   </small>;
                 })()}
               </td>
@@ -74,7 +74,7 @@ export function ReservationTable({
               <td className="align-top px-5 py-4 font-semibold text-[#1e2d4a]">{r.reservation_type === 'hotel' ? money(r.total_amount) : 'Dining'}</td>
               <td className="align-top px-5 py-4 text-right">
                 <span className={`flex items-center justify-end gap-2 ${alignOperations ? 'whitespace-nowrap' : 'flex-wrap'}`}>
-                  {onDone && <QuickStatusAction reservation={r} onDone={onDone} />}
+                  {onDone && !(checkoutTime && now && r.hotel && r.status==='checked_in' && new Date(`${r.hotel.check_out}T${checkoutTime.slice(0,8).padEnd(8,'0')}+08:00`).getTime()<now) && <QuickStatusAction reservation={r} onDone={onDone} />}
                   <Button asChild size="sm" variant="outline"><Link to={`/reservations/${r.id}`}>View</Link></Button>
                 </span>
               </td>
