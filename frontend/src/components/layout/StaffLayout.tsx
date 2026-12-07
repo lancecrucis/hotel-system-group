@@ -44,7 +44,7 @@ function navFor(role: string): NavSection[] {
           { to: '/overview/arrivals', label: 'Arrivals', icon: CalendarCheck2 },
           { to: '/overview/occupied', label: 'Occupied rooms', icon: Users },
           { to: '/overview/departures', label: 'Departures', icon: Clock3 },
-          { to: '/overview/needs-cleaning', label: 'Room turnaround', icon: Brush },
+          { to: '/overview/needs-cleaning', label: 'Room cleanup', icon: Brush },
         ],
       },
       {
@@ -201,9 +201,6 @@ export function StaffLayout() {
                 {open ? <X size={18} /> : <Menu size={18} />}
               </Button>
               <div className="min-w-0">
-                <p className="m-0 truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">
-                  Staff panel
-                </p>
                 <p className="m-0 truncate text-sm font-semibold text-navy">{deskLabel(role)}</p>
               </div>
             </div>

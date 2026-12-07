@@ -90,7 +90,7 @@ const queueLabels: Record<HotelQueue, string> = {
   arrivals: 'Arrivals',
   occupied: 'Occupied rooms',
   departures: 'Departures',
-  needs_cleaning: 'Room turnaround',
+  needs_cleaning: 'Room cleanup',
   maintenance:'Maintenance work',
 };
 
@@ -150,15 +150,16 @@ function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: 
       return data?.needs_cleaning.length ? (
         <div className="divide-y divide-border-soft">
           {data.needs_cleaning.map((room) => (
-            <div key={room.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+            <div key={room.id} className="grid gap-4 py-4 first:pt-0 last:pb-0 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
               <div className="min-w-0">
-                <strong className="block text-sm text-navy">Room {room.room_number} <span className="font-normal text-muted">· {room.room_type}</span></strong>
-                <span className="mt-1 block text-xs text-muted">
+                <strong className="block text-base font-semibold text-navy">Room {room.room_number} <span className="font-normal text-muted">· {room.room_type}</span></strong>
+                <span className="mt-1 block text-sm text-muted">
                   {room.contact_name ? `Last guest: ${room.contact_name}` : 'Checkout completed'}
                   {room.reservation_reference ? ` · ${room.reservation_reference}` : ''}
                 </span>
+                <span className="mt-1 block text-xs font-medium text-navy">{room.housekeeping_status.replaceAll('_', ' ')}</span>
               </div>
-              <div className="flex gap-2"><Button type="button" size="sm" variant="outline" disabled={busyRoom===room.id} onClick={()=>void reportMaintenance(room.id,room.room_number)}>Report issue</Button><Button type="button" size="sm" disabled={busyRoom === room.id || !['dirty', 'cleaning', 'clean'].includes(room.housekeeping_status)} className="disabled:cursor-wait" onClick={() => void advanceHousekeeping(room.id, room.room_number, room.housekeeping_status)}>
+              <div className="flex flex-wrap gap-2 md:justify-end"><Button type="button" size="sm" variant="outline" disabled={busyRoom===room.id} onClick={()=>void reportMaintenance(room.id,room.room_number)}>Report issue</Button><Button type="button" size="sm" disabled={busyRoom === room.id || !['dirty', 'cleaning', 'clean'].includes(room.housekeeping_status)} className="disabled:cursor-wait" onClick={() => void advanceHousekeeping(room.id, room.room_number, room.housekeeping_status)}>
                 {busyRoom === room.id ? 'Saving…' : room.housekeeping_status === 'dirty' ? 'Start cleaning' : room.housekeeping_status === 'cleaning' ? 'Mark cleaned' : room.housekeeping_status === 'clean' ? 'Inspect & release' : room.housekeeping_status === 'inspected' ? 'Ready for guests' : 'Out of order'}
               </Button></div>
             </div>
@@ -264,7 +265,7 @@ export function Dashboard() {
           <p className={SECTION_LABEL}>Hotel front desk</p>
           <h1 className="mb-2 mt-2 text-[32px] font-semibold leading-tight tracking-tight text-navy max-[650px]:text-[26px]">{title}</h1>
           <p className="m-0 max-w-[560px] text-sm text-muted">
-            {pageQueue === 'all' ? 'See arrivals, in-house guests, departures, and rooms ready for turnaround in one place.' : `Manage ${title.toLowerCase()} from this room operations page.`}
+            {pageQueue === 'all' ? 'See arrivals, in-house guests, departures, and rooms awaiting cleanup in one place.' : `Manage ${title.toLowerCase()} from this room operations page.`}
           </p>
         </header>
         <HotelOperationsSection onDone={reload} queue={pageQueue} />

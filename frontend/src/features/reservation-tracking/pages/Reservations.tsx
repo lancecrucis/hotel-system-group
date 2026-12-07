@@ -40,6 +40,7 @@ export function Reservations() {
   const [typeFilter, setTypeFilter] = useState<HistoryTypeId>('all');
   const [stage, setStage] = useState<HistoryStageId>('all');
   const [sort, setSort] = useState<HistorySortId>('newest');
+  const [staffSort, setStaffSort] = useState('default');
   const [searchOpen, setSearchOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -47,6 +48,7 @@ export function Reservations() {
     ...search,
     type: isCustomer ? typeFilter : search.type,
     status: isCustomer ? statusesForStage(stage)?.join(',') ?? 'all' : search.status,
+    sort_status: isCustomer ? 'default' : staffSort,
     page: String(page),
     page_size: '100',
   };
@@ -257,12 +259,26 @@ export function Reservations() {
             </div>
           )
         ) : (
+          <div className="space-y-3">
+            <div className="flex justify-end">
+              <label className="flex-row items-center gap-2 text-sm font-medium text-muted">
+                Sort by status
+                <select className="min-h-11 w-auto min-w-40 rounded-lg border border-border bg-white px-3 text-sm text-navy focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15" value={staffSort} onChange={(e) => { setStaffSort(e.target.value); setPage(1); }}>
+                  <option value="default">Default order</option>
+                  <option value="expired">Expired first</option>
+                  <option value="confirmed">Confirmed first</option>
+                  {deskType !== 'restaurant' && <option value="checked_in">Checked in first</option>}
+                  {deskType !== 'restaurant' && <option value="checked_out">Checked out first</option>}
+                </select>
+              </label>
+            </div>
           <div className="overflow-hidden rounded-2xl border border-border-soft bg-white shadow-sm">
             {query.loading && !query.data ? (
               <Loading />
             ) : query.data ? (
-              <ReservationTable reservations={query.data.reservations} onDone={() => query.reload()} />
+              <ReservationTable reservations={visible} onDone={() => query.reload()} />
             ) : null}
+          </div>
           </div>
         )}
         {query.data && query.data.total > query.data.page_size && (

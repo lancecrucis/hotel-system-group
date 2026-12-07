@@ -91,6 +91,7 @@ trackingRouter.get(
         type: z.enum(['hotel', 'restaurant', 'all']).default('all'),
         status: text(40).default('all').refine((value) => value === 'all' || value.split(',').every((status) =>
           ['pending','confirmed','checked_in','checked_out','arrived','seated','completed','cancelled','expired','no_show'].includes(status))),
+        sort_status: z.enum(['default','expired','confirmed','checked_in','checked_out']).default('default'),
         page: z.coerce.number().int().min(1).default(1),
         page_size: z.coerce.number().int().min(1).max(200).default(100),
       })
@@ -125,8 +126,9 @@ trackingRouter.get(
       `${reservationSelect} WHERE ($1::uuid IS NULL OR r.user_id=$1)
     AND ($2='all' OR r.reservation_type=$2) AND ($3='all' OR r.status=ANY(string_to_array($3,',')))
     AND ($4='' OR r.reservation_reference ILIKE '%'||$4||'%' OR r.contact_name ILIKE '%'||$4||'%' OR r.contact_email ILIKE '%'||$4||'%' OR r.contact_phone ILIKE '%'||$4||'%')
-    ORDER BY r.created_at DESC,r.id DESC LIMIT $5 OFFSET $6`,
-      [...params, filter.page_size, (filter.page - 1) * filter.page_size],
+    ORDER BY CASE WHEN $7 <> 'default' AND r.status = $7 THEN 0 ELSE 1 END,
+      r.created_at DESC,r.id DESC LIMIT $5 OFFSET $6`,
+      [...params, filter.page_size, (filter.page - 1) * filter.page_size, req.user!.role === 'customer' ? 'default' : filter.sort_status],
     );
     res.json({ reservations: result.rows, total: count.rows[0].total, page: filter.page, page_size: filter.page_size, summary: summary.rows[0] });
   }),
