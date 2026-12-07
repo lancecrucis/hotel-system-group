@@ -8,7 +8,8 @@ This runbook prepares a **single-property** hosted launch. It does not deploy th
 - React frontend, Express API, and PostgreSQL database.
 - Xendit for hotel booking deposits. Staff-entered cash, bank transfer, and external card terminal payments remain supported.
 - SMTP for account verification, password reset, and reservation update email.
-- Dining checks are staff-entered, non-itemized invoices. Refunds are processed in the external provider and recorded in this app with a reference.
+- Dining checks are staff-entered, non-itemized internal statements. Refunds are processed in the external provider and recorded in this app with a reference.
+- For a senior/PWD dining check, staff copy the verified tax, service, statutory discount, eligible count, and reference from the authorized POS. The POS keeps ID evidence and issues the tax invoice. Do not use this mirror to determine eligibility.
 
 ## Hosting requirements
 
@@ -25,6 +26,9 @@ NODE_ENV=production
 PORT=<private API port>
 CLIENT_ORIGIN=https://<public frontend hostname>
 APP_BASE_URL=https://<public frontend hostname>
+PROPERTY_LEGAL_NAME=<registered operator name>
+PRIVACY_CONTACT_EMAIL=<monitored privacy contact>
+PRIVACY_POLICY_URL=https://<reviewed full privacy policy>
 PGHOST=<private database host>
 PGPORT=<database port>
 PGDATABASE=<production database name>
@@ -76,3 +80,4 @@ This repository does not yet provide a production migration/seed separation comm
 - Activity, transaction, notification, and staff-account lists have bounded record windows. Reservation searches are paginated.
 - Email delivery is retried from PostgreSQL, but there is not yet an operator screen for inspecting or replaying permanently failed outbox jobs.
 - Production hosting, DNS, monitoring, SMTP, Xendit live credentials, tax policy, and backup retention have not been configured or verified by this repository change.
+- Printed booking statements and payment records are supplementary internal records, not registered Philippine tax invoices. Senior/PWD treatment and the property's full privacy notice remain launch blockers; see [real-world readiness](real-world-readiness.md). Admins must assign an owner for the privacy request queue and verify identity before disclosure or erasure.

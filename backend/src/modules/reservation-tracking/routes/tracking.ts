@@ -14,7 +14,7 @@ import {
   audit,
 } from '../repositories/reservations.js';
 import { allowedActions, canManageType } from '../services/status.js';
-import { roomAvailable, roomTypeAvailable, validateStay } from '../../hotel-reservations/repositories/rooms.js';
+import { findInventoryRoom, roomAvailable, validateStay } from '../../hotel-reservations/repositories/rooms.js';
 import { calculateHotelTotals } from '../../hotel-reservations/services/billing.js';
 import { peakOccupancy, minutes, clock, tableFree, type DiningTable, type TableBooking } from '../../restaurant-reservations/repositories/capacity.js';
 import { fitsOperatingHours } from '../../restaurant-reservations/repositories/dining.js';
@@ -198,6 +198,7 @@ trackingRouter.patch(
         throw new HttpError(404,'Reservation not found.');
       if (!['confirmed','checked_in'].includes(r.status)) throw new HttpError(409,'Only confirmed or in-house stays can be assigned.');
       const stay = (await c.query('SELECT h.*,rt.name AS room_type FROM hotel_reservations h JOIN room_types rt ON rt.id=h.room_type_id WHERE h.reservation_id=$1 FOR UPDATE OF h',[id])).rows[0];
+      await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[stay.room_type_id]);
       const room = (await c.query('SELECT * FROM rooms WHERE id=$1 FOR UPDATE',[data.room_id])).rows[0];
       if (!room || room.room_type_id!==stay.room_type_id || room.capacity<stay.guest_count || room.status!=='available' || !['clean','inspected'].includes(room.housekeeping_status))
         throw new HttpError(409,'Choose a clean, inspected room in the booked category with enough capacity.');
@@ -206,7 +207,7 @@ trackingRouter.patch(
       await c.query('UPDATE hotel_room_assignments SET released_at=now() WHERE reservation_id=$1 AND released_at IS NULL',[id]);
       await c.query('INSERT INTO hotel_room_assignments(reservation_id,room_id,assigned_by,reason) VALUES($1,$2,$3,$4)',[id,room.id,req.user!.id,data.reason]);
       if (r.status==='checked_in' && stay.room_id) await c.query("UPDATE rooms SET status='needs_preparation',housekeeping_status='dirty',housekeeping_updated_at=now() WHERE id=$1",[stay.room_id]);
-      await c.query('UPDATE hotel_reservations SET room_id=$1 WHERE reservation_id=$2',[room.id,id]);
+      await c.query('UPDATE hotel_reservations SET room_id=$1,inventory_room_id=$1 WHERE reservation_id=$2',[room.id,id]);
       await notifyGuest(c,r,r.status==='checked_in'?'Room changed during your stay':'Room assigned',`Your ${stay.room_type} room assignment is ${room.room_number}.`);
       await audit(c,req.user!.id,'assign_room','reservation',id,`${r.reservation_reference}: assigned room ${room.room_number}. ${data.reason}`);
       return {room_id:room.id,room_number:room.room_number,unchanged:false};
@@ -376,6 +377,18 @@ trackingRouter.patch(
         if (Number(balance.rows[0].due) > 0)
           throw new HttpError(409, 'Record the outstanding payment before checking out.');
       }
+      if (data.status === 'seated') {
+        const assigned = (await c.query('SELECT table_id FROM restaurant_reservations WHERE reservation_id=$1 FOR UPDATE',[id])).rows[0];
+        if (!assigned?.table_id) throw new HttpError(409,'Assign a table before seating this party.');
+        await c.query('SELECT id FROM dining_tables WHERE id=$1 FOR UPDATE',[assigned.table_id]);
+        const occupied = await c.query("SELECT 1 FROM restaurant_reservations d JOIN reservations r ON r.id=d.reservation_id WHERE d.table_id=$1 AND r.status='seated' AND r.id<>$2",[assigned.table_id,id]);
+        if (occupied.rowCount) throw new HttpError(409,'This table is occupied. Release it or assign another table.');
+        await c.query("UPDATE restaurant_reservations SET table_assignment_status='confirmed',table_assigned_by=$2 WHERE reservation_id=$1",[id,req.user!.id]);
+      }
+      if (data.status==='confirmed' && r.reservation_type==='hotel' && r.booking_source==='online' && Number(r.deposit_amount)>0) {
+        const captured=await c.query('SELECT coalesce(sum(amount),0) AS paid FROM payments WHERE reservation_id=$1',[id]);
+        if(Number(captured.rows[0].paid)<Number(r.deposit_amount)) throw new HttpError(409,'Awaiting the booking deposit.');
+      }
       if (data.status === 'checked_in') {
         const assigned = (await c.query('SELECT room_id,check_in::text AS check_in FROM hotel_reservations WHERE reservation_id=$1 FOR UPDATE', [id])).rows[0];
         const roomId = assigned.room_id;
@@ -474,7 +487,7 @@ trackingRouter.patch(
         const data = z.object({ check_in: date, check_out: date }).parse(req.body);
         const current = (
           await c.query(
-            'SELECT room_id,room_type_id,guest_count,check_in::text AS check_in,check_out::text AS check_out,price_per_night FROM hotel_reservations WHERE reservation_id=$1 FOR UPDATE',
+            'SELECT room_id,room_type_id,guest_count,check_in::text AS check_in,check_out::text AS check_out,price_per_night,quoted_tax_rate,quoted_service_rate FROM hotel_reservations WHERE reservation_id=$1 FOR UPDATE',
             [id],
           )
         ).rows[0];
@@ -482,13 +495,15 @@ trackingRouter.patch(
         if (!stayNights) throw new HttpError(400, 'Choose a future stay between 1 and 30 nights.');
         if (customer) {
           const cutoff = (await c.query(
-            `SELECT (h.check_in + s.check_in_time - (s.cancellation_notice_hours * interval '1 hour')) > timezone('Asia/Manila',now()) AS open
+            `SELECT (h.check_in + coalesce(h.quoted_check_in_time,s.check_in_time) - (coalesce(h.quoted_notice_hours,s.cancellation_notice_hours) * interval '1 hour')) >= timezone('Asia/Manila',now()) AS open
              FROM hotel_reservations h CROSS JOIN hotel_settings s WHERE h.reservation_id=$1`, [id],
           )).rows[0];
           if (!cutoff?.open) throw new HttpError(409, 'The online change deadline has passed. Contact the front desk.');
         }
-        if(!(await roomTypeAvailable(c,current.room_type_id,data.check_in,data.check_out,current.guest_count,id)))
-          throw new HttpError(409,'The booked room category is not available for the new dates. Choose another date range.');
+        await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[current.room_type_id]);
+        const inventoryRoomId = await findInventoryRoom(c,current.room_type_id,data.check_in,data.check_out,current.guest_count,id,current.room_id);
+        if (!inventoryRoomId)
+          throw new HttpError(409,'No room is available throughout the new dates.');
         if(current.room_id){
           const room = (await c.query('SELECT id,status,housekeeping_status FROM rooms WHERE id=$1 FOR UPDATE', [current.room_id])).rows[0];
           if (!room || room.status !== 'available' || !['clean', 'inspected'].includes(room.housekeeping_status))
@@ -497,13 +512,13 @@ trackingRouter.patch(
             throw new HttpError(409, 'That room is not available for the new dates. Choose another date range.');
         }
         const billing = (await c.query('SELECT tax_rate,service_fee_rate FROM hotel_settings WHERE id=1 FOR UPDATE')).rows[0];
-        const totals = calculateHotelTotals(Number(current.price_per_night) * stayNights, Number(billing.tax_rate), Number(billing.service_fee_rate));
+        const totals = calculateHotelTotals(Number(current.price_per_night) * stayNights, Number(current.quoted_tax_rate ?? billing.tax_rate), Number(current.quoted_service_rate ?? billing.service_fee_rate));
         const captured = (await c.query(
           `SELECT coalesce((SELECT sum(amount) FROM payments WHERE reservation_id=$1),0)-coalesce((SELECT sum(f.refund_amount) FROM refunds f JOIN payments p ON p.id=f.payment_id WHERE p.reservation_id=$1),0) AS amount`, [id],
         )).rows[0];
         if (Number(captured.amount) > totals.total)
           throw new HttpError(409, 'The new total is below the amount already collected. Contact the front desk to arrange the difference or refund.');
-        await c.query('UPDATE hotel_reservations SET check_in=$1,check_out=$2 WHERE reservation_id=$3', [data.check_in, data.check_out, id]);
+        await c.query('UPDATE hotel_reservations SET check_in=$1,check_out=$2,inventory_room_id=$4 WHERE reservation_id=$3', [data.check_in, data.check_out, id, inventoryRoomId]);
         const deposit = Math.min(totals.total, Number(current.price_per_night));
         await c.query('UPDATE reservations SET subtotal_amount=$1,tax_amount=$2,service_fee_amount=$3,total_amount=$4,deposit_amount=$5,updated_at=now() WHERE id=$6', [totals.subtotal, totals.tax, totals.serviceFee, totals.total, deposit, id]);
         await c.query(
@@ -617,8 +632,9 @@ trackingRouter.patch(
           throw new HttpError(409, 'Room assignment and guest count cannot change after check-in.');
         const type=(await c.query('SELECT capacity FROM room_types WHERE id=$1',[current.room_type_id])).rows[0];
         if(!type||guestCount>type.capacity)throw new HttpError(409,'The booked room category cannot accommodate this party size.');
-        if(r.status!=='checked_in'&&!(await roomTypeAvailable(c,current.room_type_id,current.check_in,current.check_out,guestCount,id)))
-          throw new HttpError(409,'The booked room category has no remaining inventory for this party size and date range.');
+        await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[current.room_type_id]);
+        const inventoryRoomId = r.status==='checked_in' ? roomId : await findInventoryRoom(c,current.room_type_id,current.check_in,current.check_out,guestCount,id,roomId);
+        if (!inventoryRoomId) throw new HttpError(409,'No room is available throughout this stay.');
         const room = roomId ? (await c.query('SELECT * FROM rooms WHERE id=$1 FOR UPDATE', [roomId])).rows[0] : null;
         if(roomId&&(!room||room.room_type_id!==current.room_type_id||room.status!=='available'||room.capacity<guestCount||!['clean','inspected'].includes(room.housekeeping_status)))
           throw new HttpError(409, 'The selected room is unavailable or cannot fit this party.');
@@ -628,14 +644,14 @@ trackingRouter.patch(
         const nights = await validateStay(c, current.check_in, current.check_out);
         const totals = r.status === 'checked_in'
           ? { subtotal: Number(r.subtotal_amount), tax: Number(r.tax_amount), serviceFee: Number(r.service_fee_amount), total: Number(r.total_amount) }
-          : calculateHotelTotals(Number(current.price_per_night) * Number(nights ?? 1), Number(billing.tax_rate), Number(billing.service_fee_rate));
+          : calculateHotelTotals(Number(current.price_per_night) * Number(nights ?? 1), Number(current.quoted_tax_rate ?? billing.tax_rate), Number(current.quoted_service_rate ?? billing.service_fee_rate));
         await c.query(
           'UPDATE reservations SET contact_name=$1,contact_email=$2,contact_phone=$3,subtotal_amount=$4,tax_amount=$5,service_fee_amount=$6,total_amount=$7,updated_at=now() WHERE id=$8',
           [data.contact_name, data.contact_email, data.contact_phone, totals.subtotal, totals.tax, totals.serviceFee, totals.total, id],
         );
         await c.query(
-          'UPDATE hotel_reservations SET room_id=$1,guest_count=$2,price_per_night=$3,special_requests=$4 WHERE reservation_id=$5',
-          [roomId, guestCount, current.price_per_night, data.special_requests, id],
+          'UPDATE hotel_reservations SET room_id=$1,guest_count=$2,price_per_night=$3,special_requests=$4,inventory_room_id=$6 WHERE reservation_id=$5',
+          [roomId, guestCount, current.price_per_night, data.special_requests, id, inventoryRoomId],
         );
         if (roomId !== current.room_id && roomId) {
           await c.query('UPDATE hotel_room_assignments SET released_at=now() WHERE reservation_id=$1 AND released_at IS NULL',[id]);
@@ -742,8 +758,17 @@ trackingRouter.post(
   route(async (req, res) => {
     const id = uuid.parse(req.params.id);
     const data = z.object({
+      external_reference: text(100).min(3),
       subtotal: z.number().min(0).max(1000000).refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 0.00001),
       note: text(1000).default(''),
+      benefit: z.object({
+        kind: z.enum(['senior','pwd']),
+        eligible_count: z.number().int().min(1).max(12),
+        tax_amount: z.number().min(0).max(1000000),
+        service_fee_amount: z.number().min(0).max(1000000),
+        discount_amount: z.number().min(0).max(1000000),
+        vat_exempt_amount: z.number().min(0).max(1000000),
+      }).optional(),
     }).parse(req.body);
     const check = await transaction(async (c) => {
       const r = await lockedReservation(c, id, req.user);
@@ -751,25 +776,37 @@ trackingRouter.post(
         throw new HttpError(404, 'Dining reservation not found.');
       if (!['confirmed', 'arrived', 'seated', 'completed'].includes(r.status))
         throw new HttpError(409, 'A dining check can be opened after the reservation is confirmed.');
-      await c.query('SELECT reservation_id FROM restaurant_reservations WHERE reservation_id=$1 FOR UPDATE', [id]);
+      const party=(await c.query('SELECT guest_count FROM restaurant_reservations WHERE reservation_id=$1 FOR UPDATE', [id])).rows[0];
       const priorPayments = (await c.query('SELECT coalesce(sum(amount),0) AS amount FROM payments WHERE reservation_id=$1', [id])).rows[0];
       const refunded = (await c.query('SELECT coalesce(sum(f.refund_amount),0) AS amount FROM refunds f JOIN payments p ON p.id=f.payment_id WHERE p.reservation_id=$1', [id])).rows[0];
       const captured = Number(priorPayments.amount) - Number(refunded.amount);
       const settings = (await c.query('SELECT tax_rate,service_fee_rate FROM restaurant_settings WHERE id=1')).rows[0];
-      const totals = calculateHotelTotals(data.subtotal, Number(settings.tax_rate), Number(settings.service_fee_rate));
+      const ordinary = calculateHotelTotals(data.subtotal, Number(settings.tax_rate), Number(settings.service_fee_rate));
+      if(data.benefit && (data.benefit.eligible_count>party.guest_count || data.benefit.discount_amount<=0 ||
+        Math.round(data.benefit.discount_amount*100)>Math.round(data.subtotal*20) ||
+        data.benefit.tax_amount>ordinary.tax || data.benefit.vat_exempt_amount>ordinary.tax ||
+        data.benefit.service_fee_amount>ordinary.serviceFee ||
+        [data.benefit.tax_amount,data.benefit.service_fee_amount,data.benefit.discount_amount,data.benefit.vat_exempt_amount].some(value=>Math.abs(value*100-Math.round(value*100))>0.00001)))
+        throw new HttpError(400,'The POS benefit breakdown is invalid for this party and subtotal.');
+      const totals=data.benefit ? {
+        subtotal:data.subtotal,tax:data.benefit.tax_amount,serviceFee:data.benefit.service_fee_amount,
+        total:Math.round((data.subtotal+data.benefit.tax_amount+data.benefit.service_fee_amount-data.benefit.discount_amount)*100)/100,
+      } : ordinary;
+      if(totals.total<0) throw new HttpError(400,'The POS total cannot be negative.');
       if (Math.round(totals.total * 100) < Math.round(captured * 100))
         throw new HttpError(409, 'The check total cannot be lower than the amount already collected.');
       const lockedInvoice = (await c.query('SELECT status FROM invoices WHERE reservation_id=$1 FOR UPDATE', [id])).rows[0];
-      if (lockedInvoice?.status === 'paid' && Math.round(totals.total * 100) !== Math.round(Number(r.total_amount) * 100))
-        throw new HttpError(409, 'A settled dining check cannot be changed.');
+      if (lockedInvoice?.status === 'paid')
+        throw new HttpError(409, 'A settled dining check cannot be changed. Record an adjustment or refund through the authorized POS.');
       await c.query(
-        `UPDATE reservations SET subtotal_amount=$1,tax_amount=$2,service_fee_amount=$3,total_amount=$4,updated_at=now() WHERE id=$5`,
-        [totals.subtotal, totals.tax, totals.serviceFee, totals.total, id],
+        `UPDATE reservations SET subtotal_amount=$1,tax_amount=$2,service_fee_amount=$3,total_amount=$4,benefit=$6,updated_at=now() WHERE id=$5`,
+        [totals.subtotal, totals.tax, totals.serviceFee, totals.total, id,data.benefit?JSON.stringify({kind:data.benefit.kind,eligible_count:data.benefit.eligible_count,discount_amount:data.benefit.discount_amount,vat_exempt_amount:data.benefit.vat_exempt_amount,source:'external_pos',external_reference:data.external_reference}):null],
       );
       await c.query(
         `UPDATE restaurant_reservations SET check_note=$1,check_updated_by=$2,check_updated_at=now() WHERE reservation_id=$3`,
         [data.note, req.user!.id, id],
       );
+      await c.query('UPDATE restaurant_reservations SET external_check_reference=$2 WHERE reservation_id=$1',[id,data.external_reference]);
       const invoiceNumber = `DIN-${randomBytes(6).toString('hex').toUpperCase()}`;
       const invoice = (await c.query(
         `INSERT INTO invoices(reservation_id,invoice_number,subtotal_amount,tax_amount,service_fee_amount,total_amount,status,paid_at)
@@ -886,7 +923,8 @@ trackingRouter.patch(
       }
       const updated = (await c.query(
         `UPDATE refund_tickets SET status=$1,reviewed_by=$2,external_reference=$3,review_note=$4,
-         processed_at=CASE WHEN $1='completed' THEN now() ELSE processed_at END,updated_at=now()
+         processed_at=CASE WHEN $1='completed' THEN now() ELSE processed_at END,
+         processing_started_at=CASE WHEN $1='processing' THEN now() ELSE processing_started_at END,updated_at=now()
          WHERE id=$5 RETURNING *`,
         [data.status, req.user!.id, data.external_reference, data.note, id],
       )).rows[0];
@@ -894,7 +932,7 @@ trackingRouter.patch(
         ? `Refund ${current.ticket_reference} has been returned. Reference: ${data.external_reference}.`
         : data.status === 'declined'
           ? `Refund ${current.ticket_reference} was declined. ${data.note}`
-          : `Refund ${current.ticket_reference} is being processed. It is expected within 24 hours.`;
+          : `Refund ${current.ticket_reference} is being processed. The receiving bank determines when the credit appears.`;
       if (r.user_id) await c.query(
         'INSERT INTO notifications(user_id,reservation_id,title,message) VALUES($1,$2,$3,$4)',
         [r.user_id, r.id, data.status === 'completed' ? 'Refund completed' : data.status === 'declined' ? 'Refund request update' : 'Refund processing', message],

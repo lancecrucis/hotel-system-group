@@ -34,6 +34,12 @@ export function createApp(checkDatabase: () => Promise<unknown> = () => pool.que
     }
   });
 
+  app.get('/api/property/privacy', (_request, response) => {
+    response.setHeader('Cache-Control','public, max-age=300');
+    response.json({legal_name:env.PROPERTY_LEGAL_NAME??'La Illustrada Hotel & Restaurant',
+      contact_email:env.PRIVACY_CONTACT_EMAIL??null,policy_url:env.PRIVACY_POLICY_URL??null});
+  });
+
   app.use('/api', (req, _res, next) => {
     if (
       !['GET', 'HEAD', 'OPTIONS'].includes(req.method) &&

@@ -1,3 +1,4 @@
+import { useAuth } from '../../../app/providers/AuthContext';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -13,8 +14,8 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import { useQuery } from '../../../hooks/useQuery';
-import { useAuth } from '../../../app/providers/AuthContext';
-import { api, send } from '../../../services/client';
+import { DiningSearch } from '../../restaurant-reservations/pages/Dining';
+
 import type { Room, Settings } from '../../../types/models';
 import { day, money } from '../../../utils/format';
 import { LandingNav } from '../components/LandingNav';
@@ -39,42 +40,6 @@ import { Reveal } from '../components/motion';
 
 const HOTEL_NAME = 'La Illustrada';
 
-const fallbackRooms = [
-  {
-    room_type: 'Deluxe King',
-    description: 'King bed, quiet layout, and a calm corner for slow mornings.',
-    price_per_night: '4500',
-    capacity: 2,
-    bed_count: 1,
-    bed_type: 'King',
-    image: '/images/rooms/deluxe-king.webp',
-    rating: 4.9,
-    rating_count: 24,
-  },
-  {
-    room_type: 'Family Suite',
-    description: 'Separate lounge space for families who want room to spread out.',
-    price_per_night: '6500',
-    capacity: 4,
-    bed_count: 2,
-    bed_type: 'Queen',
-    image: '/images/rooms/family-suite.webp',
-    rating: 4.8,
-    rating_count: 18,
-  },
-  {
-    room_type: 'Executive Suite',
-    description: 'Our largest stay with a private lounge and terrace over the garden.',
-    price_per_night: '8500',
-    capacity: 2,
-    bed_count: 1,
-    bed_type: 'King',
-    image: '/images/rooms/executive-suite.webp',
-    rating: 5.0,
-    rating_count: 12,
-  },
-];
-
 type RoomCard = {
   type: string;
   description: string;
@@ -89,25 +54,20 @@ type RoomCard = {
 
 function roomImage(room: Room) {
   const type = room.room_type.toLowerCase();
-  if (type.includes('executive')) return '/images/rooms/executive-suite.webp';
-  if (type.includes('family')) return '/images/rooms/family-suite.webp';
+  if (type.includes('executive')) return '/images/rooms/executive-suite-view.png';
+  if (type.includes('family')) return '/images/rooms/family-suite-view.png';
+  if (type.includes('balcony')) return '/images/rooms/balcony-king-203.png';
+  if (type.includes('junior')) return '/images/rooms/junior-suite-303.png';
+  if (type.includes('blue triple')) return '/images/rooms/blue-triple-suite-403.png';
+  if (type.includes('navy family')) return '/images/rooms/navy-family-room-404.png';
+  if (type.includes('standard queen')) return '/images/rooms/garden-queen-104.png';
+  if (type.includes('standard twin')) return '/images/rooms/deluxe-twin-view.png';
   if (type.includes('twin') || room.bed_count > 1) return '/images/rooms/deluxe-twin.webp';
   return '/images/rooms/deluxe-king.webp';
 }
 
 function buildCards(rooms: Room[] | null): RoomCard[] {
-  const fromFallback = (r: (typeof fallbackRooms)[number]): RoomCard => ({
-    type: r.room_type,
-    description: r.description,
-    price: r.price_per_night,
-    capacity: r.capacity,
-    bedCount: r.bed_count,
-    bedType: r.bed_type,
-    image: r.image,
-    rating: r.rating,
-    ratingCount: r.rating_count,
-  });
-  if (!rooms?.length) return fallbackRooms.map(fromFallback);
+  if (!rooms?.length) return [];
   const seen = new Map<string, Room>();
   for (const room of [...rooms].sort((a, b) => Number(a.price_per_night) - Number(b.price_per_night))) {
     if (!seen.has(room.room_type)) seen.set(room.room_type, room);
@@ -123,9 +83,7 @@ function buildCards(rooms: Room[] | null): RoomCard[] {
     rating: room.rating ?? 0,
     ratingCount: room.rating_count ?? 0,
   }));
-  const liveTypes = new Set(liveCards.map((card) => card.type));
-  const supplementalCards = fallbackRooms.filter((r) => !liveTypes.has(r.room_type)).map(fromFallback);
-  return [...liveCards, ...supplementalCards].slice(0, 5);
+  return liveCards;
 }
 
 function toDate(value: string) {
@@ -138,6 +96,7 @@ function toISO(date: Date | undefined) {
 
 function HeroSearch() {
   const navigate = useNavigate();
+  const [mode,setMode] = useState<'stay'|'dining'>('stay');
   const [checkIn, setCheckIn] = useState<Date | undefined>(toDate(day(7)));
   const [checkOut, setCheckOut] = useState<Date | undefined>(toDate(day(9)));
   const [guests, setGuests] = useState('2');
@@ -164,7 +123,11 @@ function HeroSearch() {
 
   return (
     <Card className="mx-auto w-full max-w-[980px] border-white/20 bg-white/95 p-2.5 shadow-[0_24px_60px_rgba(12,20,36,0.35)] backdrop-blur-md transition focus-within:ring-2 focus-within:ring-gold/40">
-      <form
+      <div className="mb-2 flex gap-1 border-b border-border-soft pb-2" role="group" aria-label="Reservation type">
+        <Button type="button" aria-pressed={mode==='stay'} variant={mode==='stay'?'secondary':'ghost'} onClick={()=>setMode('stay')}>Book a room</Button>
+        <Button type="button" aria-pressed={mode==='dining'} variant={mode==='dining'?'secondary':'ghost'} onClick={()=>setMode('dining')}>Reserve a table</Button>
+      </div>
+      {mode==='dining' ? <DiningSearch compact /> : <form
         className="grid grid-cols-[1.1fr_1.1fr_.8fr_auto] gap-2 max-[820px]:grid-cols-2 max-[520px]:grid-cols-1"
         onSubmit={search}
         aria-label="Search rooms"
@@ -242,7 +205,7 @@ function HeroSearch() {
         <Button type="submit" size="choice" className="w-full">
           Search rooms
         </Button>
-      </form>
+      </form>}
     </Card>
   );
 }
@@ -250,29 +213,11 @@ function HeroSearch() {
 export function Landing() {
   const rooms = useQuery<{ rooms: Room[] }>('/hotel/rooms?guests=1');
   const settings = useQuery<{ settings: Settings }>('/restaurant/settings');
-  const { user, loading, setUser } = useAuth();
+  const {user,loading} = useAuth();
   const { hash } = useLocation();
-
-  // Landing is always a signed-out public surface — drop any session on entry.
-  useEffect(() => {
-    if (loading || !user) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        await api('/auth/logout', send('POST'));
-      } catch {
-        // Session may already be invalid; still clear local auth below.
-      }
-      if (!cancelled) setUser(null);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [loading, user, setUser]);
-
   useEffect(() => {
     if (!hash) return;
-    const target = document.querySelector(hash);
+    const target = document.getElementById(hash.slice(1));
     if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [hash]);
 
@@ -334,9 +279,7 @@ export function Landing() {
 
           <Reveal trigger="mount" delay={0.55} y={16}>
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-cream/80">
-              <span className="inline-flex items-center gap-1.5"><Check size={15} className="text-gold-soft" /> Free cancellation on select dates</span>
               <span className="inline-flex items-center gap-1.5"><Check size={15} className="text-gold-soft" /> Check-in from 3 PM</span>
-              <span className="inline-flex items-center gap-1.5"><Star size={15} className="text-gold-soft" /> Rated 4.8 by recent guests</span>
             </div>
           </Reveal>
         </div>
@@ -430,7 +373,7 @@ export function Landing() {
 
             <Reveal delay={0.15} y={16}>
               <div className="mt-8 flex flex-wrap gap-3">
-                <Button asChild className="bg-gold text-white hover:bg-gold-hover">
+                <Button asChild className="bg-gold text-navy-deep hover:bg-gold-hover">
                   <Link to="/dining">
                     Reserve a table <UtensilsCrossed size={16} />
                   </Link>
@@ -446,7 +389,6 @@ export function Landing() {
             <div className="relative overflow-hidden rounded-3xl">
               <img className="aspect-[4/5] h-full w-full object-cover max-[980px]:aspect-[16/10]" src="/images/landing/dining-1280.jpg" alt="Restaurant set with white linen beside garden windows" loading="lazy" />
               <div className="absolute bottom-4 left-4 right-4 rounded-2xl bg-navy-deep/80 p-4 backdrop-blur-sm">
-                <p className="text-sm font-semibold text-white">Tonight’s seating still open</p>
                 <p className="mt-1 text-xs text-cream/80">Open daily · Walk-ins welcome · Smart casual</p>
               </div>
             </div>
@@ -462,7 +404,7 @@ export function Landing() {
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">Plan your visit</p>
               <h2 className="mt-2 text-4xl leading-tight max-[640px]:text-3xl">Everything you need before you arrive</h2>
               <p className="mt-4 max-w-[460px] text-base leading-relaxed text-muted">
-                Most guests book a room in under two minutes. Prefer the table only? Dining reservations confirm instantly for available slots.
+                Reserve a stay with a one-night deposit, or choose a dining time for your party.
               </p>
             </Reveal>
 
@@ -470,7 +412,7 @@ export function Landing() {
               {[
                 { icon: MapPin, title: '88 Illustrada Avenue', text: 'Tagaytay, Cavite 4120' },
                 { icon: Clock, title: 'Front desk 24 hours', text: `Restaurant ${hoursLabel}` },
-                { icon: Check, title: 'Book online in minutes', text: 'Instant confirmation for available rooms and tables' },
+                { icon: Check, title: 'Book online in minutes', text: 'Room confirmation follows your deposit.' },
               ].map((item, index) => (
                 <Reveal key={item.title} as="li" delay={index * 0.09} className="flex gap-3">
                   <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-gold">
@@ -495,7 +437,7 @@ export function Landing() {
                   Choose what you need. You can always add the other later from your account.
                 </p>
                 <div className="mt-6 grid gap-3">
-                  <Button asChild className="w-full bg-gold text-white hover:bg-gold-hover">
+                  <Button asChild className="w-full bg-gold text-navy-deep hover:bg-gold-hover">
                     <Link to="/rooms" className="group">
                       Search rooms & rates <ArrowRight size={16} className="transition-transform duration-300 group-hover:translate-x-0.5" />
                     </Link>

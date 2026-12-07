@@ -4,10 +4,10 @@ import { HttpError } from '../../../shared/utils/http.js';
 import { bookingUpdateEmail, enqueueEmail } from '../../account-management/services/email.js';
 
 export const reservationSelect = `SELECT r.*,
-  (SELECT row_to_json(h) FROM (SELECT h.*,rm.room_number,coalesce(rm.room_type,rt.name) AS room_type,coalesce(rm.image_url,rt.image_url,'') AS image_url,rm.housekeeping_status,
+  (SELECT row_to_json(h) FROM (SELECT h.*,((h.check_in+coalesce(h.quoted_check_in_time,hs.check_in_time)-make_interval(hours=>coalesce(h.quoted_notice_hours,hs.cancellation_notice_hours))) AT TIME ZONE 'Asia/Manila') AS cancellation_cutoff,rm.room_number,coalesce(rm.room_type,rt.name) AS room_type,coalesce(rm.image_url,rt.image_url,'') AS image_url,rm.housekeeping_status,
     CASE WHEN rm.status <> 'available' THEN rm.status WHEN r.status='checked_in' THEN 'occupied'
       WHEN r.status IN ('pending','confirmed') THEN 'reserved' ELSE 'available' END AS room_status
-    FROM hotel_reservations h JOIN room_types rt ON rt.id=h.room_type_id LEFT JOIN rooms rm ON rm.id=h.room_id WHERE h.reservation_id=r.id) h) AS hotel,
+    FROM hotel_reservations h CROSS JOIN hotel_settings hs JOIN room_types rt ON rt.id=h.room_type_id LEFT JOIN rooms rm ON rm.id=h.room_id WHERE h.reservation_id=r.id) h) AS hotel,
   (SELECT row_to_json(d) FROM (SELECT d.*,CASE WHEN d.table_assignment_status='confirmed' THEN t.name END AS table_name,t.shape AS table_shape,CASE WHEN d.table_assignment_status='confirmed' THEN t.table_number END AS table_number,t.location_category FROM restaurant_reservations d LEFT JOIN dining_tables t ON t.id=d.table_id WHERE d.reservation_id=r.id) d) AS restaurant,
   COALESCE((SELECT sum(amount) FROM payments p WHERE p.reservation_id=r.id),0)::text AS paid_amount,
   COALESCE((SELECT sum(f.refund_amount) FROM refunds f JOIN payments p ON p.id=f.payment_id WHERE p.reservation_id=r.id),0)::text AS refunded_amount
@@ -18,7 +18,7 @@ export async function expireHolds(client: Pick<PoolClient, 'query'> = pool) {
   await client.query(`WITH expired AS (
     UPDATE reservations SET status='expired',updated_at=now() WHERE status='pending' AND hold_expires_at<=now() RETURNING *
   ) INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason)
-    SELECT id,'pending','expired','The 15-minute confirmation hold expired.' FROM expired`);
+    SELECT id,'pending','expired','The payment hold expired.' FROM expired`);
   await client.query("UPDATE hotel_room_assignments a SET released_at=now() FROM reservations r WHERE r.id=a.reservation_id AND r.status='expired' AND a.released_at IS NULL");
 }
 export async function lockedReservation(

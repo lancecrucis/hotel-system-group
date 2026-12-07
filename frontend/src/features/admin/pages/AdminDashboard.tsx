@@ -91,7 +91,7 @@ function Kpi({
 function BarChart({ rows }: { rows: Array<{ day: string; iso?: string; revenue: string }> }) {
   const max = Math.max(1, ...rows.map((r) => Number(r.revenue)));
   return (
-    <div className="flex h-[200px] items-end gap-1.5 px-1 pb-1" role="img" aria-label="14-day revenue chart">
+    <div className="flex h-[200px] items-end gap-1.5 px-1 pb-1" role="img" aria-label="14-day collections chart">
       {rows.map((row, index) => {
         const height = BAR_HEIGHTS[Math.min(BAR_HEIGHTS.length - 1, Math.max(0, Math.round((Number(row.revenue) / max) * 8)))];
         return (
@@ -147,7 +147,7 @@ export function AdminDashboard() {
   const roomTotal = rooms.reduce((n, r) => n + r.count, 0);
   const roomAvailable =
     rooms.filter((r) => r.status === 'available').reduce((n, r) => n + r.count, 0) || Number(s?.rooms_available ?? 0);
-  const occupancy = roomTotal ? Math.round(((roomTotal - roomAvailable) / roomTotal) * 100) : 0;
+  const occupancy = roomTotal ? Math.round(((rooms.find(r=>r.status==='occupied')?.count ?? 0) / roomTotal) * 100) : 0;
   const staffCount = Number(s?.staff_count ?? 0);
 
   return (
@@ -159,7 +159,7 @@ export function AdminDashboard() {
             Business dashboard
           </h1>
           <p className="m-0 max-w-[560px] text-sm text-muted">
-            Revenue, bookings, occupancy, and team overview for the hotel and restaurant.
+            Collections, bookings, occupancy, and team overview for the hotel and restaurant.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -176,7 +176,7 @@ export function AdminDashboard() {
         <>
           <section className="grid grid-cols-2 gap-4 md:grid-cols-2 xl:grid-cols-5" aria-label="Key metrics">
             <Kpi
-              label="Revenue (7d)"
+              label="Collections (7d)"
               value={money(Number(s?.revenue_7d ?? 0))}
               hint={`Today ${money(Number(s?.revenue_today ?? 0))}`}
               icon={DollarSign}
@@ -209,7 +209,7 @@ export function AdminDashboard() {
               <div className="flex items-end justify-between gap-3 border-b border-border-soft px-5 py-4">
                 <div>
                   <p className={SECTION_LABEL}>Analytics</p>
-                  <h2 className="mb-0 mt-1 text-lg font-semibold text-navy">Revenue — last 14 days</h2>
+                  <h2 className="mb-0 mt-1 text-lg font-semibold text-navy">Collections over 14 days</h2>
                 </div>
                 <span className="text-xs text-muted">Peak {money(maxRevenue)}</span>
               </div>

@@ -1,3 +1,5 @@
+import { markPaymentSessionPaid } from '../../src/modules/payments/services/fulfillment.js';
+import { mockCheckout } from './mock-checkout.js';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
@@ -13,6 +15,7 @@ import {
 } from '../../src/modules/restaurant-reservations/repositories/capacity.js';
 
 test('real PostgreSQL workflows: auth, concurrency, inventory, capacity, status, payments, refunds, permissions and expiry', async (context) => {
+  mockCheckout(context);
   const server = createApp().listen(0, '127.0.0.1');
   await once(server, 'listening');
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`,
@@ -138,15 +141,19 @@ test('real PostgreSQL workflows: auth, concurrency, inventory, capacity, status,
   const guestCatalog=await request(`/hotel/rooms?check_in=${today.today}&check_out=${today.tomorrow}&guests=2`);
   assert.equal(guestCatalog.status,200);
   assert.ok(guestCatalog.body.rooms.some((option:{id:string;room_type_id:string;room_number:string})=>option.id===room.body.room.room_type_id&&option.room_number===''),'guest catalog exposes room categories without physical unit numbers');
+  const quote = guestCatalog.body.rooms.find((r:{id:string})=>r.id===hotelData.room_type_id).quote;
+  assert.equal((await request('/hotel/reservations','POST',{...hotelData,quote_key:'stale'},owner.cookie)).status,409);
+  assert.equal((await request('/hotel/reservations','POST',{...hotelData,payment_method:'property'},owner.cookie)).status,400);
   const simultaneous = await Promise.all([
-    request('/hotel/reservations', 'POST', hotelData, owner.cookie),
-    request('/hotel/reservations', 'POST', hotelData, owner.cookie),
+    request('/hotel/reservations', 'POST', {...hotelData,quote_key:quote.key}, owner.cookie),
+    request('/hotel/reservations', 'POST', {...hotelData,quote_key:quote.key}, owner.cookie),
   ]);
   assert.deepEqual(simultaneous.map((r) => r.status).sort(), [201, 409]);
   const booking = simultaneous.find((r) => r.status === 201)!.body.reservation;
   reservationIds.push(booking.id);
-  assert.equal(booking.status, 'confirmed');
-  assert.equal(booking.hold_expires_at, null);
+  assert.equal(booking.status, 'pending');
+  assert.ok(booking.hold_expires_at);
+  await markPaymentSessionPaid(booking.reservation_reference,{paymentId:'DEP-'+suffix,channel:'CARDS'});
   const unassignedDetail=await request(`/reservations/${booking.id}`,'GET',undefined,owner.cookie);
   assert.equal(unassignedDetail.body.reservation.hotel.room_id,null,'new guest booking remains unassigned until the desk allocates a unit');
   assert.equal((await request(`/reservations/${booking.id}`, 'GET', undefined, other.cookie)).status, 404);
@@ -167,6 +174,7 @@ test('real PostgreSQL workflows: auth, concurrency, inventory, capacity, status,
   );
   assert.equal((await request(`/reservations/${booking.id}/room-assignment`,'PATCH',{room_id:room.body.room.id,reason:'Pre-arrival assignment'},staff.cookie)).status,200);
   assert.equal((await request(`/reservations/${booking.id}`,'GET',undefined,owner.cookie)).body.reservation.hotel.room_number,room.body.room.room_number);
+  assert.equal((await request(`/hotel/rooms/${room.body.room.id}/maintenance`,'POST',{issue:'Conflicting repair',starts_on:today.today,ends_on:today.tomorrow},staff.cookie)).status,409);
   assert.equal((await request(`/hotel/rooms/${room.body.room.id}/housekeeping`, 'PATCH', { housekeeping_status: 'dirty' }, staff.cookie)).status, 200);
   assert.equal((await request(`/reservations/${booking.id}/status`, 'PATCH', { status: 'checked_in', reason: 'Early check-in approved.' }, staff.cookie)).status, 409);
   for (const housekeeping_status of ['cleaning', 'clean', 'inspected'])
@@ -211,7 +219,7 @@ test('real PostgreSQL workflows: auth, concurrency, inventory, capacity, status,
       await request(
         `/reservations/${booking.id}/payments`,
         'POST',
-        { amount: hotelCurrentTotal, payment_method: 'cash', transaction_reference: `PAY-${suffix}` },
+        { amount: hotelCurrentTotal-quote.deposit, payment_method: 'cash', transaction_reference: `PAY-${suffix}` },
         staff.cookie,
       )
     ).status,
@@ -246,8 +254,24 @@ test('real PostgreSQL workflows: auth, concurrency, inventory, capacity, status,
   assert.equal((await request(`/hotel/rooms/${room.body.room.id}/housekeeping`, 'PATCH', { housekeeping_status: 'cleaning' }, staff.cookie)).status, 200);
   assert.equal((await request(`/hotel/rooms/${room.body.room.id}/housekeeping`, 'PATCH', { housekeeping_status: 'clean' }, staff.cookie)).status, 200);
   assert.equal((await request(`/hotel/rooms/${room.body.room.id}/housekeeping`, 'PATCH', { housekeeping_status: 'inspected', housekeeping_notes: 'Turnover complete.' }, staff.cookie)).status, 200);
+  const repairEnd=(await pool.query('SELECT ($1::date+1)::text AS day',[today.distant])).rows[0].day;
+  const scheduledRepair=await request(`/hotel/rooms/${room.body.room.id}/maintenance`,'POST',{issue:'Scheduled inspection',starts_on:today.distant,ends_on:repairEnd},staff.cookie);
+  assert.equal(scheduledRepair.status,201,JSON.stringify(scheduledRepair.body));
+  assert.equal(await roomAvailable(pool,room.body.room.id,today.distant,repairEnd),false);
+  assert.equal((await request(`/hotel/maintenance/${scheduledRepair.body.incident.id}`,'PATCH',{status:'resolved'},staff.cookie)).status,200);
+  assert.equal(await roomAvailable(pool,room.body.room.id,today.distant,repairEnd),true);
+  const assistedDates=(await pool.query("SELECT (CURRENT_DATE+180)::text AS arrival,(CURRENT_DATE+181)::text AS departure")).rows[0];
+  const assistedBenefit={kind:'senior',eligible_count:1,external_reference:`POS-ROOM-${suffix}`,
+    tax_amount:0,service_fee_amount:0,discount_amount:20,vat_exempt_amount:0};
+  const assisted=await request('/hotel/reservations','POST',{...hotelData,room_id:room.body.room.id,
+    check_in:assistedDates.arrival,check_out:assistedDates.departure,walk_in:true,
+    guarantee_reason:'Verified at reception, payment due at property',benefit:assistedBenefit},staff.cookie);
+  assert.equal(assisted.status,201,JSON.stringify(assisted.body));
+  reservationIds.push(assisted.body.reservation.id);
+  assert.equal(Number(assisted.body.reservation.total_amount),80);
+  assert.equal((await request(`/reservations/${assisted.body.reservation.id}`,'GET',undefined,staff.cookie)).body.reservation.benefit.source,'external_pos');
   const detail = (await request(`/reservations/${booking.id}`, 'GET', undefined, owner.cookie)).body;
-  assert.equal(detail.history.length, 3);
+  assert.equal(detail.history.length, 4);
   assert.equal(detail.reservation.status, 'checked_out');
   const refund = { amount: 50, reason: 'Test partial refund' };
   assert.equal((await request(`/reservations/${booking.id}/refund-tickets`, 'POST', refund, owner.cookie)).status, 403);
@@ -265,16 +289,17 @@ test('real PostgreSQL workflows: auth, concurrency, inventory, capacity, status,
   const nextTicket = await request(`/reservations/${booking.id}/refund-tickets`, 'POST', { amount: 10, reason: 'Guest requested an adjustment.' }, staff.cookie);
   assert.equal(nextTicket.status, 201);
   assert.equal((await request(`/reservations/${booking.id}/refund-tickets`, 'POST', { amount: 100, reason: 'Exceeds collected balance.' }, staff.cookie)).status, 409);
+  const laterCatalog=await request('/hotel/rooms?check_in='+today.tomorrow+'&check_out='+today.later+'&guests=2');
+  const laterQuote=laterCatalog.body.rooms.find((r:{id:string})=>r.id===hotelData.room_type_id).quote;
   const adjacent = await request(
     '/hotel/reservations',
     'POST',
-    { ...hotelData, check_in: today.tomorrow, check_out: today.later },
+    { ...hotelData, quote_key:laterQuote.key, check_in: today.tomorrow, check_out: today.later },
     owner.cookie,
   );
   assert.equal(adjacent.status, 201);
   reservationIds.push(adjacent.body.reservation.id);
-  assert.equal(adjacent.body.reservation.status, 'confirmed');
-  assert.equal(adjacent.body.reservation.hold_expires_at, null);
+  assert.equal(adjacent.body.reservation.status, 'pending');
   assert.equal(
     (
       await request(`/reservations/${adjacent.body.reservation.id}/edit`, 'PATCH', {
@@ -304,16 +329,22 @@ test('real PostgreSQL workflows: auth, concurrency, inventory, capacity, status,
       await request(
         '/hotel/reservations',
         'POST',
-        { ...hotelData, walk_in: true, check_in: today.tomorrow, check_out: today.later },
+        { ...hotelData, walk_in: true, guarantee_reason:'Desk guarantee', check_in: today.tomorrow, check_out: today.later },
         owner.cookie,
       )
     ).status,
     403,
   );
+  await markPaymentSessionPaid(adjacent.body.reservation.reservation_reference,{paymentId:'LATE-'+suffix});
+  await markPaymentSessionPaid(adjacent.body.reservation.reservation_reference,{paymentId:'LATE-'+suffix});
+  const released=(await request('/reservations/'+adjacent.body.reservation.id,'GET',undefined,owner.cookie)).body;
+  assert.equal(released.reservation.status,'cancelled');
+  assert.equal(released.refund_tickets.length,1);
+  assert.equal(Number(released.refund_tickets[0].requested_amount),laterQuote.deposit);
   const walkIn = await request(
     '/hotel/reservations',
     'POST',
-    { ...hotelData, walk_in: true, check_in: today.tomorrow, check_out: today.later },
+    { ...hotelData, walk_in: true, guarantee_reason:'Desk guarantee', check_in: today.tomorrow, check_out: today.later },
     staff.cookie,
   );
   assert.equal(walkIn.status, 201);
@@ -395,12 +426,12 @@ test('real PostgreSQL workflows: auth, concurrency, inventory, capacity, status,
       (await request(`/reservations/${first.id}/status`, 'PATCH', { status }, restStaff.cookie)).status,
       200,
     );
-  const diningCheck = await request(`/reservations/${first.id}/dining-check`, 'POST', { subtotal: 100, note: 'Table check 14.' }, restStaff.cookie);
+  const diningCheck = await request(`/reservations/${first.id}/dining-check`, 'POST', { subtotal: 100, external_reference:'POS-'+suffix, note: 'Table check 14.' }, restStaff.cookie);
   assert.equal(diningCheck.status, 200, `create dining check: ${JSON.stringify(diningCheck.body)}`);
   assert.equal(Math.round(Number(diningCheck.body.check.total) * 100), Math.round(100 * (1 + Number(settings.tax_rate) / 100 + Number(settings.service_fee_rate) / 100) * 100));
   assert.equal((await request(`/reservations/${first.id}/payments`, 'POST', { amount: Number(diningCheck.body.check.total), payment_method: 'cash', transaction_reference: `DINPAY-${suffix}` }, restStaff.cookie)).status, 201);
   assert.equal((await request(`/reservations/${first.id}/invoice`, 'GET', undefined, owner.cookie)).body.invoice.status, 'paid');
-  assert.equal((await request(`/reservations/${first.id}/dining-check`, 'POST', { subtotal: 10 }, restStaff.cookie)).status, 409);
+  assert.equal((await request(`/reservations/${first.id}/dining-check`, 'POST', { subtotal: 10, external_reference:'POS-'+suffix }, restStaff.cookie)).status, 409);
   const diningRefund = await request(`/reservations/${first.id}/refund-tickets`, 'POST', { amount: 5, reason: 'Dining service adjustment.' }, restStaff.cookie);
   assert.equal(diningRefund.status, 201);
   assert.equal((await request(`/refund-tickets/${diningRefund.body.ticket.id}`, 'PATCH', { status: 'completed', external_reference: `DIN-REF-${suffix}` }, restStaff.cookie)).status, 200);
@@ -415,6 +446,16 @@ test('real PostgreSQL workflows: auth, concurrency, inventory, capacity, status,
   );
   assert.equal(firstSlot.status, 201);
   reservationIds.push(firstSlot.body.reservation.id);
+  const posBenefit={kind:'senior',eligible_count:1,tax_amount:0,service_fee_amount:0,discount_amount:20,vat_exempt_amount:12};
+  assert.equal((await request(`/reservations/${firstSlot.body.reservation.id}/dining-check`,'POST',
+    {subtotal:100,external_reference:`POS-BEN-${suffix}`,benefit:{...posBenefit,eligible_count:3}},restStaff.cookie)).status,400);
+  const benefitCheck=await request(`/reservations/${firstSlot.body.reservation.id}/dining-check`,'POST',
+    {subtotal:100,external_reference:`POS-BEN-${suffix}`,benefit:posBenefit},restStaff.cookie);
+  assert.equal(benefitCheck.status,200,JSON.stringify(benefitCheck.body));
+  assert.equal(Number(benefitCheck.body.check.total),80);
+  const benefitRecord=(await request(`/reservations/${firstSlot.body.reservation.id}`,'GET',undefined,owner.cookie)).body.reservation.benefit;
+  assert.equal(benefitRecord.discount_amount,20);
+  assert.equal(benefitRecord.source,'external_pos');
   const overlappingDine=await request('/restaurant/reservations','POST',{...dine,start_time:clock(opening+duration-30)},owner.cookie);
   assert.equal(overlappingDine.status,201,'an overlapping service can accept another party when a separate table is available');
   reservationIds.push(overlappingDine.body.reservation.id);

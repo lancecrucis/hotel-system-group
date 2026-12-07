@@ -3,10 +3,12 @@ import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { HttpError, date, text, uuid } from '../../../shared/utils/http.js';
 import { expireHolds, recordStatus } from '../../reservation-tracking/repositories/reservations.js';
-import { resolveRoomTypeId, roomAvailable, roomTypeAvailable, validateStay } from '../repositories/rooms.js';
-import { calculateHotelTotals } from './billing.js';
+import { findInventoryRoom, resolveRoomTypeId, validateStay } from '../repositories/rooms.js';
+import { stayQuote } from './billing.js';
 
 export const hotelReservationInput = z.object({
+  quote_key: z.string().max(250).optional(),
+  guarantee_reason: text(300).optional(),
   room_type_id: uuid.optional(),
   room_id: uuid.optional(),
   check_in: date,
@@ -14,8 +16,12 @@ export const hotelReservationInput = z.object({
   guest_count: z.number().int().min(1).max(6),
   contact_name: text(160).min(2),
   contact_email: z.email().max(254),
-  contact_phone: text(18).regex(/^\+63[0-9 ]{9,14}$/, 'Use a Philippine number beginning with +63'),
+  contact_phone: text(20).transform((v) => v.replace(/\s/g, '')).pipe(z.string().regex(/^\+[1-9]\d{6,14}$/, 'Include a valid country calling code')),
   special_requests: text(2000).default(''),
+  benefit: z.object({kind:z.enum(['senior','pwd']),eligible_count:z.number().int().min(1).max(6),
+    external_reference:text(100).min(3),tax_amount:z.number().min(0).max(1000000),
+    service_fee_amount:z.number().min(0).max(1000000),discount_amount:z.number().positive().max(1000000),
+    vat_exempt_amount:z.number().min(0).max(1000000)}).optional(),
 }).refine((value) => Boolean(value.room_type_id || value.room_id), 'Choose a room category.');
 
 export type HotelReservationInput = z.infer<typeof hotelReservationInput>;
@@ -47,23 +53,28 @@ export async function createHotelReservation(
   const nights = await validateStay(client, data.check_in, data.check_out);
   if (!nights) throw new HttpError(400, 'Choose a future stay between 1 and 30 nights.');
   await expireHolds(client);
-  if (room) {
-    if (!(await roomTypeAvailable(client, roomTypeId, data.check_in, data.check_out, data.guest_count)))
-      throw new HttpError(409, 'This room category just sold out for those dates. Choose another category or dates.');
-    if (!(await roomAvailable(client, room.id, data.check_in, data.check_out)))
-      throw new HttpError(409, 'This room was just booked for those dates. Choose another room or dates.');
-  } else if (!(await roomTypeAvailable(client, roomTypeId, data.check_in, data.check_out, data.guest_count))) {
-    throw new HttpError(409, 'This room category just sold out for those dates. Choose another category or dates.');
-  }
+  const inventoryRoomId = await findInventoryRoom(
+    client, roomTypeId, data.check_in, data.check_out, data.guest_count, undefined, room?.id,
+  );
+  if (!inventoryRoomId)
+    throw new HttpError(409, 'This stay just sold out. Choose another category or dates.');
 
   const reference = `HTL-${randomBytes(5).toString('hex').toUpperCase()}`;
-  const billing = (await client.query('SELECT tax_rate,service_fee_rate FROM hotel_settings WHERE id=1 FOR UPDATE')).rows[0];
-  const totals = calculateHotelTotals(
-    Number(type.public_rate) * nights,
-    Number(billing.tax_rate),
-    Number(billing.service_fee_rate),
-  );
-  const depositAmount = Math.min(totals.total, Number(type.public_rate));
+  const billing = (await client.query('SELECT * FROM hotel_settings WHERE id=1 FOR UPDATE')).rows[0];
+  const totals = stayQuote(Number(type.public_rate), nights, billing, data.check_in);
+  if(data.benefit && !staffWalkIn) throw new HttpError(403,'A benefit quote requires front desk verification before payment.');
+  if(data.benefit && (data.benefit.eligible_count>data.guest_count ||
+    Math.round(data.benefit.discount_amount*100)>Math.round(totals.subtotal*20) ||
+    data.benefit.tax_amount>totals.tax || data.benefit.vat_exempt_amount>totals.tax ||
+    data.benefit.service_fee_amount>totals.serviceFee ||
+    [data.benefit.tax_amount,data.benefit.service_fee_amount,data.benefit.discount_amount,data.benefit.vat_exempt_amount].some(value=>Math.abs(value*100-Math.round(value*100))>0.00001)))
+    throw new HttpError(400,'The verified POS benefit breakdown is invalid for this stay.');
+  const charged=data.benefit?{...totals,tax:data.benefit.tax_amount,serviceFee:data.benefit.service_fee_amount,
+    total:Math.round((totals.subtotal+data.benefit.tax_amount+data.benefit.service_fee_amount-data.benefit.discount_amount)*100)/100}:totals;
+  if(charged.total<=0) throw new HttpError(400,'The adjusted stay total must be positive.');
+  if (onlinePayment && data.quote_key !== totals.key)
+    throw new HttpError(409, 'The quote has changed. Review the updated total and cancellation terms before paying.');
+  const depositAmount = Math.min(charged.total, Number(type.public_rate));
   const initialStatus = onlinePayment ? 'pending' : 'confirmed';
   const inserted = await client.query(
     `INSERT INTO reservations(user_id,created_by,booking_source,reservation_type,status,subtotal_amount,tax_amount,service_fee_amount,total_amount,deposit_amount,contact_name,contact_email,contact_phone,reservation_reference,hold_expires_at)
@@ -72,10 +83,10 @@ export async function createHotelReservation(
       staffWalkIn ? null : actor.id,
       actor.id,
       staffWalkIn ? 'walk_in' : 'online',
-      totals.subtotal,
-      totals.tax,
-      totals.serviceFee,
-      totals.total,
+      charged.subtotal,
+      charged.tax,
+      charged.serviceFee,
+      charged.total,
       depositAmount,
       data.contact_name,
       data.contact_email,
@@ -88,10 +99,21 @@ export async function createHotelReservation(
     ],
   );
   const reservation = inserted.rows[0];
+  if(data.benefit) await client.query('UPDATE reservations SET benefit=$2 WHERE id=$1',
+    [reservation.id,JSON.stringify({...data.benefit,source:'external_pos'})]);
   await client.query(
     `INSERT INTO hotel_reservations(reservation_id,room_id,room_type_id,check_in,check_out,guest_count,price_per_night,special_requests)
      VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
     [reservation.id, room?.id ?? null, roomTypeId, data.check_in, data.check_out, data.guest_count, type.public_rate, data.special_requests],
+  );
+  await client.query(
+    `UPDATE hotel_reservations SET policy_version=$2,quoted_check_in_time=$3,quoted_notice_hours=$4,
+       quoted_tax_rate=$5,quoted_service_rate=$6,guarantee_reason=$7,
+       terms_acknowledged_at=CASE WHEN $8 THEN now() END,inventory_room_id=$9
+     WHERE reservation_id=$1`,
+    [reservation.id, totals.policyVersion, billing.check_in_time, billing.cancellation_notice_hours,
+     billing.tax_rate, billing.service_fee_rate, staffWalkIn ? data.guarantee_reason : null,
+     onlinePayment, inventoryRoomId],
   );
   if (room) await client.query('INSERT INTO hotel_room_assignments(reservation_id,room_id,assigned_by,reason) VALUES($1,$2,$3,$4)', [reservation.id, room.id, actor.id, staffWalkIn ? 'Assigned during walk-in booking' : 'Legacy client room selection']);
   await recordStatus(

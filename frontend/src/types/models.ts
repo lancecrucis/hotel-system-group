@@ -32,6 +32,7 @@ export interface Room {
   rating: number;
   rating_count: number;
   available: boolean;
+  quote?: { subtotal:number; tax:number; serviceFee:number; total:number; deposit:number; cutoff:string; policyVersion:string; key:string };
   availability_reason?: 'unavailable' | 'fully_booked' | 'rate_review' | null;
   images: { image_url: string }[];
 }
@@ -47,6 +48,7 @@ export interface Reservation {
   subtotal_amount: string;
   tax_amount: string;
   service_fee_amount: string;
+  benefit?: {kind:'senior'|'pwd';eligible_count:number;discount_amount:number;vat_exempt_amount:number;source:'external_pos';external_reference:string}|null;
   contact_name: string;
   contact_email: string;
   contact_phone: string;
@@ -64,6 +66,7 @@ export interface Reservation {
     room_type_id: string;
     room_status: string;
     housekeeping_status: 'clean' | 'inspected' | 'dirty' | 'cleaning' | 'out_of_order' | null;
+    cancellation_cutoff?: string;
     check_in: string;
     check_out: string;
     guest_count: number;
@@ -74,6 +77,7 @@ export interface Reservation {
     arrived_at?: string | null;
   } | null;
   restaurant: {
+    external_check_reference?: string;
     reservation_date: string;
     start_time: string;
     end_time: string;

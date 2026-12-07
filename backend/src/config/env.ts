@@ -21,6 +21,9 @@ const schema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
   APP_BASE_URL: z.string().url().optional(),
+  PROPERTY_LEGAL_NAME: z.preprocess(v=>v===''?undefined:v,z.string().trim().min(3).max(200).optional()),
+  PRIVACY_CONTACT_EMAIL: z.preprocess(v=>v===''?undefined:v,z.email().optional()),
+  PRIVACY_POLICY_URL: z.preprocess(v=>v===''?undefined:v,z.url().optional()),
   SMS_PROVIDER: z.enum(['console', 'twilio']).default('console'),
   MIXROUTE_API_KEY: z.string().min(1).optional(),
   MIXROUTE_BASE_URL: z.url().default('https://api.mixroute.ai/v1'),
@@ -46,6 +49,8 @@ const schema = z.object({
       ctx.addIssue({ code: 'custom', path: ['APP_BASE_URL'], message: 'Production APP_BASE_URL must use HTTPS.' });
     if (!value.XENDIT_SECRET_KEY || !value.XENDIT_CALLBACK_TOKEN)
       ctx.addIssue({ code: 'custom', path: ['XENDIT_SECRET_KEY'], message: 'Production requires Xendit credentials and callback token.' });
+    if (!value.PROPERTY_LEGAL_NAME || !value.PRIVACY_CONTACT_EMAIL || !value.PRIVACY_POLICY_URL?.startsWith('https://'))
+      ctx.addIssue({ code: 'custom', path: ['PRIVACY_POLICY_URL'], message: 'Production requires the legal operator name, privacy contact email, and an HTTPS privacy policy URL.' });
   }
 });
 

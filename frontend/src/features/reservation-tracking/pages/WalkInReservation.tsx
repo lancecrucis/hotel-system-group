@@ -34,6 +34,7 @@ export function WalkInReservation() {
   const [time, setTime] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [benefitKind,setBenefitKind]=useState('');
 
   const roomParams = new URLSearchParams({ check_in: checkIn, check_out: checkOut, guests });
   const rooms = useQuery<{ rooms: Room[]; room_types: string[] }>(`/hotel/rooms?${roomParams}`);
@@ -78,6 +79,10 @@ export function WalkInReservation() {
               check_in: checkIn,
               check_out: checkOut,
               guest_count: Number(guests),
+              benefit:benefitKind?{kind:benefitKind,eligible_count:Number(contact.eligible_count),
+                external_reference:String(contact.benefit_pos_reference),tax_amount:Number(contact.benefit_tax),
+                service_fee_amount:Number(contact.benefit_service),discount_amount:Number(contact.benefit_discount),
+                vat_exempt_amount:Number(contact.benefit_vat_exempt)}:undefined,
             }
           : {
               ...contact,
@@ -137,6 +142,20 @@ export function WalkInReservation() {
       </header>
 
       <form className="grid grid-cols-[minmax(0,1fr)_330px] items-start gap-[22px] max-[900px]:grid-cols-1" onSubmit={create}>
+        {type==='hotel' && <label className="booking-field col-span-full">Reason for payment at the property<input name="guarantee_reason" required maxLength={300} placeholder="For example, guest checking in at reception"/></label>}
+        {type==='hotel'&&<section className="booking-panel col-span-full"><h2 className="mb-2 text-lg font-semibold">Verified statutory benefit</h2>
+          <p className="mb-3 text-sm text-muted">For an eligible senior or PWD, verify identity and the person's share in the authorized POS before confirming. Copy its breakdown below. Keep the ID evidence and tax invoice in the POS; do not enter ID numbers here.</p>
+          <label className="booking-field">Benefit<select value={benefitKind} onChange={e=>setBenefitKind(e.target.value)}><option value="">None</option><option value="senior">Senior citizen</option><option value="pwd">Person with disability</option></select></label>
+          {benefitKind&&<div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <label className="booking-field">Eligible guests<input required name="eligible_count" type="number" min="1" max={guests} defaultValue="1"/></label>
+            <label className="booking-field">Authorized POS reference<input required name="benefit_pos_reference" minLength={3} maxLength={100}/></label>
+            <label className="booking-field">Tax amount (PHP)<input required name="benefit_tax" type="number" min="0" step="0.01"/></label>
+            <label className="booking-field">Service charge (PHP)<input required name="benefit_service" type="number" min="0" step="0.01"/></label>
+            <label className="booking-field">Statutory discount (PHP)<input required name="benefit_discount" type="number" min="0.01" step="0.01"/></label>
+            <label className="booking-field">VAT exemption (PHP)<input required name="benefit_vat_exempt" type="number" min="0" step="0.01"/></label>
+          </div>}
+        </section>}
+
         <div className="flex flex-col gap-4">
           <section className="rounded-xl border border-[#e4dfd7] bg-[#faf9f7] p-6 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:p-4">
             <div className="mb-5 flex items-start gap-[13px]">
@@ -161,7 +180,7 @@ export function WalkInReservation() {
                   className="!rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15"
                   name="contact_phone"
                   required
-                  pattern="\+63[0-9 ]{9,14}"
+                  pattern="\+[1-9][0-9 ]{6,18}"
                   defaultValue="+63 "
                   aria-describedby="walk-in-phone-hint"
                   disabled={busy}
@@ -274,7 +293,7 @@ export function WalkInReservation() {
                 <div className="flex items-start justify-between gap-4 border-b border-[#e8edf5] py-3 text-sm"><dt className="text-[#5a6578]">Dates</dt><dd className="text-right text-[#1e2d4a]">{dateLabel(checkIn)} – {dateLabel(checkOut)}</dd></div>
                 <div className="flex items-start justify-between gap-4 border-b border-[#e8edf5] py-3 text-sm"><dt className="text-[#5a6578]">Room</dt><dd className="max-w-[210px] text-right text-[#1e2d4a]">{selectedRoom ? `${selectedRoom.room_type} · ${selectedRoom.room_number}` : 'Select a room'}</dd></div>
                 <div className="flex items-start justify-between gap-4 border-b border-[#e8edf5] py-3 text-sm"><dt className="text-[#5a6578]">Stay</dt><dd className="text-right text-[#1e2d4a]">{stayNights} {stayNights === 1 ? 'night' : 'nights'}</dd></div>
-                <div className="flex items-start justify-between gap-4 border-b-0 pt-4 text-sm font-semibold"><dt className="text-[#1e2d4a]">Total</dt><dd className="font-sans text-xl font-normal text-[#1e2d4a]">{money(total)}</dd></div>
+                <div className="flex items-start justify-between gap-4 border-b-0 pt-4 text-sm font-semibold"><dt className="text-[#1e2d4a]">Room charges before tax and benefits</dt><dd className="font-sans text-xl font-normal text-[#1e2d4a]">{money(total)}</dd></div>
               </>
             ) : (
               <>

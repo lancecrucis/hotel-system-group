@@ -142,9 +142,9 @@ Use these only on your own machine with the demo data.
 
 **Bookings**
 
-- Available online room bookings are confirmed immediately; staff do not need to approve them.
+- Online room bookings hold a physical room during checkout and confirm after a verified deposit payment; staff do not approve paid bookings.
 - Available online dining bookings are also confirmed immediately (no guest hold step).
-- Confirmed hotel bookings require a deposit before Xendit checkout is created; authorized payment callbacks are idempotently recorded.
+- Public hotel bookings require a reviewed quote and Xendit deposit; authorized payment callbacks are idempotently recorded. A delayed payment after the room is released creates a full-return ticket.
 - Hotel stays are **1 to 30 nights**.
 - Check-in is from **3 PM**, check-out by **11 AM**.
 - A room that still has a guest checked in cannot be booked again.
@@ -162,12 +162,15 @@ Use these only on your own machine with the demo data.
 
 - Hotel booking deposits can be paid using the enabled Xendit payment channels. Staff can record cash, bank-transfer, or external-card collections against an outstanding balance.
 - Refunds are processed outside this app. A refund ticket reserves the amount against prior payments; staff must record the external return reference before it becomes a completed refund.
-- Dining checks are non-itemized linked invoices. Staff enter the subtotal; tax and service fees come from restaurant settings. This is not a menu, kitchen, or point-of-sale system.
+- Printable booking statements, payment records, and refund records are internal supplementary records, not BIR tax invoices. The property must issue its authorized invoice separately.
+- Dining checks are non-itemized internal statements. Staff enter the subtotal; ordinary tax and service fees come from restaurant settings. This is not a menu, kitchen, or point-of-sale system.
+- For a senior/PWD dining check or staff-assisted hotel booking, staff can mirror a verified benefit breakdown from an external authorized POS. The POS remains responsible for ID evidence and the tax invoice; self-service hotel benefit quoting remains unavailable.
 
 **Everything else**
 
 - In-app notices are recorded for customers; verification, password-reset, and booking-update email use a durable outbox. Local development logs links; production requires SMTP.
 - Customer booking requires a verified email. Registration links are shown in development and emailed when SMTP is configured.
+- Guests can submit access, correction, erasure-review, and objection requests from their profile. Admins review and respond in the privacy queue; erasure never runs automatically against booking or financial records.
 - Room photos are **URLs, not uploads**.
 - Reservation screens are server-filtered and paginated. Activity and transaction history are currently capped at 200 entries; notifications at 200; staff accounts at 500.
 - Housekeeping follows dirty → cleaning → clean → inspected. A room cannot be sold or checked in until inspection releases it.

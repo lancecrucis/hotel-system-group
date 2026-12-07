@@ -1,5 +1,7 @@
+import { DailyClose } from './features/admin/pages/DailyClose';
+import { AdminPrivacy } from './features/admin/pages/AdminPrivacy';
 import { Button } from '@/components/ui/button';
-import { useEffect } from 'react';
+import { RoomCheckout } from './features/hotel-reservations/components/RoomDetailsModal';
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, Link } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { AuthProvider } from './app/providers/Auth';
@@ -33,7 +35,7 @@ import { Landing } from './features/landing/pages/Landing';
 function Guard({ staff = false, admin = false }: { staff?: boolean; admin?: boolean }) {
   const { user } = useAuth(),
     location = useLocation();
-  if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+  if (!user) return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />;
   if ((admin && user.role !== 'admin') || (staff && user.role === 'customer'))
     return (
       <Empty title="Access required">
@@ -49,18 +51,6 @@ function Start() {
   if (user.role === 'admin') return <Navigate to="/admin" replace />;
   if (user.role !== 'customer') return <Navigate to="/overview" replace />;
   return <Navigate to="/rooms" replace />;
-}
-
-/**
- * Once the SPA has left `/` in this document load, block client-side returns
- * to the landing page (links, browser back). Full page loads (fresh URL
- * entry, reload) reset this module state.
- */
-let hasLeftLanding = false;
-
-function LandingGate() {
-  if (hasLeftLanding) return <Navigate to="/rooms" replace />;
-  return <Landing />;
 }
 
 /** Paths where admins intentionally use the full staff operations shell. */
@@ -101,10 +91,7 @@ function Shell() {
 
 function AppRoutes() {
   const { loading, error } = useAuth();
-  const location = useLocation();
-  useEffect(() => {
-    if (location.pathname !== '/') hasLeftLanding = true;
-  }, [location.pathname]);
+
   if (loading)
     return (
       <div className="mx-auto my-[100px] max-w-[600px] p-6">
@@ -114,16 +101,17 @@ function AppRoutes() {
   if (error)
     return (
       <div className="mx-auto my-[100px] max-w-[600px] p-6">
-        <ErrorBox message="API unavailable. Start npm run dev and retry." />
+        <ErrorBox message="We couldn’t connect to reservations. Please try again." />
         <Button onClick={() => window.location.reload()}>Retry connection</Button>
       </div>
     );
   return (
     <Routes>
-      <Route path="/" element={<LandingGate />} />
+      <Route path="/" element={<Landing />} />
       <Route element={<Shell />}>
         <Route path="home" element={<Start />} />
         <Route path="rooms" element={<Rooms />} />
+        <Route path="rooms/:id/checkout" element={<RoomCheckout />} />
         <Route path="dining" element={<Dining />} />
         <Route path="login" element={<AuthPage />} />
         <Route path="register" element={<AuthPage register />} />
@@ -156,7 +144,8 @@ function AppRoutes() {
 
         {/* Admin business oversight */}
         <Route element={<Guard admin />}>
-          <Route path="admin" element={<AdminDashboard />} />
+          <Route path="admin" element={<DailyClose />} />
+          <Route path="admin/business" element={<AdminDashboard />} />
           <Route path="admin/reports" element={<AdminReports />} />
           <Route path="admin/rooms" element={<AdminRooms />} />
           <Route path="admin/monitor" element={<AdminMonitor />} />
@@ -164,6 +153,7 @@ function AppRoutes() {
           <Route path="admin/announcements" element={<Navigate to="/admin" replace />} />
           <Route path="admin/complaints" element={<Navigate to="/admin" replace />} />
           <Route path="admin/activity" element={<AdminActivity />} />
+          <Route path="admin/privacy" element={<AdminPrivacy />} />
           <Route path="admin/settings" element={<AdminSettings />} />
         </Route>
 

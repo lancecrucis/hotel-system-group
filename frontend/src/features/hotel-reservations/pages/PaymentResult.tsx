@@ -39,15 +39,15 @@ export function PaymentResult() {
   );
   const payment = query.data?.payment;
   const reservation = query.data?.reservation;
-  const paid = payment?.status === 'paid';
-  const pending = payment?.status === 'pending';
-  const failed = payment?.status === 'expired' || payment?.status === 'failed';
+  const returned = payment?.status === 'paid' && ['expired','cancelled','no_show'].includes(reservation?.status ?? '');
+  const paid = payment?.status === 'paid' && !returned;
+  const pending = payment?.status === 'pending' && reservation?.status==='pending';
+  const failed = !returned && !paid && !pending && Boolean(payment);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[rgba(18,26,44,.6)] p-4 backdrop-blur-[2px]">
+    <div className="mx-auto flex justify-center py-6">
       <div
-        role="dialog"
-        aria-modal="true"
+        role="region"
         aria-label="Payment status"
         className="w-full max-w-[520px] overflow-hidden rounded-2xl border border-border bg-white shadow-[0_30px_90px_rgba(18,26,44,.45)]"
       >
@@ -55,11 +55,11 @@ export function PaymentResult() {
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold m-0">Reservation payment</p>
             <h1 className="m-0 mt-1 font-sans text-xl font-semibold text-navy">
-              {paid ? 'Booking confirmed' : pending ? 'Confirming your payment' : failed ? 'Payment not completed' : 'Reservation payment'}
+              {returned ? 'Payment received after release' : paid ? 'Booking confirmed' : pending ? 'Confirming your payment' : failed ? 'Payment not completed' : 'Reservation payment'}
             </h1>
             {reservation && (
               <p className="m-0 mt-1 text-sm text-muted">
-                {reservation.room_type} · Room {reservation.room_number} ·{' '}
+                {reservation.room_type}{reservation.room_number ? ' · Room '+reservation.room_number : ''} ·{' '}
                 <span className="font-semibold text-navy">{reservation.reference}</span>
               </p>
             )}
@@ -125,6 +125,7 @@ export function PaymentResult() {
                 </div>
               )}
 
+               {returned && <p role="status">Your stay is {reservation?.status}. <Link className="underline" to={'/reservations/'+reservation?.id}>Track the deposit return</Link></p>}
               {pending && (
                 <div className="flex flex-col items-center gap-3 text-center" role="status">
                   <span className="grid h-16 w-16 place-items-center rounded-full bg-gold/15 text-gold">
@@ -144,7 +145,7 @@ export function PaymentResult() {
                       <Button asChild className="w-full"><a href={payment.payment_link_url}>Complete payment</a></Button>
                     )}
                     <Button variant="outline" onClick={() => query.reload()}>
-                      <RotateCw size={15} /> Check again
+                      <RotateCw size={15} /> Check payment status
                     </Button>
                     <Button asChild variant="outline" className="w-full"><Link to="/rooms">Back to rooms</Link></Button>
                   </div>
@@ -160,7 +161,7 @@ export function PaymentResult() {
                   <h2 className="m-0 font-sans text-xl font-semibold text-navy">Payment not completed</h2>
                   <p className="m-0 text-sm leading-relaxed text-muted">
                     The payment window closed before payment was completed, so the dates were released.{' '}
-                    <strong className="text-navy">No charge was made.</strong>
+                    If your payment method shows a charge, contact reception with your booking reference.
                   </p>
                   <div className="mt-1 flex w-full flex-col gap-2.5">
                     <Button asChild className="w-full"><Link to="/rooms">Book another stay</Link></Button>

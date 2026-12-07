@@ -2,11 +2,81 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../../../config/database.js';
 import { requireUser, requireAdmin } from '../../../middleware/auth.js';
-import { route, HttpError } from '../../../shared/utils/http.js';
+import type { PoolClient } from 'pg';
+import { transaction } from '../../../shared/utils/transaction.js';
+import { route, date, text, HttpError } from '../../../shared/utils/http.js';
+import { audit } from '../../reservation-tracking/repositories/reservations.js';
 
 export const adminRouter = Router();
 adminRouter.use(requireUser, requireAdmin);
 
+adminRouter.get('/privacy-requests',route(async(req,res)=>{
+  const status=z.enum(['submitted','in_review','resolved','declined']).optional().parse(req.query.status);
+  const result=await pool.query(`SELECT p.id,p.request_reference,p.request_type,p.details,p.status,p.response_note,
+      p.created_at,p.updated_at,p.handled_at,u.first_name,u.last_name,u.email
+      FROM privacy_requests p JOIN users u ON u.id=p.user_id
+      WHERE ($1::text IS NULL OR p.status=$1) ORDER BY
+      CASE WHEN p.status IN ('submitted','in_review') THEN 0 ELSE 1 END,p.created_at LIMIT 100`,[status??null]);
+  res.json({requests:result.rows});
+}));
+adminRouter.patch('/privacy-requests/:id',route(async(req,res)=>{
+  const id=z.uuid().parse(req.params.id);
+  const data=z.object({status:z.enum(['in_review','resolved','declined']),response_note:text(1000).default('')}).parse(req.body);
+  if(data.status!=='in_review' && data.response_note.length<10)
+    throw new HttpError(400,'Explain the decision and any action taken in at least 10 characters.');
+  const request=await transaction(async c=>{
+    const prior=(await c.query('SELECT * FROM privacy_requests WHERE id=$1 FOR UPDATE',[id])).rows[0];
+    if(!prior) throw new HttpError(404,'Privacy request not found.');
+    if(!['submitted','in_review'].includes(prior.status)) throw new HttpError(409,'This request is already closed.');
+    if(data.status==='in_review' && prior.status==='in_review') throw new HttpError(409,'This request is already being reviewed.');
+    const updated=(await c.query(`UPDATE privacy_requests SET status=$1,response_note=$2,handled_by=$3,
+      handled_at=CASE WHEN $1 IN ('resolved','declined') THEN now() ELSE NULL END,updated_at=now()
+      WHERE id=$4 RETURNING *`,[data.status,data.response_note||null,req.user!.id,id])).rows[0];
+    await c.query(`INSERT INTO notifications(user_id,title,message) VALUES($1,$2,$3)`,
+      [prior.user_id,'Privacy request update',`${prior.request_reference} is ${data.status.replace('_',' ')}. Open your profile to read the response.`]);
+    await audit(c,req.user!.id,`privacy_request_${data.status}`,'privacy_request',id,`${prior.request_reference}: ${data.status}.`);
+    return updated;
+  });
+  res.json({request});
+}));
+
+async function closeReport(client: Pick<PoolClient,'query'>, day:string) {
+  const ledger=(await client.query(
+    `SELECT r.id,r.reservation_reference AS booking,p.transaction_reference AS reference,p.payment_method AS method,
+            p.amount AS amount,'collection' AS kind,p.paid_at AS posted
+       FROM payments p JOIN reservations r ON r.id=p.reservation_id WHERE p.paid_at::date=$1
+     UNION ALL
+     SELECT r.id,r.reservation_reference,f.refund_reference,p.payment_method,-f.refund_amount,'refund',f.processed_at
+       FROM refunds f JOIN payments p ON p.id=f.payment_id JOIN reservations r ON r.id=p.reservation_id WHERE f.processed_at::date=$1
+     ORDER BY posted,reference`,[day])).rows;
+  const exceptions=(await client.query(
+    `SELECT r.id,r.reservation_reference AS booking,r.contact_name AS guest,'Arrival outstanding' AS issue
+     FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id WHERE r.status='confirmed' AND h.check_in<=$1
+     UNION ALL SELECT r.id,r.reservation_reference,r.contact_name,'Refund '||t.ticket_reference||' · '||t.status
+       FROM refund_tickets t JOIN reservations r ON r.id=t.reservation_id WHERE t.status IN ('requested','processing') AND t.requested_at::date<=$1
+     ORDER BY booking`,[day])).rows;
+  const occupied=(await client.query("SELECT count(*)::int AS count FROM reservations WHERE status='checked_in'")).rows[0].count;
+  const sum=(method:string)=>ledger.reduce((n,row)=>n+((row.method==='cash')===(method==='cash')?Math.round(Number(row.amount)*100):0),0)/100;
+  return {ledger,exceptions,occupied,cash:sum('cash'),electronic:sum('electronic')};
+}
+adminRouter.get('/daily-close',route(async(req,res)=>{
+  const businessDate=date.parse(req.query.date);
+  const signed=(await pool.query('SELECT c.*,u.first_name,u.last_name FROM daily_closes c JOIN users u ON u.id=c.signed_by WHERE business_date=$1',[businessDate])).rows[0];
+  res.json({signed:signed ?? null,live:await closeReport(pool,businessDate)});
+}));
+adminRouter.post('/daily-close',route(async(req,res)=>{
+  const data=z.object({date, cash_counted:z.number().nonnegative().max(100000000).multipleOf(0.01),handover:text(2000).min(1)}).parse(req.body);
+  await transaction(async c=>{
+    await c.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+    const allowed=(await c.query('SELECT $1::date<=current_date AS ok',[data.date])).rows[0].ok;
+    if(!allowed) throw new HttpError(400,'Choose today or an earlier business date.');
+    const report=await closeReport(c,data.date);
+    const signed=await c.query('INSERT INTO daily_closes(business_date,signed_by,cash_counted,handover,snapshot) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING business_date',
+      [data.date,req.user!.id,data.cash_counted,data.handover,JSON.stringify(report)]);
+    if(!signed.rowCount) throw new HttpError(409,'This business date has already been signed.');
+  });
+  res.status(201).json({ok:true});
+}));
 /** Business overview for the admin dashboard (not desk operations). */
 adminRouter.get(
   '/stats',

@@ -48,6 +48,8 @@ export function ReservationDetail() {
     [checkNote, setCheckNote] = useState('');
   const [assignmentRoomId, setAssignmentRoomId] = useState('');
   const [assignmentTableId, setAssignmentTableId] = useState('');
+  const [refundForm,setRefundForm]=useState<{mode:'request'|'completed'|'declined';ticketId?:string;amount:number}|null>(null);
+  const [benefitKind,setBenefitKind]=useState('');
   const location = useLocation();
   useEffect(() => {
     const target = location.hash.replace('#', '');
@@ -63,6 +65,7 @@ export function ReservationDetail() {
       await api(path, send(method, data));
       setAction(null);
       setFinancial(false);
+      setRefundForm(null);
       setSuccess(message);
       query.reload();
       invoiceQuery.reload();
@@ -140,30 +143,33 @@ export function ReservationDetail() {
   }
   function diningCheckSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const fields=new FormData(e.currentTarget);
     void mutate(`/reservations/${id}/dining-check`, 'POST', {
       subtotal: Number(checkSubtotal || r.subtotal_amount || 0),
       note: checkNote,
+      external_reference: fields.get('external_reference'),
+      benefit: benefitKind ? {kind:benefitKind,eligible_count:Number(fields.get('eligible_count')),
+        tax_amount:Number(fields.get('pos_tax')),service_fee_amount:Number(fields.get('pos_service')),
+        discount_amount:Number(fields.get('pos_discount')),vat_exempt_amount:Number(fields.get('pos_vat_exempt'))} : undefined,
     }, 'Dining check saved.');
   }
   async function updateRefundTicket(ticketId: string, status: 'processing' | 'completed' | 'declined') {
-    const externalReference = status === 'completed' ? window.prompt('Enter the bank or payment-provider refund reference:') : '';
-    if (status === 'completed' && (!externalReference || externalReference.trim().length < 3)) return;
-    const note = status === 'declined' ? window.prompt('Reason for declining this refund request:') ?? '' : '';
-    await mutate(`/refund-tickets/${ticketId}`, 'PATCH', { status, external_reference: externalReference ?? '', note }, status === 'completed' ? 'Refund completion recorded.' : status === 'processing' ? 'Refund marked as processing.' : 'Refund request declined.');
-  }
-  async function requestRefund() {
-    const available = Math.max(0, grossPaid - refunded - refundPending);
-    if (!available) return;
-    const amount = window.prompt(`Refund amount in PHP (up to ${available.toFixed(2)}):`, available.toFixed(2));
-    if (amount === null) return;
-    const value = Number(amount);
-    if (!Number.isFinite(value) || value <= 0 || value > available) {
-      setError(`Enter an amount from 0.01 to ${available.toFixed(2)}.`);
+    if(status==='processing') {
+      await mutate('/refund-tickets/'+ticketId,'PATCH',{status},'Refund processing started.');
       return;
     }
-    const reason = window.prompt('Reason for this refund request:');
-    if (!reason || reason.trim().length < 3) return;
-    await mutate(`/reservations/${id}/refund-tickets`, 'POST', { amount: value, reason: reason.trim() }, 'Refund request created. Process the return outside the system and record its reference when complete.');
+    const ticket=query.data?.refund_tickets.find(t=>t.id===ticketId);
+    if(ticket) setRefundForm({mode:status,ticketId,amount:Number(ticket.requested_amount)});
+  }
+  function requestRefund() {
+    setRefundForm({mode:'request',amount:Math.max(0,grossPaid-refunded-refundPending)});
+  }
+  function submitRefund(e:FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if(!refundForm) return;
+    const data=Object.fromEntries(new FormData(e.currentTarget));
+    if(refundForm.mode==='request') void mutate('/reservations/'+id+'/refund-tickets','POST',{amount:Number(data.amount),reason:data.reason},'Refund request recorded.');
+    else void mutate('/refund-tickets/'+refundForm.ticketId,'PATCH',{status:refundForm.mode,external_reference:data.reference,note:data.reason},'Refund ticket updated.');
   }
   async function rescheduleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -288,13 +294,8 @@ export function ReservationDetail() {
             <strong className="block text-sm text-navy">Late checkout</strong>
             <span className="text-xs text-muted">{activeLateCheckout ? `${label(activeLateCheckout.status)} · ${activeLateCheckout.requested_hours} hour(s)` : `Up to ${hotelSettingsQuery.data.settings.max_late_checkout_hours} hour(s) · ${money(hotelSettingsQuery.data.settings.late_checkout_hourly_rate)} per hour, rounded up`}</span>
           </div>
-          {!staff && !activeLateCheckout && <Button disabled={busy||!r.hotel.room_id} onClick={()=>{
-            const requested=window.prompt(`How many extra hours? Maximum ${hotelSettingsQuery.data!.settings.max_late_checkout_hours}.`, '1');
-            if(requested===null)return;
-            const hours=Number(requested);
-            if(!Number.isFinite(hours)||hours<=0||hours>Number(hotelSettingsQuery.data!.settings.max_late_checkout_hours)){setError('Enter a positive extension within the configured limit.');return;}
-            void mutate(`/reservations/${id}/late-checkout`,'POST',{hours},'Late checkout request sent to reception.');
-          }}>Request an extension</Button>}
+          {!staff && !activeLateCheckout && <form className="flex items-end gap-2" onSubmit={e=>{e.preventDefault();void mutate('/reservations/'+id+'/late-checkout','POST',{hours:Number(new FormData(e.currentTarget).get('hours'))},'Request sent to reception.');}}>
+            <label className="booking-field">Extra hours<input name="hours" type="number" defaultValue={1} min={1} required max={hotelSettingsQuery.data.settings.max_late_checkout_hours}/></label><Button disabled={busy}>Request extension</Button></form>}
           {staff && activeLateCheckout?.status==='requested' && <div className="flex gap-2">
             <Button disabled={busy} onClick={()=>void mutate(`/late-checkout/${activeLateCheckout.id}`,'PATCH',{status:'approved',note:'Approved by reception'},'Late checkout approved and charge added to the balance.')}>Approve · {money(Number(hotelSettingsQuery.data.settings.late_checkout_hourly_rate)*activeLateCheckout.requested_hours)}</Button>
             <Button variant="outline" disabled={busy} onClick={()=>void mutate(`/late-checkout/${activeLateCheckout.id}`,'PATCH',{status:'declined',note:'Unavailable due to room schedule'},'Late checkout declined.')}>Decline</Button>
@@ -483,6 +484,13 @@ export function ReservationDetail() {
                   <dt>Service fee</dt>
                   <dd>{money(r.service_fee_amount)}</dd>
                 </div>
+                {r.benefit&&<div><dt>{r.benefit.kind==='senior'?'Senior':'PWD'} benefit discount</dt><dd>−{money(r.benefit.discount_amount)}</dd></div>}
+              </>}
+              {r.restaurant && Number(r.subtotal_amount)>0 && <>
+                <div><dt>POS subtotal</dt><dd>{money(r.subtotal_amount)}</dd></div>
+                <div><dt>Tax</dt><dd>{money(r.tax_amount)}</dd></div>
+                <div><dt>Service charge</dt><dd>{money(r.service_fee_amount)}</dd></div>
+                {r.benefit&&<div><dt>{r.benefit.kind==='senior'?'Senior':'PWD'} benefit discount</dt><dd>−{money(r.benefit.discount_amount)}</dd></div>}
               </>}
               <div>
                 <dt>Total</dt>
@@ -505,16 +513,28 @@ export function ReservationDetail() {
             <p className="text-xs text-[#5a6578]">
               {r.hotel && !['cancelled', 'no_show'].includes(r.status) ? `One-night deposit: ${money(r.deposit_amount)}. Remaining amount is due at the property before checkout.` : r.reservation_type === 'hotel' ? 'Hotel stay payment summary.' : 'Meal billed at the restaurant.'}
             </p>
+            {r.hotel?.cancellation_cutoff && <p>Full-return cutoff: {timestamp(r.hotel.cancellation_cutoff)} (Manila).</p>}
+            {r.restaurant?.external_check_reference && <p>Restaurant check: {r.restaurant.external_check_reference}</p>}
             {r.hotel && ['cancelled', 'no_show'].includes(r.status) && paid > 0 && refundPending === 0 && <p className="rounded-lg border border-gold/30 bg-cream px-3 py-2 text-xs leading-relaxed text-navy">No refund is pending. Under the cancellation policy, up to one night’s room charge is retained for a late cancellation or no-show.</p>}
             {r.reservation_type === 'restaurant' && (user?.role === 'restaurant_staff' || user?.role === 'admin') && ['confirmed', 'arrived', 'seated', 'completed'].includes(r.status) && (
               <form className="mt-4 grid gap-3 border-t border-[#d4c4b0] pt-4 print:hidden" onSubmit={diningCheckSubmit}>
+                <label className="booking-field">POS check or authorized invoice reference<input required name="external_reference" maxLength={100} defaultValue={r.restaurant?.external_check_reference ?? ''}/></label>
                 <label className="text-sm font-semibold text-navy">Check subtotal (PHP)
                   <input className="mt-1 w-full" type="number" min="0" max="1000000" step="0.01" required value={checkSubtotal || Number(r.subtotal_amount || 0).toFixed(2)} onChange={(e) => setCheckSubtotal(e.target.value)} />
                 </label>
                 <label className="text-sm font-semibold text-navy">Staff note
                   <textarea className="mt-1 w-full" maxLength={1000} value={checkNote} onChange={(e) => setCheckNote(e.target.value)} />
                 </label>
-                <p className="m-0 text-xs text-muted">Tax and service fee are calculated from restaurant settings. Itemized POS is not included.</p>
+                <p className="m-0 text-xs text-muted">Without a statutory benefit, tax and service use restaurant settings. For a benefit, copy the verified amounts from the external POS.</p>
+                <label className="booking-field">Statutory benefit shown on POS<select value={benefitKind} onChange={e=>setBenefitKind(e.target.value)}><option value="">None</option><option value="senior">Senior citizen</option><option value="pwd">Person with disability</option></select></label>
+                {benefitKind&&<div className="grid gap-3 sm:grid-cols-2">
+                  <p className="sm:col-span-2 text-xs text-muted">Verify the eligible person's share and ID in the authorized POS. Copy its final tax, service, and discount amounts here. Do not type ID numbers into this app.</p>
+                  <label className="booking-field">Eligible guests<input name="eligible_count" type="number" required min="1" max={r.restaurant?.guest_count??12} defaultValue="1"/></label>
+                  <label className="booking-field">POS tax amount (PHP)<input name="pos_tax" type="number" required min="0" step="0.01"/></label>
+                  <label className="booking-field">POS service charge (PHP)<input name="pos_service" type="number" required min="0" step="0.01"/></label>
+                  <label className="booking-field">POS statutory discount (PHP)<input name="pos_discount" type="number" required min="0" step="0.01"/></label>
+                  <label className="booking-field">POS VAT exemption (PHP)<input name="pos_vat_exempt" type="number" required min="0" step="0.01"/></label>
+                </div>}
                 <Button disabled={busy}>{busy ? 'Saving…' : 'Save dining check'}</Button>
               </form>
             )}
@@ -522,16 +542,18 @@ export function ReservationDetail() {
               <div className="mt-4 border-t border-[#d4c4b0] pt-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <strong className="block text-sm">Invoice {invoiceQuery.data.invoice.invoice_number}</strong>
-                    <small className="text-xs text-[#5a6578]">{r.hotel ? 'Room charges, tax, and service fee' : 'Dining check, tax, and service fee'}</small>
+                    <strong className="block text-sm">Internal statement {invoiceQuery.data.invoice.invoice_number}</strong>
+                    <small className="text-xs text-[#5a6578]">Booking record only. Ask the property for its authorized tax invoice.</small>
                   </div>
                   <Button size="sm" variant="outline" className="print:hidden" onClick={() => {
                     const rows: [string, string][] = [['Reservation', r.reservation_reference], ['Guest', r.contact_name]];
                     if (r.hotel) rows.push(['Stay', `${dateLabel(r.hotel.check_in)} – ${dateLabel(r.hotel.check_out)}`], ['Room', `${r.hotel.room_type} · ${r.hotel.room_number||'Not assigned'}`]);
                     else rows.push(['Dining date', dateLabel(r.restaurant!.reservation_date)], ['Table', r.restaurant!.table_name ?? 'Unassigned']);
-                    rows.push(['Invoice number', invoiceQuery.data!.invoice!.invoice_number], ['Subtotal', money(r.subtotal_amount)], ['Tax', money(r.tax_amount)], ['Service fee', money(r.service_fee_amount)], ['Total', money(r.total_amount)]);
-                    printReceipt(r.hotel ? 'Room invoice' : 'Dining check', rows);
-                  }}>Print invoice</Button>
+                    rows.push(['Internal statement reference', invoiceQuery.data!.invoice!.invoice_number], ['Subtotal', money(r.subtotal_amount)], ['Tax', money(r.tax_amount)], ['Service fee', money(r.service_fee_amount)]);
+                    if(r.benefit)rows.push(['POS benefit discount',money(r.benefit.discount_amount)],['Eligible guests',String(r.benefit.eligible_count)],['POS reference',r.benefit.external_reference]);
+                    rows.push(['Total', money(r.total_amount)]);
+                    printReceipt(r.hotel ? 'Room booking statement' : 'Dining booking statement', rows);
+                  }}>Print statement</Button>
                 </div>
               </div>
             )}
@@ -562,23 +584,23 @@ export function ReservationDetail() {
                 {payments.map((p) => (
                   <div key={p.id} className="flex flex-wrap items-center justify-between gap-2">
                     <div><strong className="block">{money(p.amount)} · {label(p.payment_method)}</strong><small>{p.transaction_reference} · {timestamp(p.paid_at)}</small><Badge status={p.payment_status} /></div>
-                    <Button size="sm" variant="outline" className="print:hidden" onClick={() => printReceipt('Payment receipt', [['Receipt reference', p.transaction_reference], ['Reservation', r.reservation_reference], ['Guest', r.contact_name], ['Payment date', timestamp(p.paid_at)], ['Payment method', label(p.payment_method)], ['Amount received', money(p.amount)]])}>Print receipt</Button>
+                    <Button size="sm" variant="outline" className="print:hidden" onClick={() => printReceipt('Payment record', [['Payment reference', p.transaction_reference], ['Reservation', r.reservation_reference], ['Guest', r.contact_name], ['Payment date', timestamp(p.paid_at)], ['Payment method', label(p.payment_method)], ['Amount received', money(p.amount)]])}>Print payment record</Button>
                   </div>
                 ))}
                 {refunds.map((f) => (
                   <div key={f.id} className="flex flex-wrap items-center justify-between gap-2">
                     <div><strong className="block">Refund returned · {money(f.refund_amount)}</strong><small>{f.refund_reference} · {f.processed_at ? timestamp(f.processed_at) : 'Recorded'}</small><p>{f.refund_reason}</p></div>
-                    <Button size="sm" variant="outline" className="print:hidden" onClick={() => printReceipt('Refund receipt', [['Refund reference', f.refund_reference], ['Reservation', r.reservation_reference], ['Guest', r.contact_name], ['Refund date', f.processed_at ? timestamp(f.processed_at) : ''], ['Amount returned', money(f.refund_amount)], ['Reason', f.refund_reason]])}>Print refund receipt</Button>
+                    <Button size="sm" variant="outline" className="print:hidden" onClick={() => printReceipt('Refund record', [['Refund reference', f.refund_reference], ['Reservation', r.reservation_reference], ['Guest', r.contact_name], ['Refund date', f.processed_at ? timestamp(f.processed_at) : ''], ['Amount returned', money(f.refund_amount)], ['Reason', f.refund_reason]])}>Print refund record</Button>
                   </div>
                 ))}
                 {query.data.refund_tickets.map((ticket) => <article key={ticket.id} className="rounded-lg border border-gold/30 bg-cream/50 p-3">
                   <div className="flex flex-wrap items-start justify-between gap-2"><div><strong className="block">Refund ticket {ticket.ticket_reference}</strong><small>Requested {timestamp(ticket.requested_at)} · {money(ticket.requested_amount)}</small></div><Badge status={ticket.status} /></div>
                   <p className="mb-1 mt-2 text-xs text-muted">{ticket.refund_reason}</p>
                   <p className="m-0 text-xs text-muted">Return through the original payment method: {ticket.allocations.map((allocation) => { const source = payments.find((payment) => payment.id === allocation.payment_id); return `${money(allocation.amount)} ${source ? label(source.payment_method) : 'payment'}`; }).join(' · ')}</p>
-                  {ticket.status !== 'completed' && ticket.status !== 'declined' && <p className="m-0 text-xs text-muted">We expect to process this refund within 24 hours. The booking is not marked refunded until the return is completed.</p>}
+                  {ticket.status !== 'completed' && ticket.status !== 'declined' && <p className="m-0 text-xs text-muted">Reception will record the return reference when the money is sent. Bank credit times vary.</p>}
                   {ticket.status === 'completed' && <p className="m-0 text-xs text-success">Refund returned. Reference: {ticket.external_reference}</p>}
                   {ticket.status === 'declined' && ticket.review_note && <p className="m-0 text-xs text-danger">{ticket.review_note}</p>}
-                  {ticket.status === 'completed' && <Button size="sm" variant="outline" className="print:hidden mt-2" onClick={() => printReceipt('Refund receipt', [['Ticket', ticket.ticket_reference], ['Reservation', r.reservation_reference], ['Guest', r.contact_name], ['Refund date', ticket.processed_at ? timestamp(ticket.processed_at) : ''], ['Amount returned', money(ticket.requested_amount)], ['Return reference', ticket.external_reference], ['Reason', ticket.refund_reason]])}>Print refund receipt</Button>}
+                  {ticket.status === 'completed' && <Button size="sm" variant="outline" className="print:hidden mt-2" onClick={() => printReceipt('Refund record', [['Ticket', ticket.ticket_reference], ['Reservation', r.reservation_reference], ['Guest', r.contact_name], ['Refund date', ticket.processed_at ? timestamp(ticket.processed_at) : ''], ['Amount returned', money(ticket.requested_amount)], ['Return reference', ticket.external_reference], ['Reason', ticket.refund_reason]])}>Print refund record</Button>}
                   {staff && ticket.status === 'requested' && <div className="print:hidden mt-3 flex flex-wrap gap-2"><Button size="sm" variant="secondary" disabled={busy} onClick={() => void updateRefundTicket(ticket.id, 'processing')}>Start processing</Button><Button size="sm" variant="success" disabled={busy} onClick={() => void updateRefundTicket(ticket.id, 'completed')}>Mark refund returned</Button><Button size="sm" variant="destructive" disabled={busy} onClick={() => void updateRefundTicket(ticket.id, 'declined')}>Decline</Button></div>}
                   {staff && ticket.status === 'processing' && <div className="print:hidden mt-3 flex gap-2"><Button size="sm" variant="success" disabled={busy} onClick={() => void updateRefundTicket(ticket.id, 'completed')}>Mark refund returned</Button><Button size="sm" variant="destructive" disabled={busy} onClick={() => void updateRefundTicket(ticket.id, 'declined')}>Decline</Button></div>}
                 </article>)}
@@ -626,6 +648,13 @@ export function ReservationDetail() {
           </form>
         </Modal>
       )}
+      {refundForm && <Modal title={refundForm.mode==='request'?'Request a refund':refundForm.mode==='declined'?'Decline refund':'Record returned payment'} onClose={()=>{if(!busy)setRefundForm(null);}}>
+        <form onSubmit={submitRefund} className="grid gap-4"><p>{r.reservation_reference} · {money(refundForm.amount)} {refundForm.mode==='request'?'available to return':'on this ticket'}</p>
+          {refundForm.mode==='request' && <label className="booking-field">Amount to return<input required type="number" name="amount" min=".01" max={refundForm.amount} step=".01" defaultValue={refundForm.amount}/></label>}
+          {refundForm.mode==='completed'?<label className="booking-field">Bank or provider return reference<input required name="reference" minLength={3}/></label>:<label className="booking-field">Reason<textarea required name="reason" minLength={3}/></label>}
+          <p className="text-muted">{refundForm.mode==='completed'?'Confirm that the funds have been sent through the original payment channel.':refundForm.mode==='request'?'This creates a ticket for staff to review.':'The guest will see the decision.'}</p>
+          <ErrorBox message={error}/><Button disabled={busy}>Confirm {refundForm.mode==='request'?'request':refundForm.mode==='completed'?'return':'decision'}</Button>
+        </form></Modal>}
       {action && (
         <Modal
           title={actionLabels[action] ?? label(action)}

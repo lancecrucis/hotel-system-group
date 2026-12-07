@@ -297,7 +297,7 @@ export function MyReservationCards({
             <p className="m-0 text-sm leading-relaxed text-muted">
               Cancel reservation {cancelling.reservation_reference}? This cannot be undone.
             </p>
-            {cancelling.reservation_type === 'hotel' && <p className="m-0 rounded-lg border border-gold/30 bg-cream px-3 py-2.5 text-xs leading-relaxed text-navy">Hotel refund policy: cancel at least 24 hours before check-in to request the full amount paid. Inside 24 hours or for a no-show, up to one night’s room charge is retained. Eligible refunds receive a ticket and are expected to be processed within 24 hours; the booking is marked refunded after staff record the returned payment.</p>}
+            {cancelling.reservation_type === 'hotel' && <p className="m-0 rounded-lg border border-gold/30 bg-cream px-3 py-2.5 text-xs leading-relaxed text-navy">Cancel by {cancelling.hotel?.cancellation_cutoff ? new Date(cancelling.hotel.cancellation_cutoff).toLocaleString('en-PH',{timeZone:'Asia/Manila'})+' (Manila)' : 'the cutoff stated in your booking terms'} for a full return. Later cancellations and no-shows retain up to one night’s room rate. Track eligible returns in your reservation.</p>}
             <label className="flex flex-col gap-1.5 text-sm font-semibold text-navy">
               Cancellation reason
               <textarea

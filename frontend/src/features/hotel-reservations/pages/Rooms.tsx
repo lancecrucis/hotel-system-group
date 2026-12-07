@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   BadgeCheck,
   BedDouble,
   CalendarRange,
   Coffee,
-  Eye,
   KeyRound,
   Search,
   UsersRound,
@@ -15,7 +14,7 @@ import {
 import { useQuery } from '../../../hooks/useQuery';
 import type { Room } from '../../../types/models';
 import { ErrorBox, Empty, Loading } from '../../../components/ui/common';
-import { RoomDetailsModal } from '../components/RoomDetailsModal';
+
 import { ChatWidget } from '../../landing/components/ChatWidget';
 import { day, money } from '../../../utils/format';
 import { Button } from '@/components/ui/button';
@@ -44,17 +43,17 @@ function roomImage(room: Pick<Room, 'room_number' | 'room_type' | 'bed_count' | 
     '301': '/images/rooms/family-suite-view.png',
     '302': '/images/rooms/family-suite.webp',
     '401': '/images/rooms/executive-suite.webp',
-    '104': '/images/rooms/garden-queen-104.png',
-    '203': '/images/rooms/balcony-king-203.png',
-    '303': '/images/rooms/junior-suite-303.png',
     '402': '/images/rooms/family-room-402.png',
     '403': '/images/rooms/blue-triple-suite-403.png',
     '404': '/images/rooms/navy-family-room-404.png',
   };
   if (roomSpecificImages[room.room_number]) return roomSpecificImages[room.room_number];
   const type = room.room_type.toLowerCase();
-  if (type.includes('executive')) return '/images/rooms/executive-suite.webp';
-  if (type.includes('family')) return '/images/rooms/family-suite.webp';
+  if (type.includes('executive')) return '/images/rooms/executive-suite-view.png';
+  if (type.includes('blue triple')) return '/images/rooms/blue-triple-suite-403.png';
+  if (type.includes('navy family')) return '/images/rooms/navy-family-room-404.png';
+  if (type.includes('family room')) return '/images/rooms/family-room-402.png';
+  if (type.includes('family')) return '/images/rooms/family-suite-view.png';
   if (type.includes('twin') || room.bed_count > 1) return '/images/rooms/deluxe-twin.webp';
   return '/images/rooms/deluxe-king.webp';
 }
@@ -111,8 +110,8 @@ function RoomCard({ room, onSelect }: { room: Room; onSelect: (room: Room) => vo
         </p>
         <CardFooter className="mt-5 flex items-end justify-between gap-3 border-t border-border-soft p-0 pt-4">
           <div>
-            <p className="text-lg font-semibold text-navy">{money(room.price_per_night)}</p>
-            <p className="text-[11px] text-muted">per night</p>
+            <p className="text-lg font-semibold text-navy">{money(room.quote?.total ?? room.price_per_night)}</p>
+            <p className="text-[11px] text-muted">{room.quote ? 'total for your stay' : 'per night'}</p>
           </div>
           <Button
             size="sm"
@@ -121,8 +120,7 @@ function RoomCard({ room, onSelect }: { room: Room; onSelect: (room: Room) => vo
             aria-label={!room.available ? `${fullyBooked ? 'Fully booked' : 'Unavailable'}: ${room.room_type}, room ${room.room_number}` : undefined}
             onClick={() => onSelect(room)}
           >
-            <Eye size={15} />
-            {room.available ? 'View room' : fullyBooked ? 'Full' : 'N/A'}
+            {room.available ? 'Select room' : fullyBooked ? 'Sold out for these dates' : 'Unavailable'}
           </Button>
         </CardFooter>
       </CardContent>
@@ -151,7 +149,8 @@ function RoomSection({ title, subtitle, rooms, onSelect }: { title: string; subt
 }
 
 export function Rooms() {
-  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const paramsCheckIn = searchParams.get('check_in') || '';
   const paramsCheckOut = searchParams.get('check_out') || '';
   const paramsGuests = searchParams.get('guests') || '';
@@ -163,7 +162,7 @@ export function Rooms() {
   };
   const [filters, setFilters] = useState(initial);
   const [search, setSearch] = useState(initial);
-  const [selected, setSelected] = useState<Room | null>(null);
+
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [checkOutOpen, setCheckOutOpen] = useState(false);
 
@@ -181,6 +180,7 @@ export function Rooms() {
   function searchRooms(e: FormEvent) {
     e.preventDefault();
     if (!filtersReady) return;
+    setSearchParams(new URLSearchParams(filters));
     setSearch({ ...filters });
     query.reload();
   }
@@ -305,7 +305,7 @@ export function Rooms() {
         ) : (
           <div>
             {roomSections.map((section) => (
-              <RoomSection key={section.title} {...section} onSelect={setSelected} />
+              <RoomSection key={section.title} {...section} onSelect={room => navigate('/rooms/'+room.id+'/checkout?'+new URLSearchParams(search))} />
             ))}
           </div>
         )}
@@ -314,15 +314,6 @@ export function Rooms() {
         )}
       </div>
 
-      {selected && (
-        <RoomDetailsModal
-          key={selected.id}
-          room={selected}
-          initialStay={{ checkIn: search.check_in, checkOut: search.check_out }}
-          initialGuests={Number(search.guests)}
-          onClose={() => setSelected(null)}
-        />
-      )}
       <ChatWidget />
     </div>
   );

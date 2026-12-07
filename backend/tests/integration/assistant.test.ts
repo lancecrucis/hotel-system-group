@@ -1,3 +1,4 @@
+import { mockCheckout } from './mock-checkout.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
@@ -53,6 +54,7 @@ test('assistant validates date and guest limits before querying availability', a
 });
 
 test('assistant confirmation intents enforce expiry, ownership, and replay safety', async (context) => {
+  mockCheckout(context);
   const ownerId = randomUUID();
   const otherId = randomUUID();
   const roomNumber = `AI-${randomUUID().slice(0, 8)}`;

@@ -1,4 +1,5 @@
 import { useAuth } from '../../../app/providers/AuthContext';
+import { useQuery } from '../../../hooks/useQuery';
 
 export type ContactDetails = {
   contact_name: string;
@@ -8,12 +9,12 @@ export type ContactDetails = {
 };
 
 function phone(value = '') {
-  return value.startsWith('+63') ? value : '+63 ';
+  return value || '';
 }
 
 export function ContactFields({ value, onChange }: { value?: ContactDetails; onChange?: (value: ContactDetails) => void } = {}) {
   const { user } = useAuth();
-  const fieldClass = '!min-h-[44px] !rounded-lg !border !border-[#d4c4b0] !bg-transparent !px-4 !py-2 !font-sans !text-sm !text-[#1e2d4a] focus:!border-[#1e2d4a] focus:!outline-none focus:!ring-2 focus:!ring-[#1e2d4a]/20';
+  const fieldClass = '!min-h-[44px] !rounded-lg !border !border-[#d4c4b0] !bg-white !px-4 !py-2 !font-sans !text-sm !text-[#1e2d4a] focus:!border-[#1e2d4a] focus:!outline-none focus:!ring-2 focus:!ring-[#1e2d4a]/20';
   const update = (field: keyof ContactDetails, next: string) => value && onChange?.({ ...value, [field]: next });
   return (
     <>
@@ -40,11 +41,11 @@ export function ContactFields({ value, onChange }: { value?: ContactDetails; onC
           type="tel"
           {...(value ? { value: value.contact_phone, onChange: (event) => update('contact_phone', event.target.value) } : { defaultValue: phone(user?.phone_number) })}
           placeholder="+63 917 123 4567"
-          pattern="\+63[0-9 ]{9,14}"
-          title="Use a Philippine number beginning with +63"
+          pattern="\+[1-9][0-9 ]{6,18}"
+          title="Include the country calling code"
           required
-          minLength={12}
-          maxLength={18}
+          minLength={8}
+          maxLength={20}
           autoComplete="tel"
         />
       </label>
@@ -54,4 +55,19 @@ export function ContactFields({ value, onChange }: { value?: ContactDetails; onC
       </label>
     </>
   );
+}
+
+export function PrivacyNotice() {
+  const property=useQuery<{legal_name:string;contact_email:string|null;policy_url:string|null}>('/property/privacy');
+  return <details className="my-3 text-sm text-muted">
+    <summary className="cursor-pointer font-semibold text-navy">How we use your information</summary>
+    <p className="mt-2">{property.data?.legal_name??'La Illustrada'} uses your name, contact details and booking requests to arrange your visit, send updates and resolve payment questions. The relevant reception team can access your reservation. Online deposits use Xendit and booking messages use our email provider. Signed-in guests can track access, correction, erasure-review and objection requests in Profile. Please leave identification numbers and medical details out of special requests.</p>
+    {property.data?.contact_email&&<p className="mt-2">Privacy contact: <a href={'mailto:'+property.data.contact_email}>{property.data.contact_email}</a></p>}
+    {property.data?.policy_url?<p className="mt-2"><a href={property.data.policy_url} target="_blank" rel="noreferrer">Read the full privacy policy, including retention periods and your rights</a></p>:<p className="mt-2">The property must publish its operator contact and retention periods before live use.</p>}
+  </details>;
+}
+
+export function bookingLogin(path: string) {
+  localStorage.setItem('booking-return', path);
+  return { from: path };
 }

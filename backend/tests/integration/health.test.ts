@@ -24,6 +24,14 @@ test('health, readiness, and missing routes return the expected HTTP responses',
   assert.equal(health.headers.get('x-powered-by'), null);
   assert.deepEqual(await health.json(), { status: 'ok', service: 'reservation-api' });
 
+  const privacy = await fetch(`${base}/api/property/privacy`);
+  assert.equal(privacy.status, 200);
+  const notice = await privacy.json();
+  assert.equal(typeof notice.legal_name, 'string');
+  assert.ok(Object.hasOwn(notice, 'contact_email'));
+  assert.ok(Object.hasOwn(notice, 'policy_url'));
+  assert.equal(Object.hasOwn(notice, 'XENDIT_SECRET_KEY'), false);
+
   const ready = await fetch(`${base}/api/health/database`);
   assert.equal(ready.status, 200);
   assert.deepEqual(await ready.json(), { status: 'ok', database: 'connected' });

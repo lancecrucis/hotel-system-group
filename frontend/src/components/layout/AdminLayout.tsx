@@ -9,6 +9,7 @@ import {
   LogOut,
   Menu,
   Monitor,
+  ShieldCheck,
   Settings,
   Users,
   X,
@@ -26,12 +27,13 @@ type NavItem = {
 };
 
 const NAV: NavItem[] = [
-  { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/admin', label: 'Daily close', icon: LayoutDashboard, end: true },
   { to: '/admin/reports', label: 'Reports', icon: BarChart3 },
   { to: '/admin/rooms', label: 'Rooms', icon: BedDouble },
   { to: '/admin/monitor', label: 'Monitor', icon: Monitor },
   { to: '/admin/team', label: 'Team accounts', icon: Users },
   { to: '/admin/activity', label: 'Staff activity', icon: History },
+  { to: '/admin/privacy', label: 'Privacy requests', icon: ShieldCheck },
   { to: '/admin/settings', label: 'Settings', icon: Settings },
 ];
 

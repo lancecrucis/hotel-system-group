@@ -84,50 +84,31 @@ export async function markPaymentSessionPaid(
     );
 
     // Money is always recorded, even when the dates below turn out to be gone.
-    await c.query(
+    const captured = await c.query(
       `INSERT INTO payments(reservation_id,amount,payment_method,transaction_reference)
-       VALUES($1,$2,$3,$4) ON CONFLICT (transaction_reference) DO NOTHING`,
+       VALUES($1,$2,$3,$4) ON CONFLICT (transaction_reference) DO NOTHING RETURNING id`,
       [reservation.id, session.amount, paymentMethod, transactionReference],
     );
 
+    if (!captured.rowCount) throw new Error("Payment reference already belongs to another posting.");
     const alreadyConfirmed = ['confirmed', 'checked_in', 'checked_out'].includes(reservation.status);
-    // Re-verify the room right before confirming: the hold may have lapsed while the
-    // payment link was open, so another guest could have taken these dates.
-    let roomFree = true;
     if (!alreadyConfirmed) {
-      const stay = (
-        await c.query(
-          'SELECT room_id,room_type_id,guest_count,check_in::text AS check_in,check_out::text AS check_out FROM hotel_reservations WHERE reservation_id=$1',
-          [reservation.id],
-        )
-      ).rows[0];
-      roomFree = !stay || (await roomTypeAvailable(c,stay.room_type_id,stay.check_in,stay.check_out,stay.guest_count,reservation.id)) &&
-        (!stay.room_id || await roomAvailable(c, stay.room_id, stay.check_in, stay.check_out, reservation.id));
-    }
-
-    if (!alreadyConfirmed && !roomFree) {
-      if (['pending', 'expired'].includes(reservation.status)) {
-        await c.query(
-          `UPDATE reservations SET status='cancelled', hold_expires_at=NULL, cancelled_at=now(),
-             cancellation_reason='Payment received, but the room was no longer available for these dates.',
-             updated_at=now() WHERE id=$1`,
-          [reservation.id],
-        );
-        await recordStatus(
-          c,
-          reservation,
-          'cancelled',
-          'Payment arrived after the room dates were released. A refund ticket was created.',
-        );
-        await createTerminalRefundTicket(
-          c,
-          reservation.id,
-          reservation.user_id,
-          'cancelled',
-          'Payment arrived after the room dates were released.',
-        );
+      const stay = (await c.query('SELECT room_id,room_type_id,guest_count,check_in::text,check_out::text FROM hotel_reservations WHERE reservation_id=$1',[reservation.id])).rows[0];
+      let confirmable = reservation.status === 'pending' && new Date(reservation.hold_expires_at).getTime() > Date.now();
+      if (confirmable && stay) {
+        await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[stay.room_type_id]);
+        confirmable = await roomTypeAvailable(c,stay.room_type_id,stay.check_in,stay.check_out,stay.guest_count,reservation.id)
+          && (!stay.room_id || await roomAvailable(c,stay.room_id,stay.check_in,stay.check_out,reservation.id));
       }
-      return { handled: true as const, conflict: true as const };
+      if (!confirmable || !stay) {
+        const reason = 'Payment received after this stay was released. Full return due.';
+        if (reservation.status === 'pending') {
+          await c.query("UPDATE reservations SET status='cancelled',hold_expires_at=NULL,cancelled_at=now(),cancellation_reason=$2,updated_at=now() WHERE id=$1",[reservation.id, reason]);
+          await recordStatus(c,reservation,'cancelled',reason);
+        }
+        await createTerminalRefundTicket(c,reservation.id,reservation.created_by,'cancelled',reason,captured.rows[0].id);
+        return {handled:true as const,conflict:true as const};
+      }
     }
 
     if (!alreadyConfirmed) {
@@ -205,11 +186,12 @@ export async function getPaymentStatusForReference(reference: string) {
   const result = await pool.query(
     `SELECT ps.*, r.reservation_reference, r.status AS reservation_status, r.id AS reservation_uuid,
             r.user_id, r.total_amount, h.check_in::text AS check_in, h.check_out::text AS check_out,
-            h.guest_count, rm.room_type, rm.room_number
+            h.guest_count, coalesce(rm.room_type, rt.name) AS room_type, rm.room_number
        FROM payment_sessions ps
        JOIN reservations r ON r.id = ps.reservation_id
        JOIN hotel_reservations h ON h.reservation_id = r.id
-       JOIN rooms rm ON rm.id = h.room_id
+       JOIN room_types rt ON rt.id = h.room_type_id
+       LEFT JOIN rooms rm ON rm.id = h.room_id
       WHERE r.reservation_reference = $1`,
     [reference],
   );

@@ -93,6 +93,8 @@ restaurantRouter.patch(
       const booking=(await c.query('SELECT * FROM restaurant_reservations WHERE reservation_id=$1 FOR UPDATE',[id])).rows[0];
       const table=(await c.query('SELECT * FROM dining_tables WHERE id=$1 AND active=true FOR UPDATE',[data.table_id])).rows[0];
       if(!table||table.capacity<booking.guest_count) throw new HttpError(409,'Choose an active table that can seat this party.');
+      if(r.status==='seated' && (await c.query("SELECT 1 FROM restaurant_reservations d JOIN reservations r ON r.id=d.reservation_id WHERE d.table_id=$1 AND r.status='seated' AND r.id<>$2",[table.id,id])).rowCount)
+        throw new HttpError(409,'The other party is still seated at this table.');
       const bookings=(await c.query(`SELECT d.table_id,d.start_time,d.end_time,to_char(d.completed_at,'HH24:MI') AS completed_time
         FROM restaurant_reservations d JOIN reservations x ON x.id=d.reservation_id
         WHERE d.reservation_date=$1 AND x.status IN ('confirmed','arrived','seated','completed') AND x.id<>$2`,[booking.reservation_date,id])).rows as TableBooking[];
