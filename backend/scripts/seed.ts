@@ -228,6 +228,21 @@ try {
       );
     }
   }
+  for (const [roomNumber, imageUrl] of [
+    ['201', '/images/rooms/deluxe-king-gallery.png'],
+    ['301', '/images/rooms/family-suite-gallery.png'],
+    ['302', '/images/rooms/family-suite-gallery.png'],
+    ['402', '/images/rooms/family-room-gallery.png'],
+    ['403', '/images/rooms/blue-triple-suite-gallery.png'],
+    ['404', '/images/rooms/navy-family-room-gallery.png'],
+  ] as const) {
+    await c.query(
+      `INSERT INTO room_images(room_id,image_url,is_primary,display_order)
+       SELECT id,$1,false,2 FROM rooms WHERE room_number=$2
+       AND NOT EXISTS (SELECT 1 FROM room_images WHERE room_id=rooms.id AND image_url=$1)`,
+      [imageUrl, roomNumber],
+    );
+  }
   await c.query(`UPDATE rooms SET status='inactive' WHERE room_type='Garden Queen'`);
   await c.query(`UPDATE room_types SET is_active=false WHERE name='Garden Queen'`);
   await c.query(`UPDATE rooms SET status='inactive' WHERE room_type = ANY($1::text[])`, [['Junior Suite', 'Balcony King']]);

@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   Clock,
@@ -96,6 +96,13 @@ const queueLabels: Record<HotelQueue, string> = {
 
 function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: HotelQueueView }) {
   const operations = useQuery<HotelOperations>('/hotel/operations', 20000);
+  const hotelSettings = useQuery<{ settings: { check_out_time: string } }>('/hotel/settings');
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (queue !== 'all' && queue !== 'occupied') return;
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, [queue]);
   const [busyRoom, setBusyRoom] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -170,7 +177,7 @@ function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: 
     if(key==='maintenance')return data?.maintenance.length?<div className="divide-y divide-border-soft">{data.maintenance.map((incident)=><div key={incident.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><strong className="block text-sm text-navy">Room {incident.room_number} · {incident.room_type}</strong><span className="text-xs text-muted">{incident.issue}</span></div><div className="flex gap-2">{incident.status==='open'&&<Button size="sm" variant="outline" disabled={busyRoom===incident.id} onClick={()=>void changeMaintenance(incident.id,'in_progress')}>Start work</Button>}<Button size="sm" disabled={busyRoom===incident.id} onClick={()=>void changeMaintenance(incident.id,'resolved')}>Resolve</Button></div></div>)}</div>:<Empty title="No maintenance work is open"/>;
     const reservations: Reservation[] = queueRooms[key] ?? [];
     return reservations.length
-      ? <ReservationTable reservations={reservations} alignOperations={queue === 'all'} onDone={() => { operations.reload(); onDone(); }} />
+      ? <ReservationTable reservations={reservations} alignOperations={queue === 'all'} checkoutTime={key === 'occupied' ? hotelSettings.data?.settings.check_out_time : undefined} now={now} onDone={() => { operations.reload(); onDone(); }} />
       : <Empty title={key==='assignment_queue'?'No unassigned confirmed stays in the next 7 days':key === 'arrivals' ? 'No arrivals due today' : key === 'occupied' ? 'No guests are checked in' : 'No departures due today'} />;
   }
 

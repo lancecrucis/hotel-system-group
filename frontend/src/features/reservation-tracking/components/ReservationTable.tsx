@@ -8,10 +8,14 @@ export function ReservationTable({
   reservations,
   onDone,
   alignOperations = false,
+  checkoutTime,
+  now,
 }: {
   reservations: Reservation[];
   onDone?: () => void;
   alignOperations?: boolean;
+  checkoutTime?: string;
+  now?: number;
 }) {
   if (!reservations.length) return <Empty title="No reservations" />;
   return (
@@ -55,6 +59,14 @@ export function ReservationTable({
                     ? `to ${dateLabel(r.hotel.check_out)}`
                     : `${r.restaurant!.start_time.slice(0, 5)}–${r.restaurant!.end_time.slice(0, 5)}`}
                 </small>
+                {checkoutTime && now && r.hotel && (() => {
+                  const remaining = new Date(`${r.hotel.check_out}T${checkoutTime.slice(0, 8).padEnd(8, '0')}+08:00`).getTime() - now;
+                  const hours = Math.floor(remaining / 3_600_000);
+                  const minutes = Math.ceil((remaining % 3_600_000) / 60_000);
+                  return <small className={`mt-1 block text-xs font-semibold tabular-nums ${remaining <= 0 ? 'text-danger' : 'text-navy'}`}>
+                    {remaining <= 0 ? 'Checkout time passed' : hours >= 24 ? `${Math.floor(hours / 24)}d ${hours % 24}h left` : `${hours}h ${minutes}m left`}
+                  </small>;
+                })()}
               </td>
               <td className="align-top px-5 py-4">
                 <Badge status={r.status} />

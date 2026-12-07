@@ -32,6 +32,7 @@ export function WalkInReservation() {
   const [diningDate, setDiningDate] = useState(day());
   const [guests, setGuests] = useState('2');
   const [roomId, setRoomId] = useState('');
+  const [roomSearch, setRoomSearch] = useState('');
   const [time, setTime] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -44,6 +45,9 @@ export function WalkInReservation() {
     `/restaurant/availability?${diningParams}`,
   );
   const availableRooms = rooms.data?.rooms.filter((room) => room.available) ?? [];
+  const matchingRooms = availableRooms.filter((room) =>
+    `${room.room_number} ${room.room_type} ${room.bed_type}`.toLowerCase().includes(roomSearch.trim().toLowerCase()),
+  );
   const selectedRoom = availableRooms.find((room) => room.id === roomId);
   const availableSlots = dining.data?.slots.filter((slot) => slot.available) ?? [];
   const selectedTime = availableSlots.find((slot) => slot.start_time === time);
@@ -114,7 +118,7 @@ export function WalkInReservation() {
           <h1 className="mb-2 mt-2 text-[32px] font-semibold tracking-tight text-navy max-[650px]:text-[29px]">New walk-in reservation</h1>
           <p className="m-0 max-w-[540px] text-sm leading-relaxed text-muted">Enter the guest’s details and confirm their reservation at the front desk.</p>
         </div>
-        <div className="flex gap-1 rounded-lg border border-border bg-cream p-1 max-[650px]:w-full" role="group" aria-label="Reservation type">
+        {!fixedType && <div className="flex gap-1 rounded-lg border border-border bg-cream p-1 max-[650px]:w-full" role="group" aria-label="Reservation type">
           {(!fixedType || fixedType === 'hotel') && (
             <Button
               type="button"
@@ -139,24 +143,10 @@ export function WalkInReservation() {
               <UtensilsCrossed size={18} aria-hidden="true" /> Restaurant
             </Button>
           )}
-        </div>
+        </div>}
       </header>
 
       <form className="grid grid-cols-[minmax(0,1fr)_330px] items-start gap-[22px] max-[900px]:grid-cols-1" onSubmit={create}>
-        {type==='hotel' && <label className="booking-field col-span-full">Reason for payment at the property<input name="guarantee_reason" required maxLength={300} placeholder="For example, guest checking in at reception"/></label>}
-        {type==='hotel'&&<section className={`${PANEL} col-span-full p-6 max-[500px]:p-4`}><h2 className="mb-2 text-lg font-semibold">Verified statutory benefit</h2>
-          <p className="mb-3 text-sm text-muted">For an eligible senior or PWD, verify identity and the person's share in the authorized POS before confirming. Copy its breakdown below. Keep the ID evidence and tax invoice in the POS; do not enter ID numbers here.</p>
-          <label className="booking-field">Benefit<select value={benefitKind} onChange={e=>setBenefitKind(e.target.value)}><option value="">None</option><option value="senior">Senior citizen</option><option value="pwd">Person with disability</option></select></label>
-          {benefitKind&&<div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <label className="booking-field">Eligible guests<input required name="eligible_count" type="number" min="1" max={guests} defaultValue="1"/></label>
-            <label className="booking-field">Authorized POS reference<input required name="benefit_pos_reference" minLength={3} maxLength={100}/></label>
-            <label className="booking-field">Tax amount (PHP)<input required name="benefit_tax" type="number" min="0" step="0.01"/></label>
-            <label className="booking-field">Service charge (PHP)<input required name="benefit_service" type="number" min="0" step="0.01"/></label>
-            <label className="booking-field">Statutory discount (PHP)<input required name="benefit_discount" type="number" min="0.01" step="0.01"/></label>
-            <label className="booking-field">VAT exemption (PHP)<input required name="benefit_vat_exempt" type="number" min="0" step="0.01"/></label>
-          </div>}
-        </section>}
-
         <div className="flex flex-col gap-4">
           <section className={`${PANEL} bg-surface p-6 max-[500px]:p-4`}>
             <div className="mb-5 flex items-start gap-[13px]">
@@ -219,18 +209,24 @@ export function WalkInReservation() {
                 </div>
                 {rooms.loading ? <Loading /> : <ErrorBox message={rooms.error} />}
                 {!rooms.loading && !rooms.error && (
-                  <div className="grid grid-cols-3 gap-3 max-[900px]:grid-cols-2 max-[500px]:grid-cols-1" role="radiogroup" aria-label="Available rooms">
-                    {availableRooms.map((room) => (
-                      <label className={`flex min-h-[190px] cursor-pointer flex-col rounded-xl border p-4 transition-colors ${roomId === room.id ? 'border-[#1e2d4a] bg-[#f4f1ec] shadow-[inset_0_0_0_1px_#1e2d4a]' : 'border-[#d4c4b0] bg-[#ffffff] hover:border-[#d4c4b0]'}`} key={room.id}>
-                        <div className="flex items-start justify-between gap-3">
-                          <span className="grid h-10 min-w-11 place-items-center rounded-lg bg-[#e8edf5] px-2 text-xs font-bold text-[#1e2d4a]">{room.room_number}</span>
-                          <input className="mt-1 accent-[#1e2d4a]" type="radio" name="selected-room" value={room.id} checked={roomId === room.id} onChange={() => setRoomId(room.id)} />
-                        </div>
-                        <span className="mt-4 min-w-0"><strong className="block truncate text-sm text-[#1e2d4a]">{room.room_type}</strong><small className="mt-1 block text-xs text-[#5a6578]">{room.bed_count} {room.bed_type} · up to {room.capacity} guests</small></span>
-                        <span className="mt-auto flex items-end justify-between gap-2 pt-5"><strong className="text-sm text-[#1e2d4a]">{money(room.price_per_night)}<small className="mt-1 block text-xs font-normal text-[#5a6578]">per night</small></strong>{roomId === room.id && <Check className="text-[#1e2d4a]" size={18} aria-hidden="true" />}</span>
-                      </label>
-                    ))}
-                    {!availableRooms.length && <p className="text-[#5a6578]">No rooms are available for these dates and guest count.</p>}
+                  <div>
+                    <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+                      <p className="m-0 text-sm font-medium text-navy">Available rooms <span className="font-normal tabular-nums text-muted">({availableRooms.length})</span></p>
+                      {availableRooms.length > 0 && <label className="booking-field w-full max-w-[240px] text-muted">Find a room
+                        <input type="search" value={roomSearch} onChange={(e) => setRoomSearch(e.target.value)} placeholder="Number or room type" aria-label="Find an available room" />
+                      </label>}
+                    </div>
+                    <div className="max-h-[360px] space-y-2 overflow-y-auto pr-1" role="radiogroup" aria-label="Available rooms">
+                      {matchingRooms.map((room) => (
+                        <label className={`flex min-h-16 cursor-pointer flex-row items-center gap-3 rounded-lg border px-4 py-3 focus-within:ring-2 focus-within:ring-navy/30 ${roomId === room.id ? 'border-navy bg-cream' : 'border-border bg-white hover:border-navy/40'}`} key={room.id}>
+                          <input className="h-4 w-4 shrink-0 accent-navy" type="radio" name="selected-room" value={room.id} checked={roomId === room.id} onChange={() => setRoomId(room.id)} />
+                          <span className="min-w-0 flex-1"><strong className="block text-sm text-navy">Room {room.room_number} · {room.room_type}</strong><small className="mt-0.5 block text-xs text-muted">{room.bed_count} {room.bed_type} · up to {room.capacity} guests</small></span>
+                          <strong className="shrink-0 text-right text-sm tabular-nums text-navy">{money(room.price_per_night)}<small className="block text-xs font-normal text-muted">per night</small></strong>
+                        </label>
+                      ))}
+                      {!availableRooms.length && <p className="py-4 text-sm text-muted">No rooms are available for these dates and guest count.</p>}
+                      {availableRooms.length > 0 && !matchingRooms.length && <p className="py-4 text-sm text-muted">No available rooms match that search.</p>}
+                    </div>
                   </div>
                 )}
               </>
@@ -279,6 +275,26 @@ export function WalkInReservation() {
               <textarea className="!min-h-24 !rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" name="special_requests" rows={3} placeholder="Accessibility needs, arrival notes, dietary requests…" disabled={busy} />
             </label>
           </section>
+          {type === 'hotel' && <section className={`${PANEL} bg-surface p-6 max-[500px]:p-4`}>
+            <h2 className="mb-4 text-lg font-semibold text-navy">Payment and benefits</h2>
+            <label className="booking-field text-muted">Reason for payment at the property
+              <input name="guarantee_reason" required maxLength={300} placeholder="For example, guest checking in at reception" />
+            </label>
+            <div className="mt-5 border-t border-border-soft pt-4">
+              <p className="mb-3 text-sm text-muted">If a senior or PWD benefit applies, verify the guest and enter the amounts from the authorized POS. Keep ID evidence and the tax invoice in the POS.</p>
+              <label className="booking-field text-muted">Verified statutory benefit
+                <select value={benefitKind} onChange={(e) => setBenefitKind(e.target.value)}><option value="">None</option><option value="senior">Senior citizen</option><option value="pwd">Person with disability</option></select>
+              </label>
+              {benefitKind && <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <label className="booking-field text-muted">Eligible guests<input required name="eligible_count" type="number" min="1" max={guests} defaultValue="1" /></label>
+                <label className="booking-field text-muted">Authorized POS reference<input required name="benefit_pos_reference" minLength={3} maxLength={100} /></label>
+                <label className="booking-field text-muted">Tax amount (PHP)<input required name="benefit_tax" type="number" min="0" step="0.01" /></label>
+                <label className="booking-field text-muted">Service charge (PHP)<input required name="benefit_service" type="number" min="0" step="0.01" /></label>
+                <label className="booking-field text-muted">Statutory discount (PHP)<input required name="benefit_discount" type="number" min="0.01" step="0.01" /></label>
+                <label className="booking-field text-muted">VAT exemption (PHP)<input required name="benefit_vat_exempt" type="number" min="0" step="0.01" /></label>
+              </div>}
+            </div>
+          </section>}
         </div>
 
         <aside className={`${PANEL} sticky top-[168px] bg-surface p-6 max-[900px]:static max-[500px]:p-4`}>

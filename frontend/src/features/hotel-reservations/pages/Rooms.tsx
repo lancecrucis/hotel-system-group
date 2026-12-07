@@ -33,7 +33,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 
-function roomImage(room: Pick<Room, 'room_number' | 'room_type' | 'bed_count' | 'image_url'>) {
+export function roomImage(room: Pick<Room, 'room_number' | 'room_type' | 'bed_count' | 'image_url'>) {
   const roomSpecificImages: Record<string, string> = {
     '101': '/images/rooms/deluxe-king.webp',
     '102': '/images/rooms/deluxe-twin.webp',
@@ -128,10 +128,10 @@ function RoomCard({ room, onSelect }: { room: Room; onSelect: (room: Room) => vo
   );
 }
 
-function RoomSection({ title, subtitle, rooms, onSelect }: { title: string; subtitle: string; rooms: Room[]; onSelect: (room: Room) => void }) {
+function RoomSection({ id, title, subtitle, rooms, onSelect }: { id: string; title: string; subtitle: string; rooms: Room[]; onSelect: (room: Room) => void }) {
   if (!rooms.length) return null;
   return (
-    <section className="mt-10" aria-label={title}>
+    <section id={id} className="mt-10 scroll-mt-28" aria-label={title}>
       <div className="mb-4 flex items-end justify-between gap-4">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight text-navy">{title}</h2>
@@ -172,9 +172,11 @@ export function Rooms() {
   const fullyBookedRooms = query.data?.rooms.filter((room) => room.availability_reason === 'fully_booked') ?? [];
   const unavailableRooms = query.data?.rooms.filter((room) => room.availability_reason === 'unavailable') ?? [];
   const roomSections = [
-    { title: 'Available room categories', subtitle: 'Choose the category that suits your stay. The front desk assigns a specific room before arrival.', rooms: availableRooms },
-    { title: 'Fully booked', subtitle: 'Available rooms are all reserved for your selected dates', rooms: fullyBookedRooms },
-    { title: 'Unavailable', subtitle: 'These room categories are currently unavailable for booking', rooms: unavailableRooms },
+    { id: 'for-two', title: 'For two', subtitle: 'Comfortable rooms for one or two guests.', rooms: availableRooms.filter((room) => room.capacity <= 2) },
+    { id: 'small-groups', title: 'Friends & small families', subtitle: 'More room for three or four guests.', rooms: availableRooms.filter((room) => room.capacity >= 3 && room.capacity <= 4) },
+    { id: 'families', title: 'Families & groups', subtitle: 'Shared stays with space for five or six guests.', rooms: availableRooms.filter((room) => room.capacity >= 5) },
+    { id: 'fully-booked', title: 'Fully booked', subtitle: 'Available rooms are all reserved for your selected dates.', rooms: fullyBookedRooms },
+    { id: 'unavailable', title: 'Unavailable', subtitle: 'These room categories are currently unavailable for booking.', rooms: unavailableRooms },
   ];
 
   function searchRooms(e: FormEvent) {
@@ -300,6 +302,9 @@ export function Rooms() {
 
       <div className="mx-auto max-w-[1100px] px-0">
         <ErrorBox message={query.error} />
+        {!query.loading && availableRooms.length > 0 && <nav className="mt-6 flex flex-wrap gap-2" aria-label="Room categories">
+          {roomSections.filter((section) => section.rooms.length > 0 && !['fully-booked', 'unavailable'].includes(section.id)).map((section) => <a key={section.id} href={`#${section.id}`} className="rounded-lg border border-border bg-white px-4 py-2 text-sm font-medium text-navy transition hover:border-gold hover:bg-surface">{section.title} <span className="ml-1 text-muted">{section.rooms.length}</span></a>)}
+        </nav>}
         {query.loading ? (
           <Loading />
         ) : (

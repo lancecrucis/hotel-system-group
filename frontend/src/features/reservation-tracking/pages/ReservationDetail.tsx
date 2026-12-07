@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { ArrowLeft, Printer, Check, Clock } from 'lucide-react';
+import { ArrowLeft, Printer, Check, Clock, CalendarDays } from 'lucide-react';
 import { useQuery } from '../../../hooks/useQuery';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { api, send } from '../../../services/client';
@@ -173,6 +173,10 @@ export function ReservationDetail() {
   }
   async function rescheduleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (r.hotel && schedule.check_out <= schedule.check_in) {
+      setError('Check-out must be after check-in.');
+      return;
+    }
     const data = Object.fromEntries(new FormData(e.currentTarget));
     setBusy(true);
     setError('');
@@ -197,12 +201,12 @@ export function ReservationDetail() {
       </Link>
       <PageHeader
         title={r.reservation_reference}
-        action={
+        action={staff ?
           <Button size="sm" variant="outline" className="print:hidden" onClick={() => window.print()}>
             <Printer size={17} />
             Print details
           </Button>
-        }
+        : undefined}
       />
       <ErrorBox message={query.error || error} />
       <Success message={success} />
@@ -545,7 +549,7 @@ export function ReservationDetail() {
                     <strong className="block text-sm">Internal statement {invoiceQuery.data.invoice.invoice_number}</strong>
                     <small className="text-xs text-[#5a6578]">Booking record only. Ask the property for its authorized tax invoice.</small>
                   </div>
-                  <Button size="sm" variant="outline" className="print:hidden" onClick={() => {
+                  {staff && <Button size="sm" variant="outline" className="print:hidden" onClick={() => {
                     const rows: [string, string][] = [['Reservation', r.reservation_reference], ['Guest', r.contact_name]];
                     if (r.hotel) rows.push(['Stay', `${dateLabel(r.hotel.check_in)} – ${dateLabel(r.hotel.check_out)}`], ['Room', `${r.hotel.room_type} · ${r.hotel.room_number||'Not assigned'}`]);
                     else rows.push(['Dining date', dateLabel(r.restaurant!.reservation_date)], ['Table', r.restaurant!.table_name ?? 'Unassigned']);
@@ -553,7 +557,7 @@ export function ReservationDetail() {
                     if(r.benefit)rows.push(['POS benefit discount',money(r.benefit.discount_amount)],['Eligible guests',String(r.benefit.eligible_count)],['POS reference',r.benefit.external_reference]);
                     rows.push(['Total', money(r.total_amount)]);
                     printReceipt(r.hotel ? 'Room booking statement' : 'Dining booking statement', rows);
-                  }}>Print statement</Button>
+                  }}>Print statement</Button>}
                 </div>
               </div>
             )}
@@ -590,7 +594,7 @@ export function ReservationDetail() {
                 {refunds.map((f) => (
                   <div key={f.id} className="flex flex-wrap items-center justify-between gap-2">
                     <div><strong className="block">Refund returned · {money(f.refund_amount)}</strong><small>{f.refund_reference} · {f.processed_at ? timestamp(f.processed_at) : 'Recorded'}</small><p>{f.refund_reason}</p></div>
-                    <Button size="sm" variant="outline" className="print:hidden" onClick={() => printReceipt('Refund record', [['Refund reference', f.refund_reference], ['Reservation', r.reservation_reference], ['Guest', r.contact_name], ['Refund date', f.processed_at ? timestamp(f.processed_at) : ''], ['Amount returned', money(f.refund_amount)], ['Reason', f.refund_reason]])}>Print refund record</Button>
+                    {staff && <Button size="sm" variant="outline" className="print:hidden" onClick={() => printReceipt('Refund record', [['Refund reference', f.refund_reference], ['Reservation', r.reservation_reference], ['Guest', r.contact_name], ['Refund date', f.processed_at ? timestamp(f.processed_at) : ''], ['Amount returned', money(f.refund_amount)], ['Reason', f.refund_reason]])}>Print refund record</Button>}
                   </div>
                 ))}
                 {query.data.refund_tickets.map((ticket) => <article key={ticket.id} className="rounded-lg border border-gold/30 bg-cream/50 p-3">
@@ -600,7 +604,7 @@ export function ReservationDetail() {
                   {ticket.status !== 'completed' && ticket.status !== 'declined' && <p className="m-0 text-xs text-muted">Reception will record the return reference when the money is sent. Bank credit times vary.</p>}
                   {ticket.status === 'completed' && <p className="m-0 text-xs text-success">Refund returned. Reference: {ticket.external_reference}</p>}
                   {ticket.status === 'declined' && ticket.review_note && <p className="m-0 text-xs text-danger">{ticket.review_note}</p>}
-                  {ticket.status === 'completed' && <Button size="sm" variant="outline" className="print:hidden mt-2" onClick={() => printReceipt('Refund record', [['Ticket', ticket.ticket_reference], ['Reservation', r.reservation_reference], ['Guest', r.contact_name], ['Refund date', ticket.processed_at ? timestamp(ticket.processed_at) : ''], ['Amount returned', money(ticket.requested_amount)], ['Return reference', ticket.external_reference], ['Reason', ticket.refund_reason]])}>Print refund record</Button>}
+                  {staff && ticket.status === 'completed' && <Button size="sm" variant="outline" className="print:hidden mt-2" onClick={() => printReceipt('Refund record', [['Ticket', ticket.ticket_reference], ['Reservation', r.reservation_reference], ['Guest', r.contact_name], ['Refund date', ticket.processed_at ? timestamp(ticket.processed_at) : ''], ['Amount returned', money(ticket.requested_amount)], ['Return reference', ticket.external_reference], ['Reason', ticket.refund_reason]])}>Print refund record</Button>}
                   {staff && ticket.status === 'requested' && <div className="print:hidden mt-3 flex flex-wrap gap-2"><Button size="sm" variant="secondary" disabled={busy} onClick={() => void updateRefundTicket(ticket.id, 'processing')}>Start processing</Button><Button size="sm" variant="success" disabled={busy} onClick={() => void updateRefundTicket(ticket.id, 'completed')}>Mark refund returned</Button><Button size="sm" variant="destructive" disabled={busy} onClick={() => void updateRefundTicket(ticket.id, 'declined')}>Decline</Button></div>}
                   {staff && ticket.status === 'processing' && <div className="print:hidden mt-3 flex gap-2"><Button size="sm" variant="success" disabled={busy} onClick={() => void updateRefundTicket(ticket.id, 'completed')}>Mark refund returned</Button><Button size="sm" variant="destructive" disabled={busy} onClick={() => void updateRefundTicket(ticket.id, 'declined')}>Decline</Button></div>}
                 </article>)}
@@ -617,34 +621,40 @@ export function ReservationDetail() {
           }}
         >
           <ErrorBox message={error} />
-          <form className="flex flex-col gap-4" onSubmit={rescheduleSubmit}>
-            <p className="mb-1 text-sm leading-relaxed text-[#5a6578]">Choose a new time that is available. The guest is notified of the new room or table schedule.</p>
+          <form className="flex flex-col gap-5" onSubmit={rescheduleSubmit}>
+            <div className="rounded-xl border border-border-soft bg-surface p-4">
+              <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted"><CalendarDays size={15} aria-hidden="true" />Current booking</p>
+              <p className="mt-2 text-sm font-semibold text-navy">{r.hotel ? `${dateLabel(r.hotel.check_in)} – ${dateLabel(r.hotel.check_out)}` : `${dateLabel(r.restaurant!.reservation_date)} at ${timeLabel(r.restaurant!.start_time)}`}</p>
+              <p className="mt-1 text-xs text-muted">{r.hotel ? r.hotel.room_type : `${r.restaurant!.guest_count} guests`}</p>
+            </div>
+            <p className="text-sm leading-relaxed text-muted">Choose the new {r.hotel ? 'stay dates' : 'dining date and time'}. {staff ? 'The guest will be notified when you save.' : 'Your reservation will update when you save.'}</p>
             {r.hotel ? (
               <div className="grid grid-cols-2 gap-3 max-[500px]:grid-cols-1">
-                <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
+                <label className="flex flex-col gap-1.5 text-sm font-semibold text-navy">
                   Check-in
-                  <input className="!rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" type="date" name="check_in" value={schedule.check_in} onChange={(e) => setSchedule({ ...schedule, check_in: e.target.value })} required />
+                  <input className="!min-h-11 !rounded-lg !border-border !bg-white text-sm focus:!border-navy focus:!ring-2 focus:!ring-navy/15" type="date" name="check_in" min={day()} value={schedule.check_in} onChange={(e) => setSchedule({ ...schedule, check_in: e.target.value })} required />
                 </label>
-                <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
+                <label className="flex flex-col gap-1.5 text-sm font-semibold text-navy">
                   Check-out
-                  <input className="!rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" type="date" name="check_out" value={schedule.check_out} onChange={(e) => setSchedule({ ...schedule, check_out: e.target.value })} required />
+                  <input className="!min-h-11 !rounded-lg !border-border !bg-white text-sm focus:!border-navy focus:!ring-2 focus:!ring-navy/15" type="date" name="check_out" min={schedule.check_in || day()} value={schedule.check_out} onChange={(e) => setSchedule({ ...schedule, check_out: e.target.value })} required />
                 </label>
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-3 max-[500px]:grid-cols-1">
-                <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
+                <label className="flex flex-col gap-1.5 text-sm font-semibold text-navy">
                   Dining date
-                  <input className="!rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" type="date" name="reservation_date" value={schedule.reservation_date} onChange={(e) => setSchedule({ ...schedule, reservation_date: e.target.value })} required />
+                  <input className="!min-h-11 !rounded-lg !border-border !bg-white text-sm focus:!border-navy focus:!ring-2 focus:!ring-navy/15" type="date" name="reservation_date" min={day()} value={schedule.reservation_date} onChange={(e) => setSchedule({ ...schedule, reservation_date: e.target.value })} required />
                 </label>
-                <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
+                <label className="flex flex-col gap-1.5 text-sm font-semibold text-navy">
                   Start time
-                  <input className="!rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" type="time" name="start_time" value={schedule.start_time} onChange={(e) => setSchedule({ ...schedule, start_time: e.target.value })} required />
+                  <input className="!min-h-11 !rounded-lg !border-border !bg-white text-sm focus:!border-navy focus:!ring-2 focus:!ring-navy/15" type="time" name="start_time" value={schedule.start_time} onChange={(e) => setSchedule({ ...schedule, start_time: e.target.value })} required />
                 </label>
               </div>
             )}
-            <Button className="w-full" disabled={busy}>
+            {r.hotel && schedule.check_in && schedule.check_out && schedule.check_out <= schedule.check_in && <p className="text-sm text-danger">Check-out must be after check-in.</p>}
+            <div className="flex flex-wrap justify-end gap-2 border-t border-border-soft pt-4"><Button type="button" variant="outline" disabled={busy} onClick={() => setRescheduling(false)}>Cancel</Button><Button disabled={busy || Boolean(r.hotel && schedule.check_in && schedule.check_out && schedule.check_out <= schedule.check_in)}>
               {busy ? 'Saving new schedule…' : 'Save new schedule'}
-            </Button>
+            </Button></div>
           </form>
         </Modal>
       )}

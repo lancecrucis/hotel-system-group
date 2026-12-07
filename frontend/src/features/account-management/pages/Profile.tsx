@@ -53,7 +53,7 @@ export function Profile() {
     try {
       const result = await api<{ user: UserModel }>(
         '/auth/profile',
-        send('PATCH', { ...d, date_of_birth: d.date_of_birth || null }),
+        send('PATCH', { ...d, date_of_birth: user?.role === 'customer' ? d.date_of_birth || null : user?.date_of_birth ?? null }),
       );
       setUser(result.user);
       setMessage('Profile saved.');
@@ -125,45 +125,46 @@ export function Profile() {
 
   if (!user) return null;
 
+  const isStaff = user.role !== 'customer';
   const initials = `${user.first_name.charAt(0)}${user.last_name.charAt(0)}`.toUpperCase();
   const accountId = user.id.replace(/-/g, '').slice(0, 8).toUpperCase();
 
   return (
     <>
-      <PageHeader title="Profile" />
+      <PageHeader title={isStaff ? 'Staff profile' : 'Profile'} />
       <div className="mx-auto flex max-w-[860px] flex-col gap-6">
         <ErrorBox message={error} />
         <Success message={message} />
 
         {/* Account card */}
         <section className="overflow-hidden rounded-2xl border border-border-soft bg-white shadow-[0_10px_28px_rgba(30,45,74,0.06)]">
-          <div className="flex items-center gap-5 bg-navy px-6 py-6 text-cream max-[500px]:flex-col max-[500px]:items-start max-[500px]:px-4">
+          <div className={`flex items-center gap-5 px-6 py-6 max-[500px]:flex-col max-[500px]:items-start max-[500px]:px-4 ${isStaff ? 'bg-white text-navy' : 'bg-navy text-cream'}`}>
             <div className="relative shrink-0">
               {user.profile_image ? (
                 <img
-                  className="h-20 w-20 rounded-full border-2 border-gold object-cover"
+                  className={`h-20 w-20 rounded-full object-cover ${isStaff ? 'border border-border' : 'border-2 border-gold'}`}
                   src={user.profile_image}
                   alt=""
                 />
               ) : (
-                <div className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-gold bg-navy-mid text-2xl font-semibold text-gold-soft">
+                <div className={`flex h-20 w-20 items-center justify-center rounded-full text-2xl font-semibold ${isStaff ? 'border border-border bg-cream text-navy' : 'border-2 border-gold bg-navy-mid text-gold-soft'}`}>
                   {initials}
                 </div>
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <p className={`${SECTION_LABEL} !text-gold-soft`}>{roleLabel(user.role)}</p>
-              <h2 className="mt-1 truncate text-2xl font-semibold text-white">
+              <p className={isStaff ? 'text-sm font-medium text-muted' : `${SECTION_LABEL} !text-gold-soft`}>{roleLabel(user.role)}</p>
+              <h2 className={`mt-1 truncate text-2xl font-semibold ${isStaff ? 'text-navy' : 'text-white'}`}>
                 {user.first_name} {user.last_name}
               </h2>
-              <p className="mt-1 flex items-center gap-1.5 truncate text-sm text-cream/80">
+              <p className={`mt-1 flex items-center gap-1.5 truncate text-sm ${isStaff ? 'text-muted' : 'text-cream/80'}`}>
                 <Mail size={14} aria-hidden="true" />
                 {user.email}
               </p>
             </div>
-            <div className="shrink-0 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-right max-[500px]:text-left">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-gold-soft">Member ID</p>
-              <p className="mt-0.5 font-mono text-sm text-white">{accountId}</p>
+            <div className={`shrink-0 rounded-lg border px-3 py-2 text-right max-[500px]:text-left ${isStaff ? 'border-border-soft bg-surface' : 'border-white/15 bg-white/5'}`}>
+              <p className={`text-[10px] font-semibold uppercase tracking-[0.12em] ${isStaff ? 'text-muted' : 'text-gold-soft'}`}>{isStaff ? 'Staff account ID' : 'Member ID'}</p>
+              <p className={`mt-0.5 font-mono text-sm ${isStaff ? 'text-navy' : 'text-white'}`}>{accountId}</p>
             </div>
           </div>
 
@@ -173,6 +174,11 @@ export function Profile() {
               JPG, PNG, or WebP · max 12 MB · square works best
             </div>
             <div className="flex flex-wrap gap-2">
+              {isStaff && (
+                <Button asChild variant="outline">
+                  <Link to="/forgot-password"><KeyRound size={15} aria-hidden="true" />Reset password</Link>
+                </Button>
+              )}
               <input
                 ref={photoInput}
                 className="sr-only"
@@ -204,8 +210,8 @@ export function Profile() {
           </div>
         </section>
 
-        {/* Details form */}
-        <section className="rounded-2xl border border-border-soft bg-white p-6 shadow-[0_10px_28px_rgba(30,45,74,0.06)] max-[500px]:p-4">
+        {/* Guest details form */}
+        {!isStaff && <section className="rounded-2xl border border-border-soft bg-white p-6 shadow-[0_10px_28px_rgba(30,45,74,0.06)] max-[500px]:p-4">
           <div className="mb-5 flex items-center gap-2">
             <User size={16} className="text-gold" aria-hidden="true" />
             <h3 className="m-0 text-lg font-semibold text-navy">Personal details</h3>
@@ -267,9 +273,7 @@ export function Profile() {
                 disabled
                 readOnly
               />
-              <span className="text-xs font-normal text-muted">
-                Contact the front desk to change your email.
-              </span>
+              <span className="text-xs font-normal text-muted">Contact the front desk to change your email.</span>
             </label>
             <div className="col-span-full mt-1 flex flex-wrap items-center gap-3 max-[560px]:col-span-auto">
               <Button disabled={busy}>
@@ -281,8 +285,8 @@ export function Profile() {
               </Button>
             </div>
           </form>
-        </section>
-        <section className="rounded-2xl border border-border-soft bg-white p-6 shadow-[0_10px_28px_rgba(30,45,74,0.06)] max-[500px]:p-4">
+        </section>}
+        {!isStaff && <section className="rounded-2xl border border-border-soft bg-white p-6 shadow-[0_10px_28px_rgba(30,45,74,0.06)] max-[500px]:p-4">
           <h3 className="mb-2 text-lg font-semibold text-navy">Your data requests</h3>
           <p className="mb-4 text-sm text-muted">Request access, a correction, erasure review, or an objection to processing. An erasure request is reviewed against booking and record-keeping duties; it does not instantly delete transaction history. Do not enter ID numbers or medical details here.</p>
           <form className="grid gap-3" onSubmit={submitPrivacy}>
@@ -297,7 +301,7 @@ export function Profile() {
               <p className="mt-2">{item.details}</p>{item.response_note&&<p className="mt-2 rounded-lg bg-surface p-3"><strong>Response:</strong> {item.response_note}</p>}
             </li>)}</ul>:<p className="text-sm text-muted">No requests yet.</p>}
           </div>
-        </section>
+        </section>}
       </div>
     </>
   );

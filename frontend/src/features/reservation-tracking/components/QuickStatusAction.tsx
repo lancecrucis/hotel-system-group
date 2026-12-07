@@ -21,6 +21,7 @@ export function QuickStatusAction({
   const action = primaryAction(reservation.reservation_type, reservation.status, user!.role);
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
+  const [earlyNoteRequired, setEarlyNoteRequired] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   if (!action) return null;
@@ -36,7 +37,9 @@ export function QuickStatusAction({
       setOpen(false);
       onDone();
     } catch (err) {
-      setError((err as Error).message);
+      const message = (err as Error).message;
+      if (action === 'checked_in' && message.includes('early check-in approval note')) setEarlyNoteRequired(true);
+      setError(message);
     } finally {
       setBusy(false);
     }
@@ -51,6 +54,7 @@ export function QuickStatusAction({
         onClick={() => {
           setError('');
           setNote('');
+          setEarlyNoteRequired(false);
           setOpen(true);
         }}
       >
@@ -75,12 +79,12 @@ export function QuickStatusAction({
                 : `Change ${reservation.reservation_reference} to ${label(action).toLowerCase()}?`}
               The guest will see this update on their booking.
             </p>
-            <label className="text-sm font-semibold text-[#5a6578]">
-              {action === 'cancelled' ? 'Cancellation reason' : 'Note (optional)'}
+            {(action === 'cancelled' || earlyNoteRequired) && <label className="text-sm font-semibold text-[#5a6578]">
+              {earlyNoteRequired ? 'Early check-in approval note' : 'Cancellation reason'}
               <textarea
                 className="mt-1.5 w-full rounded-lg border border-[#d4c4b0] bg-white px-3 py-2 text-sm text-[#1e2d4a] focus:border-[#5a6578] focus:outline-none focus:ring-2 focus:ring-[#5a6578]/15"
                 name="reason"
-                required={action === 'cancelled'}
+                required
                 maxLength={1000}
                 rows={3}
                 value={note}
@@ -91,7 +95,7 @@ export function QuickStatusAction({
                     : 'Add a note for the guest record'
                 }
               />
-            </label>
+            </label>}
             <Button
               className="w-full"
               disabled={busy}

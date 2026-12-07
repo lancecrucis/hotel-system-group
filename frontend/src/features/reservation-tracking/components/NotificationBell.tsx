@@ -1,7 +1,8 @@
 import { Button } from '@/components/ui/button';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Check, X } from 'lucide-react';
+import { Bell } from 'lucide-react';
+import { useAuth } from '../../../app/providers/AuthContext';
 import { useQuery } from '../../../hooks/useQuery';
 import { api, send } from '../../../services/client';
 import type { Notice } from '../../../types/models';
@@ -33,6 +34,7 @@ const ACTION_TITLES = new Set([
 ]);
 
 export function NotificationBell() {
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
@@ -85,7 +87,7 @@ export function NotificationBell() {
           type="button"
           size="icon"
           variant="ghost"
-          className="relative text-navy hover:bg-cream hover:text-navy"
+          className={user?.role === 'customer' ? 'relative text-cream hover:bg-white/10 hover:text-white' : 'relative text-navy hover:bg-cream hover:text-navy'}
           aria-label={unreadCount ? `${unreadCount} unread notifications` : 'Notifications'}
           title="Notifications"
         >
@@ -160,31 +162,6 @@ export function NotificationBell() {
                       {ageLabel(n.created_at)}
                     </span>
                   </Button>
-                  <span className="flex shrink-0 gap-1">
-                    {!n.is_read && (
-                      <Button
-                        type="button"
-                        size="iconSm"
-                        variant="outline"
-                        aria-label="Mark as read"
-                        title="Mark as read"
-                        onClick={() => void readOne(n.id)}
-                      >
-                        <Check size={13} />
-                      </Button>
-                    )}
-                    <Button
-                      type="button"
-                      size="iconSm"
-                      variant="outline"
-                      className="text-muted"
-                      aria-label="Dismiss"
-                      title="Dismiss"
-                      onClick={() => void readOne(n.id)}
-                    >
-                      <X size={13} />
-                    </Button>
-                  </span>
                 </div>
               </li>
             ))}

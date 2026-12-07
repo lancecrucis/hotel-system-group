@@ -2,7 +2,7 @@ import { PrivacyNotice } from '../../hotel-reservations/components/ContactFields
 import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Eye, EyeOff, Mail, LockKeyhole } from 'lucide-react';
 import { api, send, resetSessionTo } from '../../../services/client';
 import type { User } from '../../../types/models';
@@ -33,24 +33,7 @@ function PasswordStrength({ password }: { password: string }) {
   );
 }
 
-const STAFF_ONLY_PATH = /^\/(overview|walk-in|manage|staff|admin)(\/|$)/;
-
-/** Guests never inherit a prior staff `from` after logout; staff still return to it when allowed. */
-function postLoginPath(role: string, from: unknown): string {
-  // Admin always lands on the command panel unless returning inside /admin.
-  if (role === 'admin') {
-    if (typeof from === 'string' && from.startsWith('/admin')) return from;
-    return '/admin';
-  }
-  const home = role === 'customer' ? '/rooms' : '/overview';
-  if (typeof from !== 'string' || !/^\/(rooms|dining|payment|reservations|profile|overview|walk-in|staff|admin)([/?]|$)/.test(from) || from.includes('\\')) return home;
-  if (role === 'customer' && (STAFF_ONLY_PATH.test(from) || from.startsWith('/admin'))) return home;
-  if (from.startsWith('/admin')) return home;
-  return from;
-}
-
 export function AuthPage({ register = false }: { register?: boolean }) {
-  const location = useLocation();
   const [error, setError] = useState(''),
     [success, setSuccess] = useState(''),
     [verificationLink, setVerificationLink] = useState(''),
@@ -101,9 +84,8 @@ export function AuthPage({ register = false }: { register?: boolean }) {
         setVerificationLink(result.verify_link ?? '');
       } else if (result.user) {
         // Full reload: drop any prior session state before the new role's UI mounts.
-        const destination = postLoginPath(result.user.role, location.state?.from ?? localStorage.getItem('booking-return'));
         localStorage.removeItem('booking-return');
-        resetSessionTo(destination);
+        resetSessionTo(result.user.role === 'admin' ? '/admin' : result.user.role === 'customer' ? '/rooms' : '/overview');
       }
     } catch (e) {
       setError((e as Error).message);

@@ -17,6 +17,7 @@ import { Badge, Empty, ErrorBox, Modal } from '../../../components/ui/common';
 import { api, send } from '../../../services/client';
 import { dateLabel, money } from '../../../utils/format';
 import type { HistoryStageId } from './ReservationStatusHistory';
+import { roomImage } from '../../hotel-reservations/pages/Rooms';
 
 function displayTime(value: string) {
   const [hours, minutes] = value.split(':').map(Number);
@@ -144,10 +145,10 @@ export function MyReservationCards({
                   location_category: reservation.restaurant!.location_category,
                 })
               : 'Table to be assigned';
-          const image = hotel
-            ? reservation.hotel?.image_url || '/images/landing/hero-800.webp'
+          const fallbackImage = hotel
+            ? roomImage({ room_number: '', room_type: reservation.hotel!.room_type, bed_count: 1, image_url: '' })
             : '/images/landing/dining-1280.jpg';
-          const fallbackImage = hotel ? '/images/landing/hero-800.webp' : '/images/landing/dining-1280.jpg';
+          const image = hotel ? reservation.hotel?.image_url || fallbackImage : fallbackImage;
           const payment = paymentSummary(reservation);
           const cancellable = ['pending', 'confirmed'].includes(reservation.status);
 

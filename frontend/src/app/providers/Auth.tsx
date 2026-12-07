@@ -20,6 +20,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setUser(null);
       // Hard reset so the next login starts from a clean SPA.
+      localStorage.removeItem('booking-return');
       resetSessionTo('/login');
     }
   }

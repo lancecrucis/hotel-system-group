@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CreditCard, Search, Undo2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Undo2 } from 'lucide-react';
 import { useQuery } from '../../../hooks/useQuery';
-import { ErrorBox, Loading, Empty } from '../../../components/ui/common';
-import { SECTION_LABEL, PANEL } from '../../../lib/ui';
+import { ErrorBox, Loading, Empty, Modal } from '../../../components/ui/common';
+import type { Invoice } from '../../../types/models';
+import { printReceipt } from '../../../utils/print';
+import { PANEL } from '../../../lib/ui';
 import { dateLabel, money } from '../../../utils/format';
 
 interface TransactionRow {
@@ -28,12 +31,57 @@ const methodLabel: Record<string, string> = {
   online: 'Online',
 };
 
+function TransactionDetails({ transaction, onClose }: { transaction: TransactionRow; onClose: () => void }) {
+  const invoice = useQuery<{ invoice: Invoice | null }>(`/reservations/${transaction.reservation_id}/invoice`);
+  const details: [string, string][] = [
+    ['Payment reference', transaction.transaction_reference],
+    ['Reservation', transaction.reservation_reference],
+    ['Guest', transaction.contact_name],
+    ['Date', transaction.paid_at ? dateLabel(transaction.paid_at.slice(0, 10)) : '—'],
+    ['Method', methodLabel[transaction.payment_method] ?? transaction.payment_method],
+    ['Amount received', money(transaction.amount)],
+    ['Refunded', money(transaction.refunded_amount || 0)],
+    ['Status', transaction.payment_status.replaceAll('_', ' ')],
+  ];
+  return <Modal title="Payment details" onClose={onClose}>
+    <dl className="divide-y divide-border-soft">{details.map(([name, value]) =>
+      <div key={name} className="flex justify-between gap-4 py-2.5 text-sm"><dt className="text-muted">{name}</dt><dd className="m-0 text-right font-medium text-navy">{value}</dd></div>
+    )}</dl>
+    <div className="mt-5 border-t border-border-soft pt-4">
+      <h3 className="m-0 text-base font-semibold text-navy">Internal booking statement</h3>
+      {invoice.loading ? <Loading /> : invoice.error ? <ErrorBox message={invoice.error} /> : invoice.data?.invoice ? <>
+        <p className="mt-1 text-xs text-muted">{invoice.data.invoice.invoice_number} · Booking record only. Ask the property for its authorized tax invoice.</p>
+        <dl className="mt-3 divide-y divide-border-soft">{[
+          ['Subtotal', invoice.data.invoice.subtotal_amount],
+          ['Tax', invoice.data.invoice.tax_amount],
+          ['Service fee', invoice.data.invoice.service_fee_amount],
+          ['Reservation total', invoice.data.invoice.total_amount],
+        ].map(([name, amount]) => <div key={name} className="flex justify-between gap-4 py-2 text-sm"><dt className="text-muted">{name}</dt><dd className="m-0 font-medium tabular-nums text-navy">{money(amount)}</dd></div>)}</dl>
+      </> : <p className="mt-2 text-sm text-muted">No internal statement is available for this reservation.</p>}
+    </div>
+    <div className="mt-5 flex flex-wrap gap-2">
+      <Button type="button" size="sm" variant="outline" onClick={() => printReceipt('Payment record', details)}>Print payment record</Button>
+      {invoice.data?.invoice && <Button type="button" size="sm" variant="outline" onClick={() => printReceipt('Internal booking statement', [
+        ['Statement', invoice.data!.invoice!.invoice_number],
+        ['Reservation', transaction.reservation_reference],
+        ['Guest', transaction.contact_name],
+        ['Subtotal', money(invoice.data!.invoice!.subtotal_amount)],
+        ['Tax', money(invoice.data!.invoice!.tax_amount)],
+        ['Service fee', money(invoice.data!.invoice!.service_fee_amount)],
+        ['Total', money(invoice.data!.invoice!.total_amount)],
+      ])}>Print statement</Button>}
+      <Button asChild size="sm"><Link to={`/reservations/${transaction.reservation_id}`}>Open reservation</Link></Button>
+    </div>
+  </Modal>;
+}
+
 /**
  * Payment log for this desk — record full payments from the reservation detail page.
  */
 export function StaffTransactions() {
   const query = useQuery<{ transactions: TransactionRow[] }>('/transactions');
   const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState<TransactionRow | null>(null);
 
   const rows = useMemo(() => {
     const list = query.data?.transactions ?? [];
@@ -48,23 +96,27 @@ export function StaffTransactions() {
   }, [query.data, search]);
 
   const total = rows.reduce((sum, t) => sum + Number(t.amount) - Number(t.refunded_amount || 0), 0);
+  const summary = [
+    { label: 'Payments shown', value: rows.length },
+    { label: 'Net amount shown', value: money(total) },
+    { label: 'With refunds', value: rows.filter((t) => Number(t.refunded_amount) > 0).length },
+  ];
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-5">
         <div>
-          <p className={SECTION_LABEL}>Money</p>
-          <h1 className="mb-2 mt-2 text-[32px] font-semibold tracking-tight text-navy">
+          <h1 className="mb-2 mt-0 text-[32px] font-semibold tracking-tight text-navy">
             Transactions
           </h1>
           <p className="m-0 max-w-[520px] text-sm text-muted">
             Recorded payments for this desk. Open a reservation to record new payments or refunds.
           </p>
         </div>
-        <label className="flex min-h-11 w-full max-w-[300px] items-center gap-2 rounded-lg border border-border bg-white px-3">
-          <Search size={15} className="text-muted" aria-hidden="true" />
+        <label className="flex w-full flex-col gap-1.5 text-sm font-medium text-muted sm:max-w-[300px]">
+          Search transactions
           <input
-            className="min-h-9 w-full border-0 bg-transparent text-sm text-navy outline-none"
+            className="min-h-11 w-full rounded-lg border border-border bg-white px-3 text-sm text-navy focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
             placeholder="Reference or guest"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -75,21 +127,11 @@ export function StaffTransactions() {
 
       <ErrorBox message={query.error} />
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-        <span className="rounded-2xl border border-border-soft bg-white p-5 shadow-[0_10px_28px_rgba(30,45,74,0.06)]">
-          <span className="block text-xs font-semibold text-muted">Payments listed</span>
-          <strong className="mt-2 block text-[28px] font-normal text-navy">{rows.length}</strong>
-        </span>
-        <span className="rounded-2xl border border-border-soft bg-white p-5 shadow-[0_10px_28px_rgba(30,45,74,0.06)]">
-          <span className="block text-xs font-semibold text-muted">Net total</span>
-          <strong className="mt-2 block text-[28px] font-normal text-navy">{money(total)}</strong>
-        </span>
-        <span className="rounded-2xl border border-border-soft bg-white p-5 shadow-[0_10px_28px_rgba(30,45,74,0.06)]">
-          <span className="block text-xs font-semibold text-muted">With refunds</span>
-          <strong className="mt-2 block text-[28px] font-normal text-navy">
-            {rows.filter((t) => Number(t.refunded_amount) > 0).length}
-          </strong>
-        </span>
+      <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border-soft bg-white sm:grid-cols-3" aria-label="Transaction summary">
+        {summary.map((item) => <div key={item.label} className="border-b border-border-soft px-5 py-4 last:border-b-0 sm:border-b-0 sm:border-r sm:last:border-r-0">
+          <span className="block text-xs font-medium text-muted">{item.label}</span>
+          <strong className="mt-2 block text-2xl font-semibold tabular-nums text-navy">{item.value}</strong>
+        </div>)}
       </div>
 
       <div className={PANEL}>
@@ -103,15 +145,16 @@ export function StaffTransactions() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[780px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[900px] border-collapse text-left text-sm">
               <thead>
                 <tr className="bg-surface">
-                  {['Reference', 'Reservation', 'Guest', 'Method', 'Amount', 'Status'].map((h) => (
+                  {['Reference', 'Reservation', 'Guest', 'Method', 'Amount', 'Status', ''].map((h, index) => (
                     <th
-                      key={h}
-                      className="border-b border-border-soft px-5 py-3 text-xs font-semibold uppercase tracking-wide text-muted"
+                      key={h || index}
+                      className={`border-b border-border-soft px-5 py-3 text-xs font-semibold text-muted ${h === 'Amount' ? 'text-right' : ''}`}
                     >
                       {h}
+                      {!h && <span className="sr-only">Details</span>}
                     </th>
                   ))}
                 </tr>
@@ -120,8 +163,7 @@ export function StaffTransactions() {
                 {rows.map((t) => (
                   <tr key={t.id} className="border-b border-border-soft last:border-b-0">
                     <td className="px-5 py-4">
-                      <span className="flex items-center gap-2 font-mono text-xs font-semibold text-navy">
-                        <CreditCard size={14} className="text-gold" aria-hidden="true" />
+                      <span className="block text-xs font-semibold text-navy">
                         {t.transaction_reference}
                       </span>
                       <span className="mt-1 block text-[11px] text-muted">
@@ -143,10 +185,10 @@ export function StaffTransactions() {
                     <td className="px-5 py-4 text-muted">
                       {methodLabel[t.payment_method] ?? t.payment_method}
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-5 py-4 text-right tabular-nums">
                       <span className="font-semibold text-navy">{money(t.amount)}</span>
                       {Number(t.refunded_amount) > 0 && (
-                        <span className="mt-0.5 flex items-center gap-1 text-[11px] text-danger">
+                        <span className="mt-0.5 flex items-center justify-end gap-1 text-[11px] text-danger">
                           <Undo2 size={11} /> −{money(t.refunded_amount)}
                         </span>
                       )}
@@ -164,6 +206,7 @@ export function StaffTransactions() {
                         {t.payment_status?.replaceAll('_', ' ') || 'paid'}
                       </span>
                     </td>
+                    <td className="px-5 py-4 text-right"><Button type="button" size="sm" variant="outline" onClick={() => setSelected(t)}>Details</Button></td>
                   </tr>
                 ))}
               </tbody>
@@ -171,6 +214,7 @@ export function StaffTransactions() {
           </div>
         )}
       </div>
+      {selected && <TransactionDetails transaction={selected} onClose={() => setSelected(null)} />}
     </div>
   );
 }
