@@ -7,7 +7,7 @@ dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)), qui
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  CLIENT_ORIGIN: z.url().default('http://localhost:5173'),
+  CLIENT_ORIGIN: z.url().default('https://localhost:5173'),
   PGHOST: z.string().min(1),
   PGPORT: z.coerce.number().int().min(1).max(65535),
   PGDATABASE: z.string().min(1),
