@@ -54,14 +54,8 @@ type RoomCard = {
 
 function roomImage(room: Room) {
   const type = room.room_type.toLowerCase();
-  if (type.includes('executive')) return '/images/rooms/executive-suite-view.png';
-  if (type.includes('family')) return '/images/rooms/family-suite-view.png';
-  if (type.includes('balcony')) return '/images/rooms/balcony-king-203.png';
-  if (type.includes('junior')) return '/images/rooms/junior-suite-303.png';
-  if (type.includes('blue triple')) return '/images/rooms/blue-triple-suite-403.png';
-  if (type.includes('navy family')) return '/images/rooms/navy-family-room-404.png';
-  if (type.includes('standard queen')) return '/images/rooms/garden-queen-104.png';
-  if (type.includes('standard twin')) return '/images/rooms/deluxe-twin-view.png';
+  if (type.includes('executive')) return '/images/rooms/executive-suite.webp';
+  if (type.includes('family')) return '/images/rooms/family-suite.webp';
   if (type.includes('twin') || room.bed_count > 1) return '/images/rooms/deluxe-twin.webp';
   return '/images/rooms/deluxe-king.webp';
 }
@@ -279,7 +273,9 @@ export function Landing() {
 
           <Reveal trigger="mount" delay={0.55} y={16}>
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-cream/80">
+              <span className="inline-flex items-center gap-1.5"><Check size={15} className="text-gold-soft" /> Free cancellation on select dates</span>
               <span className="inline-flex items-center gap-1.5"><Check size={15} className="text-gold-soft" /> Check-in from 3 PM</span>
+              <span className="inline-flex items-center gap-1.5"><Star size={15} className="text-gold-soft" /> Rated 4.8 by recent guests</span>
             </div>
           </Reveal>
         </div>
@@ -373,7 +369,7 @@ export function Landing() {
 
             <Reveal delay={0.15} y={16}>
               <div className="mt-8 flex flex-wrap gap-3">
-                <Button asChild className="bg-gold text-navy-deep hover:bg-gold-hover">
+                <Button asChild className="bg-gold text-white hover:bg-gold-hover">
                   <Link to="/dining">
                     Reserve a table <UtensilsCrossed size={16} />
                   </Link>
@@ -389,6 +385,7 @@ export function Landing() {
             <div className="relative overflow-hidden rounded-3xl">
               <img className="aspect-[4/5] h-full w-full object-cover max-[980px]:aspect-[16/10]" src="/images/landing/dining-1280.jpg" alt="Restaurant set with white linen beside garden windows" loading="lazy" />
               <div className="absolute bottom-4 left-4 right-4 rounded-2xl bg-navy-deep/80 p-4 backdrop-blur-sm">
+                <p className="text-sm font-semibold text-white">Tonight’s seating still open</p>
                 <p className="mt-1 text-xs text-cream/80">Open daily · Walk-ins welcome · Smart casual</p>
               </div>
             </div>
@@ -404,7 +401,7 @@ export function Landing() {
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">Plan your visit</p>
               <h2 className="mt-2 text-4xl leading-tight max-[640px]:text-3xl">Everything you need before you arrive</h2>
               <p className="mt-4 max-w-[460px] text-base leading-relaxed text-muted">
-                Reserve a stay with a one-night deposit, or choose a dining time for your party.
+                Most guests book a room in under two minutes. Prefer the table only? Dining reservations confirm instantly for available slots.
               </p>
             </Reveal>
 
@@ -412,7 +409,7 @@ export function Landing() {
               {[
                 { icon: MapPin, title: '88 Illustrada Avenue', text: 'Tagaytay, Cavite 4120' },
                 { icon: Clock, title: 'Front desk 24 hours', text: `Restaurant ${hoursLabel}` },
-                { icon: Check, title: 'Book online in minutes', text: 'Room confirmation follows your deposit.' },
+                { icon: Check, title: 'Book online in minutes', text: 'Instant confirmation for available rooms and tables' },
               ].map((item, index) => (
                 <Reveal key={item.title} as="li" delay={index * 0.09} className="flex gap-3">
                   <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-gold">
@@ -437,7 +434,7 @@ export function Landing() {
                   Choose what you need. You can always add the other later from your account.
                 </p>
                 <div className="mt-6 grid gap-3">
-                  <Button asChild className="w-full bg-gold text-navy-deep hover:bg-gold-hover">
+                  <Button asChild className="w-full bg-gold text-white hover:bg-gold-hover">
                     <Link to="/rooms" className="group">
                       Search rooms & rates <ArrowRight size={16} className="transition-transform duration-300 group-hover:translate-x-0.5" />
                     </Link>

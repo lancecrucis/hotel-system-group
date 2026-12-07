@@ -109,23 +109,21 @@ export function StaffLayout() {
 
   const sidebar = (
     <div className="flex h-full flex-col bg-navy-deep text-cream">
-      <div className="flex items-center gap-3 border-b border-white/10 px-5 py-5">
-        <Link to="/overview" className="flex min-w-0 items-center gap-2 no-underline">
+      <div className="border-b border-white/10 px-5 py-5">
+        <Link to="/overview" className="inline-flex min-w-0 items-center rounded-md no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-soft">
           <img
             className="block w-[132px] max-w-full"
             src="/images/login%20elements/logo%20title%20white%20navbar.png"
             alt="La Illustrada"
           />
         </Link>
+        <p className="mb-0 mt-3 text-xs font-medium text-cream/70">{deskLabel(role)}</p>
       </div>
-      <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Staff">
-        <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-gold-soft">
-          {deskLabel(role)}
-        </p>
-        <div className="space-y-5">
+      <nav className="flex-1 overflow-y-auto px-3 py-5" aria-label="Staff navigation">
+        <div className="space-y-6">
           {sections.map((section) => (
             <section key={section.label} aria-label={section.label}>
-              <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-cream/45">
+              <p className="mb-2 px-3 text-xs font-medium text-cream/65">
                 {section.label}
               </p>
               <ul className="m-0 list-none space-y-1 p-0">
@@ -136,14 +134,14 @@ export function StaffLayout() {
                       end={item.end}
                       className={({ isActive }) =>
                         cn(
-                          'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium no-underline transition-colors',
+                          'flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2.5 text-sm no-underline transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-soft',
                           isActive
-                            ? 'bg-navy-mid text-white'
-                            : 'text-cream/75 hover:bg-white/5 hover:text-white',
+                            ? 'border-white/20 bg-white/10 font-semibold text-white'
+                            : 'border-transparent font-medium text-cream/80 hover:bg-white/5 hover:text-white',
                         )
                       }
                     >
-                      <item.icon size={17} aria-hidden="true" />
+                      <item.icon size={18} aria-hidden="true" />
                       {item.label}
                     </NavLink>
                   </li>
@@ -154,32 +152,11 @@ export function StaffLayout() {
         </div>
       </nav>
       <div className="border-t border-white/10 px-4 py-4">
-        {/* Profile is available from the top navbar. */}
-        {/*
-          {user.profile_image ? (
-            <img
-              className="h-9 w-9 shrink-0 rounded-full border border-gold object-cover"
-              src={user.profile_image}
-              alt=""
-            />
-          ) : (
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-gold bg-navy-mid text-xs font-semibold text-gold-soft">
-              {user.first_name.charAt(0)}
-              {user.last_name.charAt(0)}
-            </span>
-          )}
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-semibold text-white">
-              {user.first_name} {user.last_name}
-            </span>
-            <span className="block truncate text-[11px] text-cream/60">{user.email}</span>
-          </span>
-        */}
         <Button
           type="button"
           size="sm"
           variant="inverse"
-          className="w-full"
+          className="min-h-11 w-full justify-start px-3"
           onClick={() => {
             void logout().catch((e) => setError(e.message));
           }}

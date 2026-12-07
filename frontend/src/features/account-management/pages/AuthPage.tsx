@@ -59,7 +59,8 @@ export function AuthPage({ register = false }: { register?: boolean }) {
     [password, setPassword] = useState(''),
     [confirm, setConfirm] = useState(''),
     [showPassword, setShowPassword] = useState(false),
-    [remember, setRemember] = useState(true);
+    [remember, setRemember] = useState(true),
+    [demoOpen, setDemoOpen] = useState(false);
 
   function updateEmail(value: string) {
     setEmail(value);
@@ -116,7 +117,16 @@ export function AuthPage({ register = false }: { register?: boolean }) {
       <>
         <div className={`${register ? 'mb-3' : 'mb-2'} text-center`}>
 
+          <img className={`mx-auto block ${register ? 'w-[68px]' : 'w-[76px]'}`}
+          src="/images/login%20elements/logo%20girl%20image.png"
+          alt="" />
+
+          <img className="mx-auto block w-[min(100%,280px)]"
+          src="/images/login%20elements/logo%20title%20page.png"
+          alt="La Illustrada Hotel" />
+
           {register ? <h1 className="mt-1 font-sans text-[19px] font-normal uppercase tracking-[.04em] text-[#1e2d4a]">Create your account</h1> : <>
+            <div className="mt-1 flex items-center justify-center gap-2 font-sans text-base text-[#1e2d4a]"><i className="h-px w-10 bg-border" />HOTEL<i className="h-px w-10 bg-border" /></div>
             <h1 className="mt-1 font-sans text-[27px] font-normal leading-tight text-[#1e2d4a]">Welcome back</h1>
             <p className="mt-2 font-sans text-xs text-[#5a6578]">Sign in to manage stays, dining, and bookings.</p>
           </>}
@@ -157,6 +167,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                 </label>
               </div>
             )}
+            {register && <label className="flex flex-col gap-[7px] font-sans text-sm text-[#1e2d4a]">Date of birth<input className="!min-h-[44px] !rounded-lg !border !border-[#d4c4b0] !bg-white !px-4 !py-2 !font-sans !text-sm" type="date" name="date_of_birth" /></label>}
             <label className={`flex flex-col ${register ? 'gap-[5px]' : 'gap-2'} font-sans ${register ? 'text-sm' : 'text-base'} font-normal text-[#1e2d4a]`}>
               Email address
               <div className="flex h-11 min-w-0 items-center overflow-hidden rounded-lg border border-[#d4c4b0] bg-white text-[#b08d57]"><Mail className="ml-3 shrink-0" size={18} /><input
@@ -242,6 +253,45 @@ export function AuthPage({ register = false }: { register?: boolean }) {
               {busy ? (register ? 'Creating account…' : 'Logging in…') : register ? 'Create account' : 'Login'}
             </Button>
           </form>
+        )}
+        {!register && !success && (
+          <div className="fixed bottom-4 right-4 z-10 font-sans max-[600px]:bottom-3 max-[600px]:right-3">
+            {demoOpen && (
+              <div className="absolute bottom-14 right-0 grid w-40 gap-1 border border-[#d4c4b0] bg-white p-2 shadow-[0_12px_28px_rgba(30,45,74,.16)]" role="menu" aria-label="Choose a demo account">
+                <span className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[.12em] text-[#8c8174]">Demo account</span>
+                {(['guest', 'hotel', 'restaurant', 'admin'] as const).map((role) => (
+                  <Button
+                    key={role}
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="min-h-8 justify-start rounded px-2 text-left text-navy"
+                    role="menuitem"
+                    onClick={() => {
+                      setEmail(`${role}@example.com`);
+                      setPassword('Prototype123!');
+                      setError('');
+                      setDemoOpen(false);
+                    }}
+                  >
+                    {role === 'guest' ? 'Guest' : role === 'hotel' ? 'Hotel desk' : role === 'restaurant' ? 'Restaurant desk' : 'Admin'}
+                  </Button>
+                ))}
+              </div>
+            )}
+            <Button
+              type="button"
+              size="icon"
+              variant="outline"
+              className="rounded-full bg-white/80 text-[11px] font-semibold text-[#6f665d] shadow-[0_8px_20px_rgba(30,45,74,.12)] hover:bg-white"
+              aria-expanded={demoOpen}
+              aria-haspopup="menu"
+              aria-label="Choose a demo account"
+              onClick={() => setDemoOpen((open) => !open)}
+            >
+              Demo
+            </Button>
+          </div>
         )}
         <p className="mt-3 text-center font-sans text-sm text-[#1e2d4a]">
           {success ? (

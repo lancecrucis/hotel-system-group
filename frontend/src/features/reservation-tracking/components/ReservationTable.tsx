@@ -7,14 +7,24 @@ import { QuickStatusAction } from './QuickStatusAction';
 export function ReservationTable({
   reservations,
   onDone,
+  alignOperations = false,
 }: {
   reservations: Reservation[];
   onDone?: () => void;
+  alignOperations?: boolean;
 }) {
   if (!reservations.length) return <Empty title="No reservations" />;
   return (
     <div className="w-full overflow-x-auto">
-      <table className="w-full min-w-[760px] border-collapse bg-white text-left text-xs">
+      <table className={`${alignOperations ? 'min-w-[1060px] table-fixed' : 'min-w-[760px]'} w-full border-collapse bg-white text-left text-xs`}>
+        {alignOperations && <colgroup>
+          <col className="w-[18%]" />
+          <col className="w-[16%]" />
+          <col className="w-[19%]" />
+          <col className="w-[11%]" />
+          <col className="w-[11%]" />
+          <col className="w-[25%]" />
+        </colgroup>}
         <thead>
           <tr>
             {['Reference / guest', 'Reservation', 'Schedule', 'Status', 'Total'].map((heading) => (
@@ -51,7 +61,7 @@ export function ReservationTable({
               </td>
               <td className="align-top px-5 py-4 font-semibold text-[#1e2d4a]">{r.reservation_type === 'hotel' ? money(r.total_amount) : 'Dining'}</td>
               <td className="align-top px-5 py-4 text-right">
-                <span className="flex flex-wrap items-center justify-end gap-2">
+                <span className={`flex items-center justify-end gap-2 ${alignOperations ? 'whitespace-nowrap' : 'flex-wrap'}`}>
                   {onDone && <QuickStatusAction reservation={r} onDone={onDone} />}
                   <Button asChild size="sm" variant="outline"><Link to={`/reservations/${r.id}`}>View</Link></Button>
                 </span>

@@ -8,6 +8,7 @@ import { useAuth } from '../../../app/providers/AuthContext';
 import { api, send } from '../../../services/client';
 import type { Reservation, Room, Settings } from '../../../types/models';
 import { ErrorBox, Loading } from '../../../components/ui/common';
+import { PANEL, SECTION_LABEL } from '../../../lib/ui';
 import { dateLabel, day, money, nights } from '../../../utils/format';
 
 type BookingType = 'hotel' | 'restaurant';
@@ -109,11 +110,11 @@ export function WalkInReservation() {
     <div className="mx-auto max-w-[1160px]">
       <header className="mb-8 flex items-end justify-between gap-6 max-[650px]:items-stretch max-[650px]:flex-col">
         <div>
-          <p className="mb-2 text-sm font-medium text-[#5a6578]">Front desk</p>
-          <h1 className="m-0 font-sans text-[34px] font-normal leading-tight tracking-[-.03em] text-[#1e2d4a] max-[650px]:text-[29px]">New walk-in reservation</h1>
-          <p className="mb-0 mt-2 max-w-[540px] text-sm leading-relaxed text-[#5a6578]">Enter the guest’s details and confirm their reservation at the front desk.</p>
+          <p className={SECTION_LABEL}>Front desk</p>
+          <h1 className="mb-2 mt-2 text-[32px] font-semibold tracking-tight text-navy max-[650px]:text-[29px]">New walk-in reservation</h1>
+          <p className="m-0 max-w-[540px] text-sm leading-relaxed text-muted">Enter the guest’s details and confirm their reservation at the front desk.</p>
         </div>
-        <div className="flex gap-1 rounded-lg border border-[#d4c4b0] bg-[#f4f1ec] p-1 max-[650px]:w-full" role="group" aria-label="Reservation type">
+        <div className="flex gap-1 rounded-lg border border-border bg-cream p-1 max-[650px]:w-full" role="group" aria-label="Reservation type">
           {(!fixedType || fixedType === 'hotel') && (
             <Button
               type="button"
@@ -143,7 +144,7 @@ export function WalkInReservation() {
 
       <form className="grid grid-cols-[minmax(0,1fr)_330px] items-start gap-[22px] max-[900px]:grid-cols-1" onSubmit={create}>
         {type==='hotel' && <label className="booking-field col-span-full">Reason for payment at the property<input name="guarantee_reason" required maxLength={300} placeholder="For example, guest checking in at reception"/></label>}
-        {type==='hotel'&&<section className="booking-panel col-span-full"><h2 className="mb-2 text-lg font-semibold">Verified statutory benefit</h2>
+        {type==='hotel'&&<section className={`${PANEL} col-span-full p-6 max-[500px]:p-4`}><h2 className="mb-2 text-lg font-semibold">Verified statutory benefit</h2>
           <p className="mb-3 text-sm text-muted">For an eligible senior or PWD, verify identity and the person's share in the authorized POS before confirming. Copy its breakdown below. Keep the ID evidence and tax invoice in the POS; do not enter ID numbers here.</p>
           <label className="booking-field">Benefit<select value={benefitKind} onChange={e=>setBenefitKind(e.target.value)}><option value="">None</option><option value="senior">Senior citizen</option><option value="pwd">Person with disability</option></select></label>
           {benefitKind&&<div className="mt-3 grid gap-3 sm:grid-cols-3">
@@ -157,7 +158,7 @@ export function WalkInReservation() {
         </section>}
 
         <div className="flex flex-col gap-4">
-          <section className="rounded-xl border border-[#e4dfd7] bg-[#faf9f7] p-6 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:p-4">
+          <section className={`${PANEL} bg-surface p-6 max-[500px]:p-4`}>
             <div className="mb-5 flex items-start gap-[13px]">
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#f4f1ec] text-sm font-semibold text-[#1e2d4a]">1</span>
               <div>
@@ -166,15 +167,15 @@ export function WalkInReservation() {
               </div>
             </div>
             <div className="grid grid-cols-2 gap-[18px] max-[650px]:grid-cols-1">
-              <label className="col-span-full gap-1.5 text-sm font-semibold text-[#5a6578] max-[650px]:col-span-auto">
+              <label className="booking-field col-span-full text-muted max-[650px]:col-span-auto">
                 Guest name
                 <input className="!rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" name="contact_name" required minLength={2} placeholder="Full name" disabled={busy} />
               </label>
-              <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
+              <label className="booking-field text-muted">
                 Email
                 <input className="!rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" name="contact_email" type="email" required placeholder="guest@example.com" disabled={busy} />
               </label>
-              <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
+              <label className="booking-field text-muted">
                 Philippine contact number
                 <input
                   className="!rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15"
@@ -190,7 +191,7 @@ export function WalkInReservation() {
             </div>
           </section>
 
-          <section className="rounded-xl border border-[#e4dfd7] bg-[#faf9f7] p-6 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:p-4">
+          <section className={`${PANEL} bg-surface p-6 max-[500px]:p-4`}>
             <div className="mb-5 flex items-start gap-[13px]">
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#f4f1ec] text-sm font-semibold text-[#1e2d4a]">2</span>
               <div>
@@ -201,15 +202,15 @@ export function WalkInReservation() {
             {type === 'hotel' ? (
               <>
                 <div className="grid grid-cols-[1fr_1fr_.7fr] gap-3 mb-[18px] max-[650px]:grid-cols-1">
-                  <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
+                  <label className="booking-field text-muted">
                     Check-in
                     <input className="!rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" type="date" min={day()} value={checkIn} onChange={(e) => { setCheckIn(e.target.value); setRoomId(''); }} disabled={busy} />
                   </label>
-                  <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
+                  <label className="booking-field text-muted">
                     Check-out
                     <input className="!rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" type="date" min={day(1)} value={checkOut} onChange={(e) => { setCheckOut(e.target.value); setRoomId(''); }} disabled={busy} />
                   </label>
-                  <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
+                  <label className="booking-field text-muted">
                     Guests
                     <select className="!rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" value={guests} onChange={(e) => { setGuests(e.target.value); setRoomId(''); }} disabled={busy}>
                       {Array.from({ length: 6 }, (_, index) => index + 1).map((count) => <option key={count} value={count}>{count} {count === 1 ? 'guest' : 'guests'}</option>)}
@@ -236,11 +237,11 @@ export function WalkInReservation() {
             ) : (
               <>
                 <div className="mb-[18px] grid max-w-[520px] grid-cols-2 gap-3 max-[650px]:max-w-none max-[650px]:grid-cols-1">
-                  <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
+                  <label className="booking-field text-muted">
                     Dining date
                     <input className="!rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" type="date" min={day()} value={diningDate} onChange={(e) => { setDiningDate(e.target.value); setTime(''); }} disabled={busy} />
                   </label>
-                  <label className="gap-1.5 text-sm font-semibold text-[#5a6578]">
+                  <label className="booking-field text-muted">
                     Guests
                     <select className="!rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" value={guests} onChange={(e) => { setGuests(e.target.value); setTime(''); }} disabled={busy}>
                       {Array.from({ length: maximumDiningGuests }, (_, index) => index + 1).map((count) => <option key={count} value={count}>{count} {count === 1 ? 'guest' : 'guests'}</option>)}
@@ -265,7 +266,7 @@ export function WalkInReservation() {
             )}
           </section>
 
-          <section className="rounded-xl border border-[#e4dfd7] bg-[#faf9f7] p-6 shadow-[0_8px_24px_rgba(84,34,14,.055)] max-[500px]:p-4">
+          <section className={`${PANEL} bg-surface p-6 max-[500px]:p-4`}>
             <div className="mb-5 flex items-start gap-[13px]">
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#f4f1ec] text-sm font-semibold text-[#1e2d4a]">3</span>
               <div>
@@ -273,14 +274,14 @@ export function WalkInReservation() {
                 <p className="mb-0 mt-1 text-sm text-[#5a6578]">Optional notes for the service team.</p>
               </div>
             </div>
-            <label>
+            <label className="booking-field">
               <span className="sr-only">Special requests</span>
               <textarea className="!min-h-24 !rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" name="special_requests" rows={3} placeholder="Accessibility needs, arrival notes, dietary requests…" disabled={busy} />
             </label>
           </section>
         </div>
 
-        <aside className="sticky top-[168px] rounded-xl border border-[#d4c4b0] bg-[#faf9f7] p-6 shadow-[0_12px_32px_rgba(84,34,14,.08)] max-[900px]:static max-[500px]:p-4">
+        <aside className={`${PANEL} sticky top-[168px] bg-surface p-6 max-[900px]:static max-[500px]:p-4`}>
           <p className="mb-1 text-sm font-medium text-[#5a6578]">Ready to confirm</p>
           <h2 className="m-0 !font-sans text-xl !font-semibold text-[#1e2d4a]">Reservation summary</h2>
           <div className="mt-5 flex items-center gap-2.5 rounded-lg border border-[#e4dfd7] bg-white p-3.5 text-[#1e2d4a]">
