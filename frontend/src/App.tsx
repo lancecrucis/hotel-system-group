@@ -139,6 +139,7 @@ function AppRoutes() {
           {/* Keep old customer-page links working by forwarding to guest-aware reservation search. */}
           <Route path="staff/customers" element={<Navigate to="/reservations" replace />} />
           <Route path="staff/transactions" element={<StaffTransactions />} />
+          <Route path="staff/refunds" element={<StaffTransactions refundsOnly />} />
           <Route path="staff/activity" element={<StaffActivity />} />
           <Route path="manage/tables" element={<Navigate to="/staff/tables" replace />} />
           <Route path="manage/users" element={<Navigate to="/admin/team" replace />} />

@@ -78,13 +78,13 @@ function TransactionDetails({ transaction, onClose }: { transaction: Transaction
 /**
  * Payment log for this desk — record full payments from the reservation detail page.
  */
-export function StaffTransactions() {
+export function StaffTransactions({ refundsOnly = false }: { refundsOnly?: boolean }) {
   const query = useQuery<{ transactions: TransactionRow[] }>('/transactions');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<TransactionRow | null>(null);
 
   const rows = useMemo(() => {
-    const list = query.data?.transactions ?? [];
+    const list = (query.data?.transactions ?? []).filter((t) => !refundsOnly || Number(t.refunded_amount) > 0);
     const needle = search.trim().toLowerCase();
     if (!needle) return list;
     return list.filter((t) =>
@@ -93,7 +93,7 @@ export function StaffTransactions() {
         .toLowerCase()
         .includes(needle),
     );
-  }, [query.data, search]);
+  }, [query.data, refundsOnly, search]);
 
   const total = rows.reduce((sum, t) => sum + Number(t.amount) - Number(t.refunded_amount || 0), 0);
   const summary = [
@@ -107,14 +107,14 @@ export function StaffTransactions() {
       <header className="flex flex-wrap items-end justify-between gap-5">
         <div>
           <h1 className="mb-2 mt-0 text-[32px] font-semibold tracking-tight text-navy">
-            Transactions
+            {refundsOnly ? 'Refunds' : 'Transactions'}
           </h1>
           <p className="m-0 max-w-[520px] text-sm text-muted">
-            Recorded payments for this desk. Open a reservation to record new payments or refunds.
+            {refundsOnly ? 'Payments with returned amounts. Open a reservation to review the refund record.' : 'Recorded payments for this desk. Open a reservation to record new payments or refunds.'}
           </p>
         </div>
         <label className="flex w-full flex-col gap-1.5 text-sm font-medium text-muted sm:max-w-[300px]">
-          Search transactions
+          Search {refundsOnly ? 'refunds' : 'transactions'}
           <input
             className="min-h-11 w-full rounded-lg border border-border bg-white px-3 text-sm text-navy focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
             placeholder="Reference or guest"
@@ -141,7 +141,7 @@ export function StaffTransactions() {
           </div>
         ) : rows.length === 0 ? (
           <div className="px-6 py-8">
-            <Empty title="No payments recorded yet" />
+            <Empty title={refundsOnly ? 'No refunds recorded yet' : 'No payments recorded yet'} />
           </div>
         ) : (
           <div className="overflow-x-auto">

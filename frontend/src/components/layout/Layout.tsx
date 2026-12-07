@@ -10,11 +10,13 @@ import { useAuth } from '../../app/providers/AuthContext';
 import { NotificationBell } from '../../features/reservation-tracking/components/NotificationBell';
 import { useState } from 'react';
 import { ErrorBox } from '../ui/common';
+import { SignOutConfirm } from './SignOutConfirm';
 
 export function Layout() {
   const { user, logout } = useAuth(),
     location = useLocation(),
-    [error, setError] = useState('');
+    [error, setError] = useState(''),
+    [signOutOpen, setSignOutOpen] = useState(false);
   const staff = user && user.role !== 'customer';
   const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
 
@@ -29,7 +31,6 @@ export function Layout() {
             <nav className="flex min-w-0 flex-1 items-center justify-center gap-[clamp(.75rem,3.25vw,3.4375rem)] max-[800px]:hidden" aria-label="Hotel navigation">
               <Link className="whitespace-nowrap text-[15px] font-medium text-cream/90 underline underline-offset-4" to="/rooms">Rooms</Link>
               <Link className="whitespace-nowrap text-[15px] font-medium text-cream/90" to="/dining">Restaurant</Link>
-              <Link className="whitespace-nowrap text-[15px] font-medium text-cream/90" to="/register">Sign Up</Link>
             </nav>
             <div className="flex items-center gap-3 max-[800px]:hidden">
               <Button asChild size="sm"><Link to="/rooms">Book now</Link></Button>
@@ -71,8 +72,8 @@ export function Layout() {
               {!user && (
                 <>
                   <Button asChild size="sm" className="shrink-0 max-[1000px]:hidden"><Link to="/rooms">Book now</Link></Button>
-                  <Button asChild size="sm" variant="inverse" className="shrink-0 max-[1000px]:hidden"><Link to="/login">Login</Link></Button>
-                  <Button asChild size="sm" variant="inverse" className="shrink-0 max-[1000px]:hidden"><Link to="/register">Sign up</Link></Button>
+                  <Button asChild size="sm" variant="inverse" className="shrink-0 max-[500px]:px-2.5"><Link to="/login">Login</Link></Button>
+                  <Button asChild size="sm" variant="inverse" className="shrink-0 max-[500px]:px-2.5"><Link to="/register">Sign up</Link></Button>
                 </>
               )}
               {user && (
@@ -113,9 +114,7 @@ export function Layout() {
                     className="text-gold-soft hover:text-white"
                     title="Sign out"
                     aria-label="Sign out"
-                    onClick={() => {
-                      void logout().catch((e) => setError(e.message));
-                    }}
+                    onClick={() => setSignOutOpen(true)}
                   >
                     <LogOut size={18} />
                   </Button>
@@ -128,6 +127,7 @@ export function Layout() {
           <ErrorBox message={error} />
           <Outlet />
         </main>
+        {signOutOpen && <SignOutConfirm onCancel={() => setSignOutOpen(false)} onConfirm={() => { setSignOutOpen(false); void logout().catch((e) => setError(e.message)); }} />}
       </div>
     </div>
   );

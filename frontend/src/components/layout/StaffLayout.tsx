@@ -16,12 +16,14 @@ import {
   Menu,
   Users,
   UserRound,
+  Undo2,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../app/providers/AuthContext';
 import { NotificationBell } from '../../features/reservation-tracking/components/NotificationBell';
 import { ErrorBox } from '../ui/common';
 import { cn } from '@/lib/utils';
+import { SignOutConfirm } from './SignOutConfirm';
 
 type NavItem = {
   to: string;
@@ -58,6 +60,7 @@ function navFor(role: string): NavSection[] {
         label: 'Desk records',
         items: [
           { to: '/staff/transactions', label: 'Payments', icon: CreditCard },
+          { to: '/staff/refunds', label: 'Refunds', icon: Undo2 },
           { to: '/staff/activity', label: 'Activity log', icon: History },
         ],
       },
@@ -82,6 +85,7 @@ function navFor(role: string): NavSection[] {
         label: 'Desk records',
         items: [
           { to: '/staff/transactions', label: 'Payments', icon: CreditCard },
+          { to: '/staff/refunds', label: 'Refunds', icon: Undo2 },
           { to: '/staff/activity', label: 'Activity log', icon: History },
         ],
       },
@@ -102,6 +106,7 @@ export function StaffLayout() {
   const location = useLocation();
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
+  const [signOutOpen, setSignOutOpen] = useState(false);
   const role = user?.role ?? 'customer';
   const sections = navFor(role);
 
@@ -162,7 +167,7 @@ export function StaffLayout() {
           variant="inverse"
           className="min-h-11 w-full justify-start px-3"
           onClick={() => {
-            void logout().catch((e) => setError(e.message));
+            setSignOutOpen(true);
           }}
         >
           <LogOut size={15} aria-hidden="true" />
@@ -215,6 +220,7 @@ export function StaffLayout() {
           <ErrorBox message={error} />
           <Outlet />
         </main>
+        {signOutOpen && <SignOutConfirm onCancel={() => setSignOutOpen(false)} onConfirm={() => { setSignOutOpen(false); void logout().catch((e) => setError(e.message)); }} />}
       </div>
     </div>
   );

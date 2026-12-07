@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye, EyeOff, Mail, LockKeyhole } from 'lucide-react';
+import { Eye, EyeOff, Mail, LockKeyhole, CircleHelp } from 'lucide-react';
 import { api, send, resetSessionTo } from '../../../services/client';
 import type { User } from '../../../types/models';
 import { ErrorBox, Success } from '../../../components/ui/common';
@@ -109,7 +109,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
 
           {register ? <h1 className="mt-1 font-sans text-[19px] font-normal uppercase tracking-[.04em] text-[#1e2d4a]">Create your account</h1> : <>
             <div className="mt-1 flex items-center justify-center gap-2 font-sans text-base text-[#1e2d4a]"><i className="h-px w-10 bg-border" />HOTEL<i className="h-px w-10 bg-border" /></div>
-            <h1 className="mt-1 font-sans text-[27px] font-normal leading-tight text-[#1e2d4a]">Welcome back</h1>
+            <h1 className="mt-1 font-sans text-[27px] font-normal leading-tight text-[#1e2d4a]">Welcome back!</h1>
             <p className="mt-2 font-sans text-xs text-[#5a6578]">Sign in to manage stays, dining, and bookings.</p>
           </>}
         </div>
@@ -223,12 +223,16 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                 </label>
               </>
             )}
+            {register && <label className="!flex !flex-row items-start gap-2.5 rounded-lg border border-[#d4c4b0] bg-white px-3 py-2.5 text-xs leading-relaxed text-[#1e2d4a]">
+              <input type="checkbox" name="privacy_agreement" required className="mt-0.5 h-4 w-4 shrink-0 accent-[#1e2d4a]" />
+              <span>I have read the data privacy notice above and agree to the use of my information to create and manage my account.</span>
+            </label>}
             {!register && (
               <div className="flex flex-wrap items-center justify-between gap-3 font-sans text-sm font-normal text-[#1e2d4a]">
                 <label className="!m-0 !flex !flex-row !items-center !gap-2 !whitespace-nowrap !font-sans !text-sm !font-normal">
                   <input className="!m-0 !h-5 !min-h-0 !w-5 shrink-0 accent-[#b08d57]" type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember me
                 </label>
-                <Link className="text-xs text-[#1e2d4a] underline underline-offset-2" to="/forgot-password">Forgot password</Link>
+                <Link className="inline-flex items-center gap-1 text-xs text-[#1e2d4a] underline underline-offset-2" to="/forgot-password"><CircleHelp size={14} aria-hidden="true" />Forgot password?</Link>
               </div>
             )}
             <Button className="w-full font-sans text-lg" type="submit" disabled={busy}>

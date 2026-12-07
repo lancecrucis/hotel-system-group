@@ -18,6 +18,7 @@ import { useAuth } from '../../app/providers/AuthContext';
 import { NotificationBell } from '../../features/reservation-tracking/components/NotificationBell';
 import { ErrorBox } from '../ui/common';
 import { cn } from '@/lib/utils';
+import { SignOutConfirm } from './SignOutConfirm';
 
 type NavItem = {
   to: string;
@@ -47,6 +48,7 @@ export function AdminLayout() {
   const location = useLocation();
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
+  const [signOutOpen, setSignOutOpen] = useState(false);
 
   useEffect(() => {
     setOpen(false);
@@ -86,7 +88,7 @@ export function AdminLayout() {
           variant="inverse"
           className="min-h-11 w-full justify-start px-3"
           onClick={() => {
-            void logout().catch((e) => setError(e.message));
+            setSignOutOpen(true);
           }}
         >
           <LogOut size={15} aria-hidden="true" />
@@ -135,6 +137,7 @@ export function AdminLayout() {
           <ErrorBox message={error} />
           <Outlet />
         </main>
+        {signOutOpen && <SignOutConfirm onCancel={() => setSignOutOpen(false)} onConfirm={() => { setSignOutOpen(false); void logout().catch((e) => setError(e.message)); }} />}
       </div>
     </div>
   );

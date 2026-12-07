@@ -61,7 +61,7 @@ export function PrivacyNotice() {
   const property=useQuery<{legal_name:string;contact_email:string|null;policy_url:string|null}>('/property/privacy');
   return <details className="my-3 text-sm text-muted">
     <summary className="cursor-pointer font-semibold text-navy">How we use your information</summary>
-    <p className="mt-2">{property.data?.legal_name??'La Illustrada'} uses your name, contact details and booking requests to arrange your visit, send updates and resolve payment questions. The relevant reception team can access your reservation. Online deposits use Xendit and booking messages use our email provider. Signed-in guests can track access, correction, erasure-review and objection requests in Profile. Please leave identification numbers and medical details out of special requests.</p>
+    <p className="mt-2">{property.data?.legal_name??'La Illustrada'} uses your name and contact details to create your account, arrange bookings, send updates and resolve payment questions. The relevant reception team can access your reservation. Online deposits use Xendit and booking messages use our email provider. Please leave identification numbers and medical details out of special requests.</p>
     {property.data?.contact_email&&<p className="mt-2">Privacy contact: <a href={'mailto:'+property.data.contact_email}>{property.data.contact_email}</a></p>}
     {property.data?.policy_url?<p className="mt-2"><a href={property.data.policy_url} target="_blank" rel="noreferrer">Read the full privacy policy, including retention periods and your rights</a></p>:<p className="mt-2">The property must publish its operator contact and retention periods before live use.</p>}
   </details>;

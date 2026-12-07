@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, CircleHelp } from 'lucide-react';
 import { api, send } from '../../../services/client';
 import { ErrorBox, PageHeader } from '../../../components/ui/common';
 
@@ -36,6 +36,10 @@ export function ForgotPassword() {
   return (
     <div className="max-w-[720px]">
       <PageHeader title="Forgot password" />
+      <details className="mb-4 rounded-lg border border-border-soft bg-white px-4 py-3 text-sm text-muted">
+        <summary className="flex cursor-pointer items-center gap-2 font-medium text-navy"><CircleHelp size={16} aria-hidden="true" />How does password reset work?</summary>
+        <p className="mb-0 mt-2">Enter your account email. If it matches an account, we’ll send a reset link. Open the link and choose a new password.</p>
+      </details>
       <div className="border border-[#d4c4b0] bg-[#ffffff] p-[26px] max-[500px]:p-[22px]">
         <ErrorBox message={error} />
         {message && <p className="text-[#5a6578]">{message}</p>}
