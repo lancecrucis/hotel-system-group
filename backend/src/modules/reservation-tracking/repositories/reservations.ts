@@ -1,7 +1,8 @@
 import type { PoolClient } from 'pg';
 import { pool } from '../../../config/database.js';
 import { HttpError } from '../../../shared/utils/http.js';
-import { bookingUpdateEmail, enqueueEmail } from '../../account-management/services/email.js';
+import { createReservationStatusSubject } from '../services/status-observer.js';
+export { notifyGuest } from '../services/status-observer.js';
 
 export const reservationSelect = `SELECT r.*,
   (SELECT row_to_json(h) FROM (SELECT h.*,((h.check_in+coalesce(h.quoted_check_in_time,hs.check_in_time)-make_interval(hours=>coalesce(h.quoted_notice_hours,hs.cancellation_notice_hours))) AT TIME ZONE 'Asia/Manila') AS cancellation_cutoff,rm.room_number,coalesce(rm.room_type,rt.name) AS room_type,coalesce(nullif(rt.image_url,''),nullif(rm.image_url,''),'') AS image_url,rm.housekeeping_status,
@@ -41,45 +42,14 @@ export async function recordStatus(
   actor?: string,
   notify = true,
 ) {
-  await client.query(
-    `INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason,changed_by) VALUES($1,$2,$3,$4,$5)`,
-    [r.id, r.status || null, status, reason, actor ?? null],
-  );
-  // Guest notices only for actions on the booked room/table (confirm, arrive, cancel, …).
-  if (notify) await notifyGuest(client, r, statusMessageTitle(status), reason);
-}
-
-export async function notifyGuest(
-  client: Pick<PoolClient, 'query'>,
-  reservation: { id: string; user_id: string | null; reservation_reference: string },
-  title: string,
-  message: string,
-) {
-  if (!reservation.user_id) return;
-  await client.query('INSERT INTO notifications(user_id,reservation_id,title,message) VALUES($1,$2,$3,$4)', [
-    reservation.user_id,
-    reservation.id,
-    title,
-    `${reservation.reservation_reference}: ${message}`,
-  ]);
-  const guest = await client.query('SELECT email FROM users WHERE id=$1 AND is_active=true', [reservation.user_id]);
-  if (guest.rows[0]?.email)
-    await enqueueEmail(client, bookingUpdateEmail(guest.rows[0].email, reservation.reservation_reference, title, message));
-}
-
-function statusMessageTitle(status: string) {
-  const map: Record<string, string> = {
-    confirmed: 'Booking confirmed',
-    cancelled: 'Booking cancelled',
-    checked_in: 'Room check-in',
-    checked_out: 'Room checkout',
-    arrived: 'Table arrival recorded',
-    seated: 'Party seated',
-    completed: 'Dining visit completed',
-    no_show: 'Marked no-show',
-    expired: 'Booking hold expired',
-  };
-  return map[status] ?? `Booking ${status.replaceAll('_', ' ')}`;
+  const subject = createReservationStatusSubject();
+  await subject.publish(client, {
+    reservation: r,
+    status,
+    reason,
+    actor,
+    notifyGuest: notify,
+  });
 }
 export async function audit(
   client: Pick<PoolClient, 'query'>,
