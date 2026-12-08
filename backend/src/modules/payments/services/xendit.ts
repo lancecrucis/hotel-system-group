@@ -105,3 +105,10 @@ export async function createXenditSession(input: CreateSessionInput): Promise<Xe
 export async function getXenditSession(paymentSessionId: string): Promise<XenditSession> {
   return xenditFetch<XenditSession>(`/sessions/${encodeURIComponent(paymentSessionId)}`);
 }
+
+/** Provider-specific API used by the payment gateway adapter. */
+export class XenditSessionClient {
+  createHostedSession(input: CreateSessionInput): Promise<XenditSession> {
+    return createXenditSession(input);
+  }
+}
