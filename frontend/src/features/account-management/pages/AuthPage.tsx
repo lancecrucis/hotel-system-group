@@ -10,7 +10,27 @@ import { ErrorBox, Modal, Success } from '../../../components/ui/common';
 import { DemoVerificationEmail } from '../components/DemoVerificationEmail';
 
 const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const birthdayControl = '!min-h-[44px] !w-full !rounded-lg !border !border-[#d4c4b0] !bg-white !px-3 !py-2 !font-sans !text-sm !text-[#1e2d4a] focus:!border-[#1e2d4a] focus:!outline-none focus:!ring-2 focus:!ring-[#1e2d4a]/20';
+
+/* Shared field styling — mirrors ui/input.tsx and the Profile form so the
+   auth screens match the rest of the system instead of hand-rolling one-off
+   borders, radii, heights and focus rings. */
+const fieldLabel = 'flex flex-col gap-1.5 text-sm font-semibold text-navy';
+const bareInput =
+  'min-h-11 w-full rounded-lg border border-border bg-white px-3 font-sans font-normal text-navy outline-none transition focus:border-gold focus:ring-2 focus:ring-gold/20';
+/* focus-within on the wrapper gives wrapped fields the same gold ring that
+   bare inputs get from focus:border-gold focus:ring-2. */
+const fieldBox =
+  'flex h-11 min-w-0 items-center overflow-hidden rounded-lg border border-border bg-white text-navy transition-colors focus-within:border-gold focus-within:ring-2 focus-within:ring-gold/20';
+const fieldInputBase =
+  'h-full min-w-0 flex-1 border-0 bg-transparent font-sans font-normal text-navy outline-none placeholder:text-muted/70 focus:outline-none [&:-webkit-autofill]:bg-white [&:-webkit-autofill]:text-navy [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#ffffff_inset]';
+const fieldInput = `${fieldInputBase} px-3.5`;
+/* pl keeps text clear of the leading icon; pr keeps it clear of the
+   absolute password toggle. */
+const secretInput = `${fieldInputBase} pl-3.5 pr-[42px]`;
+const birthdayControl =
+  'min-h-11 w-full rounded-lg border border-border bg-white px-3 py-2 font-sans text-sm text-navy outline-none transition focus:border-gold focus:ring-2 focus:ring-gold/20';
+/* The three DOB columns are narrow, so they use the smaller label size. */
+const compactFieldLabel = 'flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-navy';
 function birthdayDays(month: number, year: number) {
   if (!month) return 31;
   if (month !== 2) return [31, 0, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
@@ -146,12 +166,12 @@ export function AuthPage({ register = false }: { register?: boolean }) {
 
   return (
     <div className={`relative z-[1] ${register ? 'w-[min(100%,400px)]' : 'w-[min(100%,390px)]'}`}>
-      {register && pendingRegistration && <Modal title="Privacy and account consent" className="!max-w-[560px] !p-5 sm:!p-7" onClose={() => setPendingRegistration(null)}>
+      {register && pendingRegistration && <Modal title="Privacy and account consent" className="max-w-[560px] p-5 sm:p-7" onClose={() => setPendingRegistration(null)}>
         <ErrorBox message={error} />
-        <p className="mb-5 font-sans text-sm leading-6 text-[#40506b]">Review the notice, then choose whether to create your account.</p>
+        <p className="mb-5 font-sans text-sm leading-6 text-navy-soft">Review the notice, then choose whether to create your account.</p>
         <PrivacyNotice consent />
-        <label className={`mt-5 flex cursor-pointer items-start gap-3 rounded-lg border p-4 font-sans text-sm leading-6 text-[#1e2d4a] transition-colors focus-within:ring-2 focus-within:ring-[#1e2d4a]/25 ${consentChecked ? 'border-[#1e2d4a] bg-[#f4f1ec]' : 'border-[#d4c4b0] bg-white'}`}>
-          <input type="checkbox" checked={consentChecked} onChange={(event) => setConsentChecked(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#1e2d4a]" />
+        <label className={`mt-5 flex cursor-pointer items-start gap-3 rounded-lg border p-4 font-sans text-sm leading-6 text-navy transition-colors focus-within:ring-2 focus-within:ring-navy/25 ${consentChecked ? 'border-navy bg-cream' : 'border-border bg-white'}`}>
+          <input type="checkbox" checked={consentChecked} onChange={(event) => setConsentChecked(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-navy" />
           <span>I have read the privacy notice and agree to the use of my information to create and manage my account.</span>
         </label>
         <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-end">
@@ -170,10 +190,10 @@ export function AuthPage({ register = false }: { register?: boolean }) {
           src="/images/login%20elements/logo%20title%20page.png"
           alt="La Illustrada Hotel" />
 
-          {register ? <h1 className="mt-1 font-sans text-[19px] font-normal uppercase tracking-[.04em] text-[#1e2d4a]">Create your account</h1> : <>
-            <div className="mt-1 flex items-center justify-center gap-2 font-sans text-base text-[#1e2d4a]"><i className="h-px w-10 bg-border" />HOTEL<i className="h-px w-10 bg-border" /></div>
-            <h1 className="mt-1 font-sans text-[27px] font-normal leading-tight text-[#1e2d4a]">Welcome back!</h1>
-            <p className="mt-2 font-sans text-xs text-[#5a6578]">Sign in to manage stays, dining, and bookings.</p>
+          {register ? <h1 className="mt-1 font-sans text-[19px] font-normal uppercase tracking-[.04em] text-navy">Create your account</h1> : <>
+            <div className="mt-1 flex items-center justify-center gap-2 font-sans text-base text-navy"><i className="h-px w-10 bg-border" />HOTEL<i className="h-px w-10 bg-border" /></div>
+            <h1 className="mt-1 font-sans text-[27px] font-normal leading-tight text-navy">Welcome back!</h1>
+            <p className="mt-2 font-sans text-xs text-muted">Sign in to manage stays, dining, and bookings.</p>
           </>}
         </div>
       </>
@@ -181,23 +201,24 @@ export function AuthPage({ register = false }: { register?: boolean }) {
         <ErrorBox message={error} />
         {success && <Success message={success} />}
         {register && success && demoEmail && verificationLink && <DemoVerificationEmail recipient={email} link={verificationLink} />}
-        {register && success && !demoEmail && <p className="mt-2 text-center text-sm text-[#1e2d4a]">Didn’t receive the email? <Link className="underline underline-offset-2" to="/verify-email">Resend verification</Link></p>}
+        {register && success && !demoEmail && <p className="mt-2 text-center text-sm text-navy">Didn’t receive the email? <Link className="underline underline-offset-2" to="/verify-email">Resend verification</Link></p>}
         {register && success && !demoEmail && verificationLink && <p className="text-center text-sm"><a className="underline" href={verificationLink}>Open the local verification link</a></p>}
         {!success && (
-          <form onSubmit={submit} className={`flex flex-col ${register ? 'gap-1.5' : 'gap-3'}`}>
+          <form onSubmit={submit} className="flex flex-col gap-3">
             {register && (
-              <div className={`grid ${register ? 'grid-cols-2 gap-x-2 gap-y-1.5' : 'grid-cols-2 gap-[18px] max-[500px]:grid-cols-1'}`}>
-                <label className="flex flex-col gap-[7px] font-sans text-sm font-normal text-[#1e2d4a]">
+              <div className="grid grid-cols-2 gap-4 max-[500px]:grid-cols-1">
+                <label className={fieldLabel}>
                   First name
-                  <input className={`${register ? '!min-h-[44px] !rounded-lg !border-[#d4c4b0] !bg-white' : '!min-h-[52px] !rounded-none !border-[#b08d57] !bg-[#f4f1ec]'} !border !px-3 !py-1 !font-sans !font-normal !text-[#1e2d4a]`} name="first_name" required maxLength={80} autoComplete="given-name" placeholder={register ? 'First Name' : undefined} />
+                  <input className={bareInput} name="first_name" required maxLength={80} autoComplete="given-name" placeholder="First Name" />
                 </label>
-                <label className="flex flex-col gap-[7px] font-sans text-sm font-normal text-[#1e2d4a]">
+                <label className={fieldLabel}>
                   Last name
+                  <input className={bareInput} name="last_name" required maxLength={80} autoComplete="family-name" placeholder="Last Name" />
                 </label>
-                <label className="col-span-full flex flex-col gap-[7px] font-sans text-sm font-normal text-[#1e2d4a] max-[500px]:col-span-auto">
+                <label className={`${fieldLabel} col-span-full max-[500px]:col-span-auto`}>
                   Phone number
-                  <div className={`flex h-11 min-w-0 items-center overflow-hidden border ${register ? 'rounded-lg border-[#d4c4b0] bg-white' : 'border-[#b08d57] bg-[#f4f1ec]'} text-[#1e2d4a]`}><input
-                    className="min-w-0 flex-1 !w-auto !min-h-0 !border-0 !bg-transparent !p-[10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none [&:-webkit-autofill]:!bg-white [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#ffffff_inset]"
+                  <div className={fieldBox}><input
+                    className={fieldInput}
                     name="phone_number"
                     type="tel"
                     required
@@ -212,30 +233,30 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                 </label>
               </div>
             )}
-            {register && <fieldset className="min-w-0 text-[#1e2d4a]">
-              <legend className="mb-1.5 font-sans text-sm">Date of birth <span className="text-[#5a6578]">(optional)</span></legend>
+            {register && <fieldset className="min-w-0 text-navy">
+              <legend className="mb-1.5 font-sans text-sm font-semibold text-navy">Date of birth <span className="font-normal text-muted">(optional)</span></legend>
               <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,.75fr)_minmax(0,1fr)] gap-2">
-                <label className="min-w-0 text-xs text-[#5a6578]">Month
+                <label className={compactFieldLabel}>Month
                   <select className={birthdayControl} value={birthMonth} onChange={(event) => { setBirthMonth(event.target.value); setBirthDay(''); }}>
                     <option value="">Month</option>
                     {months.map((month, index) => <option key={month} value={String(index + 1)}>{month}</option>)}
                   </select>
                 </label>
-                <label className="min-w-0 text-xs text-[#5a6578]">Day
+                <label className={compactFieldLabel}>Day
                   <select className={birthdayControl} value={birthDay} onChange={(event) => setBirthDay(event.target.value)}>
                     <option value="">Day</option>
                     {Array.from({ length: daysInMonth }, (_, index) => <option key={index + 1} value={String(index + 1)}>{index + 1}</option>)}
                   </select>
                 </label>
-                <label className="min-w-0 text-xs text-[#5a6578]">Year
+                <label className={compactFieldLabel}>Year
                   <input className={birthdayControl} value={birthYear} onChange={(event) => { setBirthYear(event.target.value.replace(/\D/g, '').slice(0, 4)); setBirthDay(''); }} inputMode="numeric" autoComplete="bday-year" placeholder="YYYY" maxLength={4} />
                 </label>
               </div>
             </fieldset>}
-            <label className={`flex flex-col ${register ? 'gap-[5px]' : 'gap-2'} font-sans ${register ? 'text-sm' : 'text-base'} font-normal text-[#1e2d4a]`}>
+            <label className={fieldLabel}>
               Email address
-              <div className="flex h-11 min-w-0 items-center overflow-hidden rounded-lg border border-[#d4c4b0] bg-white text-[#b08d57]"><Mail className="ml-3 shrink-0" size={18} /><input
-                className="min-w-0 flex-1 !w-auto !min-h-0 !border-0 !bg-transparent !p-[10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none [&:-webkit-autofill]:!bg-white [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#ffffff_inset]"
+              <div className={fieldBox}><Mail className="ml-3 shrink-0 text-gold" size={18} aria-hidden="true" /><input
+                className={fieldInput}
                 type="email"
                 name="email"
                 required
@@ -245,10 +266,10 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                 autoComplete="email"
               /></div>
             </label>
-            <label className={`flex flex-col ${register ? 'gap-[5px]' : 'gap-2'} font-sans ${register ? 'text-sm' : 'text-base'} font-normal text-[#1e2d4a]`}>
+            <label className={fieldLabel}>
               Password
-              <div className="relative h-11 w-full overflow-hidden rounded-lg border border-[#d4c4b0] bg-white">
-                {!register && <LockKeyhole className="absolute left-3 top-1/2 -translate-y-1/2 text-[#b08d57]" size={18} aria-hidden="true" />}
+              <div className={`${fieldBox} relative`}>
+                <LockKeyhole className="ml-3 shrink-0 text-gold" size={18} aria-hidden="true" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   name="password"
@@ -259,7 +280,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                   onChange={(e) => updatePassword(e.target.value)}
                   autoComplete={register ? 'new-password' : 'current-password'}
                   placeholder={register ? undefined : 'Password'}
-                  className={`!min-h-0 !w-full !border-0 !bg-transparent !p-[10px_42px_10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none ${register ? '' : '!pl-[44px]'} [&:-webkit-autofill]:!bg-white [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#ffffff_inset]`}
+                  className={secretInput}
                 />
                 <Button
                   type="button"
@@ -276,12 +297,12 @@ export function AuthPage({ register = false }: { register?: boolean }) {
             {register && (
               <>
                 <PasswordStrength password={password} />
-                <label className="flex flex-col gap-[7px] font-sans text-sm font-normal text-[#1e2d4a]">
+                <label className={fieldLabel}>
                   Confirm password
-                  <div className={`relative h-11 w-full overflow-hidden border ${register ? 'rounded-lg border-[#d4c4b0] bg-white' : 'border-[#b08d57] bg-[#f4f1ec]'}`}>
-                    {!register && <LockKeyhole className="absolute left-[15px] top-[13px] text-[#b08d57]" size={24} />}
+                  <div className={`${fieldBox} relative`}>
+                    <LockKeyhole className="ml-3 shrink-0 text-gold" size={18} aria-hidden="true" />
                     <input
-                      className="!min-h-0 !w-full !border-0 !bg-transparent !p-[10px_42px_10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none [&:-webkit-autofill]:!bg-white [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#ffffff_inset]"
+                      className={secretInput}
                       type={showPassword ? 'text' : 'password'}
                       name="confirm_password"
                       required
@@ -306,11 +327,11 @@ export function AuthPage({ register = false }: { register?: boolean }) {
               </>
             )}
             {!register && (
-              <div className="flex flex-wrap items-center justify-between gap-3 font-sans text-sm font-normal text-[#1e2d4a]">
-                <label className="!m-0 !flex !flex-row !items-center !gap-2 !whitespace-nowrap !font-sans !text-sm !font-normal">
-                  <input className="!m-0 !h-5 !min-h-0 !w-5 shrink-0 accent-[#b08d57]" type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember me
+              <div className="flex flex-wrap items-center justify-between gap-3 font-sans text-sm font-normal text-navy">
+                <label className="m-0 flex flex-row items-center gap-2 whitespace-nowrap font-sans text-sm font-normal">
+                  <input className="m-0 h-5 w-5 shrink-0 accent-gold" type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember me
                 </label>
-                <Link className="inline-flex items-center gap-1 text-xs text-[#1e2d4a] underline underline-offset-2" to="/forgot-password"><CircleHelp size={14} aria-hidden="true" />Forgot password?</Link>
+                <Link className="inline-flex items-center gap-1 text-xs text-navy underline underline-offset-2" to="/forgot-password"><CircleHelp size={14} aria-hidden="true" />Forgot password?</Link>
               </div>
             )}
             <Button className="w-full font-sans text-lg" type="submit" disabled={busy}>
@@ -321,8 +342,8 @@ export function AuthPage({ register = false }: { register?: boolean }) {
         {!register && !success && (
           <div className="fixed bottom-4 right-4 z-10 font-sans max-[600px]:bottom-3 max-[600px]:right-3">
             {demoOpen && (
-              <div className="absolute bottom-14 right-0 grid w-40 gap-1 border border-[#d4c4b0] bg-white p-2 shadow-[0_12px_28px_rgba(30,45,74,.16)]" role="menu" aria-label="Choose a demo account">
-                <span className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[.12em] text-[#8c8174]">Demo account</span>
+              <div className="absolute bottom-14 right-0 grid w-40 gap-1 rounded-lg border border-border bg-white p-2 shadow-[0_12px_28px_rgba(30,45,74,.16)]" role="menu" aria-label="Choose a demo account">
+                <span className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[.12em] text-muted">Demo account</span>
                 {(['guest', 'hotel', 'restaurant', 'admin'] as const).map((role) => (
                   <Button
                     key={role}
@@ -347,7 +368,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
               type="button"
               size="icon"
               variant="outline"
-              className="rounded-full bg-white/80 text-[11px] font-semibold text-[#6f665d] shadow-[0_8px_20px_rgba(30,45,74,.12)] hover:bg-white"
+              className="rounded-full bg-white/80 text-[11px] font-semibold text-muted shadow-[0_8px_20px_rgba(30,45,74,.12)] hover:bg-white"
               aria-expanded={demoOpen}
               aria-haspopup="menu"
               aria-label="Choose a demo account"
@@ -357,11 +378,11 @@ export function AuthPage({ register = false }: { register?: boolean }) {
             </Button>
           </div>
         )}
-        <p className="mt-3 text-center font-sans text-sm text-[#1e2d4a]">
+        <p className="mt-3 text-center font-sans text-sm text-navy">
           {success ? (
             <Link to="/login">Go to login</Link>
           ) : (
-            <Link to={register ? '/login' : '/register'}>{register ? <>Already have an account? <span className="text-[#b08d57] underline underline-offset-2">Login</span></> : <>Don’t have an account? <span className="text-[#b08d57] underline underline-offset-2">Create an account</span></>}</Link>
+            <Link to={register ? '/login' : '/register'}>{register ? <>Already have an account? <span className="text-gold underline underline-offset-2">Login</span></> : <>Don’t have an account? <span className="text-gold underline underline-offset-2">Create an account</span></>}</Link>
           )}
         </p>
       </div>

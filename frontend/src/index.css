@@ -56,14 +56,11 @@
     outline-offset: 3px;
   }
 
-  header :focus-visible,
+  /* Only dark headers get the cream focus ring; the white staff/admin headers
+     keep the navy ring so focus stays visible on every layout. */
+  .bg-navy :focus-visible,
   .skip-link:focus-visible {
     outline-color: var(--color-cream);
-  }
-
-  form label:focus-within {
-    outline: 2px solid var(--color-navy);
-    outline-offset: 3px;
   }
 
   .skip-link {
@@ -87,9 +84,11 @@
     outline: none;
   }
 
-  input:not([type='checkbox']):not([type='radio']),
+  /* Zero-specificity defaults so Tailwind utilities win without !important.
+     Wrapping in :where() keeps a sane fallback for bare <input>/<select>. */
+  :where(input:not([type='checkbox']):not([type='radio']),
   select,
-  textarea {
+  textarea) {
     min-height: 2.75rem;
     width: 100%;
     border: 1px solid var(--color-input);
@@ -99,7 +98,7 @@
     color: var(--color-ink);
   }
 
-  textarea {
+  :where(textarea) {
     min-height: 2.75rem;
   }
 }

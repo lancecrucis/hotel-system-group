@@ -25,7 +25,7 @@ export function Layout() {
     return (
       <div className="min-h-screen bg-cream text-navy">
        <a className="skip-link" href="#main-content">Skip to main content</a>
-       <header className="print:hidden bg-navy text-cream shadow-[0_8px_28px_rgba(18,26,44,0.12)] sticky top-0 z-20 border-b border-white/10 text-cream shadow-[0_4px_18px_rgba(30,45,74,.18)]">
+       <header className="print:hidden sticky top-0 z-20 border-b border-white/10 bg-navy text-cream shadow-[0_4px_18px_rgba(30,45,74,.18)]">
           <div className="mx-auto flex h-full w-full items-center justify-between gap-4 px-[clamp(.75rem,5vw,14.5rem)] max-[800px]:gap-3 max-[800px]:px-4">
             <Link className="flex w-[clamp(8rem,14vw,14.6875rem)] min-w-0 shrink items-center justify-center no-underline max-[600px]:justify-start" to="/" aria-label="La Illustrada home">
               <img className="block w-[clamp(7.5rem,10.2vw,10.625rem)] max-[600px]:w-[clamp(7.25rem,34vw,9rem)]" src="/images/login%20elements/logo%20title%20white%20navbar.png" alt="La Illustrada Hotel" />
@@ -58,7 +58,7 @@ export function Layout() {
     <div className="min-h-screen">
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <div className="min-w-0 w-full">
-        <header className="print:hidden bg-navy text-cream shadow-[0_8px_28px_rgba(18,26,44,0.12)] sticky top-0 z-20 border-b border-white/10 text-cream shadow-[0_4px_18px_rgba(30,45,74,.18)]">
+        <header className="print:hidden sticky top-0 z-20 border-b border-white/10 bg-navy text-cream shadow-[0_4px_18px_rgba(30,45,74,.18)]">
           <div className="mx-auto grid min-h-[76px] max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center gap-5 px-9 py-3 max-[1200px]:gap-4 max-[1200px]:px-7 max-[800px]:grid-cols-[1fr_auto] max-[800px]:gap-3 max-[800px]:px-5 max-[500px]:gap-x-2.5 max-[500px]:gap-y-2.5 max-[500px]:p-3">
             <div className="flex min-w-0 items-center gap-3 max-[1200px]:gap-2 max-[500px]:gap-1.5">
               <Link className="flex items-center gap-[11px] whitespace-nowrap text-[15px] font-semibold tracking-tight text-cream no-underline max-[1200px]:text-[14px] max-[500px]:gap-[7px] max-[500px]:text-xs" to={staff ? '/overview' : '/rooms'}>

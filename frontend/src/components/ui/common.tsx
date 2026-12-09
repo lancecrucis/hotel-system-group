@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button';
 import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { X, AlertCircle, CheckCircle2, Inbox } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { label } from '../../utils/format';
 export function Badge({ status }: { status: string }) {
   // Green = active/done, amber = waiting, red = closed — matches staff status groups.
@@ -83,7 +84,7 @@ export function Modal({
     return () => el?.close();
   }, []);
   return (
-    <dialog ref={ref} className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[600px] overflow-y-auto rounded-xl border border-border bg-white p-6 text-navy shadow-[0_22px_70px_rgba(30,45,74,.18)] backdrop:bg-[rgba(18,26,44,.55)] ${className ?? ''}`} onCancel={onClose} aria-labelledby={id}>
+    <dialog ref={ref} className={cn('m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[600px] overflow-y-auto rounded-xl border border-border bg-white p-6 text-navy shadow-[0_22px_70px_rgba(30,45,74,.18)] backdrop:bg-[rgba(18,26,44,.55)]', className)} onCancel={onClose} aria-labelledby={id}>
       <div className="mb-[22px] flex items-center justify-between gap-[15px]">
         <h2 className="m-0 font-sans text-xl font-semibold text-navy" id={id}>{title}</h2>
         <Button size="iconSm" variant="ghost" className="text-muted hover:bg-cream hover:text-navy" onClick={onClose} aria-label="Close dialog">
