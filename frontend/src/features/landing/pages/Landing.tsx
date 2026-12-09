@@ -226,7 +226,9 @@ export function Landing() {
 
   return (
     <div id="top" className="bg-cream">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <LandingNav />
+      <main id="main-content" tabIndex={-1}>
 
       {/* Hero */}
       <section
@@ -447,6 +449,7 @@ export function Landing() {
                   <p className="font-medium text-navy">Guest support</p>
                   <p><a className="text-navy underline-offset-2 hover:underline" href="tel:+639175550142">+63 917 555 0142</a></p>
                   <p><a className="text-navy underline-offset-2 hover:underline" href="mailto:stay@lailustrada.example">stay@lailustrada.example</a></p>
+                  <p><Link className="text-navy underline-offset-2 hover:underline" to="/support">Submit a complaint or feedback ticket</Link></p>
                 </div>
                 <p className="mt-5 text-xs text-muted">
                   New here? <Link className="font-medium text-navy underline-offset-2 hover:underline" to="/register">Create an account</Link> · already a guest? <Link className="font-medium text-navy underline-offset-2 hover:underline" to="/login">Sign in</Link>
@@ -458,6 +461,7 @@ export function Landing() {
       </section>
 
       {/* Footer */}
+      </main>
       <footer className="bg-navy-deep pt-14 text-cream/80">
         <div className="mx-auto grid max-w-[1200px] grid-cols-[1.4fr_1fr_1fr] gap-10 px-8 pb-12 max-[820px]:grid-cols-1 max-[820px]:px-5">
           <div>
@@ -481,6 +485,7 @@ export function Landing() {
               <li><Link className="hover:text-white" to="/login">Sign in</Link></li>
               <li><Link className="hover:text-white" to="/register">Create account</Link></li>
               <li><Link className="hover:text-white" to="/reservations">My reservations</Link></li>
+              <li><Link className="hover:text-white" to="/support">Support tickets</Link></li>
             </ul>
           </div>
         </div>

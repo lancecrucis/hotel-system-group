@@ -10,6 +10,25 @@ export interface User {
   is_active?: boolean;
   email_verified_at?: string | null;
 }
+export interface SupportTicket {
+  id: string;
+  ticket_reference: string;
+  kind: 'complaint' | 'feedback';
+  category: 'general' | 'billing' | 'service' | 'room' | 'dining' | 'staff' | 'other';
+  priority?: 'low' | 'normal' | 'high' | 'urgent';
+  subject: string;
+  message: string;
+  status: 'open' | 'in_review' | 'resolved' | 'dismissed';
+  resolution_note: string;
+  created_at: string;
+  updated_at: string;
+  reservation_id?: string | null;
+  reservation_reference?: string | null;
+  contact_name?: string;
+  contact_email?: string;
+  handled_first_name?: string | null;
+  handled_last_name?: string | null;
+}
 export interface Room {
   id: string;
   room_type_id?: string;
@@ -32,7 +51,7 @@ export interface Room {
   rating: number;
   rating_count: number;
   available: boolean;
-  quote?: { subtotal:number; tax:number; serviceFee:number; total:number; deposit:number; cutoff:string; policyVersion:string; key:string };
+  quote?: { subtotal:number; tax:number; serviceFee:number; discount:number; vatExempt:number; total:number; deposit:number; cutoff:string; policyVersion:string; key:string };
   availability_reason?: 'unavailable' | 'fully_booked' | 'rate_review' | null;
   images: { image_url: string }[];
 }
@@ -48,7 +67,7 @@ export interface Reservation {
   subtotal_amount: string;
   tax_amount: string;
   service_fee_amount: string;
-  benefit?: {kind:'senior'|'pwd';eligible_count:number;discount_amount:number;vat_exempt_amount:number;source:'external_pos';external_reference:string}|null;
+  benefit?: {kind:'senior'|'pwd';eligible_count:number;discount_amount:number;vat_exempt_amount:number;source:'external_pos'|'uploaded_card';external_reference?:string}|null;
   contact_name: string;
   contact_email: string;
   contact_phone: string;
@@ -167,6 +186,7 @@ export interface Refund {
 }
 export interface Detail {
   reservation: Reservation;
+  benefit_card: {kind:'senior'|'pwd';status:'pending'|'reviewed';uploaded_at:string;reviewed_at:string|null}|null;
   history: {
     id: string;
     new_status: string;

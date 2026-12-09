@@ -51,6 +51,42 @@
 }
 
 @layer base {
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 3px solid var(--color-navy);
+    outline-offset: 3px;
+  }
+
+  header :focus-visible,
+  .skip-link:focus-visible {
+    outline-color: var(--color-cream);
+  }
+
+  form label:focus-within {
+    outline: 2px solid var(--color-navy);
+    outline-offset: 3px;
+  }
+
+  .skip-link {
+    position: fixed;
+    z-index: 100;
+    top: .75rem;
+    left: .75rem;
+    transform: translateY(-200%);
+    border-radius: .5rem;
+    padding: .75rem 1rem;
+    background: var(--color-navy);
+    color: white;
+    font-weight: 600;
+  }
+
+  .skip-link:focus {
+    transform: translateY(0);
+  }
+
+  #main-content:focus {
+    outline: none;
+  }
+
   input:not([type='checkbox']):not([type='radio']),
   select,
   textarea {
@@ -65,6 +101,14 @@
 
   textarea {
     min-height: 2.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }
 

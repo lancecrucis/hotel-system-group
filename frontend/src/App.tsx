@@ -12,6 +12,7 @@ import { Loading, ErrorBox, Empty } from './components/ui/common';
 import { AuthPage } from './features/account-management/pages/AuthPage';
 import { ForgotPassword, ResetPassword, VerifyEmail } from './features/account-management/pages/PasswordReset';
 import { Profile } from './features/account-management/pages/Profile';
+import { SupportTickets } from './features/account-management/pages/SupportTickets';
 import { Rooms } from './features/hotel-reservations/pages/Rooms';
 import { PaymentResult } from './features/hotel-reservations/pages/PaymentResult';
 import { Dining } from './features/restaurant-reservations/pages/Dining';
@@ -27,6 +28,7 @@ import { AdminReports } from './features/admin/pages/AdminReports';
 import { AdminRooms } from './features/admin/pages/AdminRooms';
 import { AdminMonitor } from './features/admin/pages/AdminMonitor';
 import { AdminTeam } from './features/admin/pages/AdminTeam';
+import { AdminComplaints } from './features/admin/pages/AdminComplaints';
 import { AdminSettings } from './features/admin/pages/AdminSettings';
 import { AdminActivity } from './features/admin/pages/AdminActivity';
 import { Landing } from './features/landing/pages/Landing';
@@ -76,6 +78,7 @@ function Shell() {
     path === '/' ||
     path.startsWith('/login') ||
     path.startsWith('/register') ||
+    path.startsWith('/support') ||
     path.startsWith('/rooms') ||
     path.startsWith('/dining') ||
     path.startsWith('/forgot-password') ||
@@ -126,6 +129,7 @@ function AppRoutes() {
           <Route path="reservations/:id" element={<ReservationDetail />} />
           <Route path="payment/result" element={<PaymentResult />} />
           <Route path="profile" element={<Profile />} />
+          <Route path="support" element={<SupportTickets />} />
         </Route>
 
         {/* Staff day-to-day operations (admin may open for override) */}
@@ -154,7 +158,7 @@ function AppRoutes() {
           <Route path="admin/monitor" element={<AdminMonitor />} />
           <Route path="admin/team" element={<AdminTeam />} />
           <Route path="admin/announcements" element={<Navigate to="/admin" replace />} />
-          <Route path="admin/complaints" element={<Navigate to="/admin" replace />} />
+          <Route path="admin/complaints" element={<AdminComplaints />} />
           <Route path="admin/activity" element={<AdminActivity />} />
           <Route path="admin/settings" element={<AdminSettings />} />
         </Route>

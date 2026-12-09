@@ -83,7 +83,7 @@ export async function processEmailOutboxBatch(limit = 10) {
 
 export function verificationEmail(email: string, token: string): EmailPayload {
   const link = `${env.CLIENT_ORIGIN}/verify-email?token=${encodeURIComponent(token)}`;
-  return { to: email, subject: 'Verify your email', text: `Verify your email: ${link}`, html: `<p><a href="${link}">Verify your email</a></p>` };
+  return { to: email, subject: 'Verify your email', text: `Verify your email to finish creating your account:\n${link}\nThis link expires in 1 hour.`, html: `<p>Verify your email to finish creating your account:</p><p><a href="${link}">Verify your email</a></p><p>This link expires in 1 hour.</p>` };
 }
 
 export function passwordResetEmail(email: string, token: string): EmailPayload {

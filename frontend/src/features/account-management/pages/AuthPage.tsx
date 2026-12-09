@@ -6,7 +6,19 @@ import { Link } from 'react-router-dom';
 import { Eye, EyeOff, Mail, LockKeyhole, CircleHelp } from 'lucide-react';
 import { api, send, resetSessionTo } from '../../../services/client';
 import type { User } from '../../../types/models';
-import { ErrorBox, Success } from '../../../components/ui/common';
+import { ErrorBox, Modal, Success } from '../../../components/ui/common';
+import { DemoVerificationEmail } from '../components/DemoVerificationEmail';
+
+const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const birthdayControl = '!min-h-[44px] !w-full !rounded-lg !border !border-[#d4c4b0] !bg-white !px-3 !py-2 !font-sans !text-sm !text-[#1e2d4a] focus:!border-[#1e2d4a] focus:!outline-none focus:!ring-2 focus:!ring-[#1e2d4a]/20';
+function birthdayDays(month: number, year: number) {
+  if (!month) return 31;
+  if (month !== 2) return [31, 0, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  return year > 0 && year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28;
+}
+function isFutureBirthday(birthday: string) {
+  return birthday > new Date().toISOString().slice(0, 10);
+}
 
 function PasswordStrength({ password }: { password: string }) {
   const tests = [
@@ -43,7 +55,17 @@ export function AuthPage({ register = false }: { register?: boolean }) {
     [confirm, setConfirm] = useState(''),
     [showPassword, setShowPassword] = useState(false),
     [remember, setRemember] = useState(true),
-    [demoOpen, setDemoOpen] = useState(false);
+    [demoOpen, setDemoOpen] = useState(false),
+    [pendingRegistration, setPendingRegistration] = useState<Record<string, FormDataEntryValue> | null>(null),
+    [consentChecked, setConsentChecked] = useState(false),
+    [birthMonth, setBirthMonth] = useState(''),
+    [birthDay, setBirthDay] = useState(''),
+    [birthYear, setBirthYear] = useState(''),
+    [demoEmail, setDemoEmail] = useState(false);
+
+  const yearNumber = Number(birthYear);
+  const monthNumber = Number(birthMonth);
+  const daysInMonth = birthdayDays(monthNumber, yearNumber);
 
   function updateEmail(value: string) {
     setEmail(value);
@@ -57,31 +79,59 @@ export function AuthPage({ register = false }: { register?: boolean }) {
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const fields = Object.fromEntries(new FormData(e.currentTarget));
+    if (register) {
+      if (String(fields.password ?? password) !== String(fields.confirm_password ?? confirm)) {
+        setError('Passwords do not match.');
+        return;
+      }
+      if (birthMonth || birthDay || birthYear) {
+        if (!birthMonth || !birthDay || !/^\d{4}$/.test(birthYear) || yearNumber < 1900 || Number(birthDay) > daysInMonth) {
+          setError('Complete your birthday with a valid month, day, and four-digit year, or leave it blank.');
+          return;
+        }
+        const birthday = `${birthYear}-${birthMonth.padStart(2, '0')}-${birthDay.padStart(2, '0')}`;
+        if (isFutureBirthday(birthday)) {
+          setError('Date of birth cannot be in the future.');
+          return;
+        }
+        fields.date_of_birth = birthday;
+      }
+      setError('');
+      setConsentChecked(false);
+      setPendingRegistration(fields);
+      return;
+    }
+    await createOrSignIn(fields);
+  }
+
+  async function createOrSignIn(fields: Record<string, FormDataEntryValue>, accepted = false) {
     setBusy(true);
     setError('');
     setSuccess('');
     try {
-      const fields = Object.fromEntries(new FormData(e.currentTarget));
       const submittedEmail = String(fields.email ?? email);
       const submittedPassword = String(fields.password ?? password);
       const submittedConfirm = String(fields.confirm_password ?? confirm);
       const submittedPhone = register ? String(fields.phone_number ?? '').trim() : undefined;
       if (register && submittedPassword !== submittedConfirm) {
         setError('Passwords do not match.');
-        setBusy(false);
         return;
       }
-      const result = await api<{ user?: User; message?: string; verify_link?: string }>(
+      const result = await api<{ user?: User; message?: string; verify_link?: string; email_delivery?: string }>(
         `/auth/${register ? 'register' : 'login'}`,
         send('POST', {
           ...fields,
           email: submittedEmail,
-          ...(register ? { password: submittedPassword, confirm_password: submittedConfirm, phone_number: submittedPhone } : { password: submittedPassword, remember_me: remember }),
+          ...(register ? { password: submittedPassword, confirm_password: submittedConfirm, phone_number: submittedPhone, privacy_agreement: accepted } : { password: submittedPassword, remember_me: remember }),
         }),
       );
       if (register) {
+        setPendingRegistration(null);
+        setEmail(submittedEmail);
         setSuccess(result.message ?? 'Account created. Check your email to verify it.');
         setVerificationLink(result.verify_link ?? '');
+        setDemoEmail(result.email_delivery === 'console');
       } else if (result.user) {
         // Full reload: drop any prior session state before the new role's UI mounts.
         localStorage.removeItem('booking-return');
@@ -96,6 +146,19 @@ export function AuthPage({ register = false }: { register?: boolean }) {
 
   return (
     <div className={`relative z-[1] ${register ? 'w-[min(100%,400px)]' : 'w-[min(100%,390px)]'}`}>
+      {register && pendingRegistration && <Modal title="Privacy and account consent" className="!max-w-[560px] !p-5 sm:!p-7" onClose={() => setPendingRegistration(null)}>
+        <ErrorBox message={error} />
+        <p className="mb-5 font-sans text-sm leading-6 text-[#40506b]">Review the notice, then choose whether to create your account.</p>
+        <PrivacyNotice consent />
+        <label className={`mt-5 flex cursor-pointer items-start gap-3 rounded-lg border p-4 font-sans text-sm leading-6 text-[#1e2d4a] transition-colors focus-within:ring-2 focus-within:ring-[#1e2d4a]/25 ${consentChecked ? 'border-[#1e2d4a] bg-[#f4f1ec]' : 'border-[#d4c4b0] bg-white'}`}>
+          <input type="checkbox" checked={consentChecked} onChange={(event) => setConsentChecked(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#1e2d4a]" />
+          <span>I have read the privacy notice and agree to the use of my information to create and manage my account.</span>
+        </label>
+        <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-end">
+          <Button type="button" variant="outline" className="min-h-11 sm:min-w-24" onClick={() => setPendingRegistration(null)} disabled={busy}>Cancel</Button>
+          <Button type="button" className="min-h-11" disabled={!consentChecked || busy} onClick={() => void createOrSignIn(pendingRegistration, true)}>{busy ? 'Creating account…' : 'Agree and create account'}</Button>
+        </div>
+      </Modal>}
       <>
         <div className={`${register ? 'mb-3' : 'mb-2'} text-center`}>
 
@@ -117,19 +180,19 @@ export function AuthPage({ register = false }: { register?: boolean }) {
       <div>
         <ErrorBox message={error} />
         {success && <Success message={success} />}
-        {verificationLink && <p className="text-center text-sm"><a className="underline" href={verificationLink}>Open the local verification link</a></p>}
+        {register && success && demoEmail && verificationLink && <DemoVerificationEmail recipient={email} link={verificationLink} />}
+        {register && success && !demoEmail && <p className="mt-2 text-center text-sm text-[#1e2d4a]">Didn’t receive the email? <Link className="underline underline-offset-2" to="/verify-email">Resend verification</Link></p>}
+        {register && success && !demoEmail && verificationLink && <p className="text-center text-sm"><a className="underline" href={verificationLink}>Open the local verification link</a></p>}
         {!success && (
           <form onSubmit={submit} className={`flex flex-col ${register ? 'gap-1.5' : 'gap-3'}`}>
-            {register && <PrivacyNotice />}
             {register && (
               <div className={`grid ${register ? 'grid-cols-2 gap-x-2 gap-y-1.5' : 'grid-cols-2 gap-[18px] max-[500px]:grid-cols-1'}`}>
                 <label className="flex flex-col gap-[7px] font-sans text-sm font-normal text-[#1e2d4a]">
                   First name
-                  <input className={`${register ? '!min-h-[36px] !rounded-lg !border-[#d4c4b0] !bg-white' : '!min-h-[52px] !rounded-none !border-[#b08d57] !bg-[#f4f1ec]'} !border !px-3 !py-1 !font-sans !font-normal !text-[#1e2d4a]`} name="first_name" required maxLength={80} autoComplete="given-name" placeholder={register ? 'First Name' : undefined} />
+                  <input className={`${register ? '!min-h-[44px] !rounded-lg !border-[#d4c4b0] !bg-white' : '!min-h-[52px] !rounded-none !border-[#b08d57] !bg-[#f4f1ec]'} !border !px-3 !py-1 !font-sans !font-normal !text-[#1e2d4a]`} name="first_name" required maxLength={80} autoComplete="given-name" placeholder={register ? 'First Name' : undefined} />
                 </label>
                 <label className="flex flex-col gap-[7px] font-sans text-sm font-normal text-[#1e2d4a]">
                   Last name
-                  <input className={`${register ? '!min-h-[36px] !rounded-lg !border-[#d4c4b0] !bg-white' : '!min-h-[52px] !rounded-none !border-[#b08d57] !bg-[#f4f1ec]'} !border !px-3 !py-1 !font-sans !font-normal !text-[#1e2d4a]`} name="last_name" required maxLength={80} autoComplete="family-name" placeholder={register ? 'Last Name' : undefined} />
                 </label>
                 <label className="col-span-full flex flex-col gap-[7px] font-sans text-sm font-normal text-[#1e2d4a] max-[500px]:col-span-auto">
                   Phone number
@@ -149,7 +212,26 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                 </label>
               </div>
             )}
-            {register && <label className="flex flex-col gap-[7px] font-sans text-sm text-[#1e2d4a]">Date of birth<input className="!min-h-[44px] !rounded-lg !border !border-[#d4c4b0] !bg-white !px-4 !py-2 !font-sans !text-sm" type="date" name="date_of_birth" /></label>}
+            {register && <fieldset className="min-w-0 text-[#1e2d4a]">
+              <legend className="mb-1.5 font-sans text-sm">Date of birth <span className="text-[#5a6578]">(optional)</span></legend>
+              <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,.75fr)_minmax(0,1fr)] gap-2">
+                <label className="min-w-0 text-xs text-[#5a6578]">Month
+                  <select className={birthdayControl} value={birthMonth} onChange={(event) => { setBirthMonth(event.target.value); setBirthDay(''); }}>
+                    <option value="">Month</option>
+                    {months.map((month, index) => <option key={month} value={String(index + 1)}>{month}</option>)}
+                  </select>
+                </label>
+                <label className="min-w-0 text-xs text-[#5a6578]">Day
+                  <select className={birthdayControl} value={birthDay} onChange={(event) => setBirthDay(event.target.value)}>
+                    <option value="">Day</option>
+                    {Array.from({ length: daysInMonth }, (_, index) => <option key={index + 1} value={String(index + 1)}>{index + 1}</option>)}
+                  </select>
+                </label>
+                <label className="min-w-0 text-xs text-[#5a6578]">Year
+                  <input className={birthdayControl} value={birthYear} onChange={(event) => { setBirthYear(event.target.value.replace(/\D/g, '').slice(0, 4)); setBirthDay(''); }} inputMode="numeric" autoComplete="bday-year" placeholder="YYYY" maxLength={4} />
+                </label>
+              </div>
+            </fieldset>}
             <label className={`flex flex-col ${register ? 'gap-[5px]' : 'gap-2'} font-sans ${register ? 'text-sm' : 'text-base'} font-normal text-[#1e2d4a]`}>
               Email address
               <div className="flex h-11 min-w-0 items-center overflow-hidden rounded-lg border border-[#d4c4b0] bg-white text-[#b08d57]"><Mail className="ml-3 shrink-0" size={18} /><input
@@ -223,10 +305,6 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                 </label>
               </>
             )}
-            {register && <label className="!flex !flex-row items-start gap-2.5 rounded-lg border border-[#d4c4b0] bg-white px-3 py-2.5 text-xs leading-relaxed text-[#1e2d4a]">
-              <input type="checkbox" name="privacy_agreement" required className="mt-0.5 h-4 w-4 shrink-0 accent-[#1e2d4a]" />
-              <span>I have read the data privacy notice above and agree to the use of my information to create and manage my account.</span>
-            </label>}
             {!register && (
               <div className="flex flex-wrap items-center justify-between gap-3 font-sans text-sm font-normal text-[#1e2d4a]">
                 <label className="!m-0 !flex !flex-row !items-center !gap-2 !whitespace-nowrap !font-sans !text-sm !font-normal">

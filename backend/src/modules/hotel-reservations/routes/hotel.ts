@@ -214,6 +214,7 @@ hotelRouter.get(
         guests: z.coerce.number().int().min(1).max(6).default(1),
         room_type: z.string().max(80).default(''),
         include_unavailable: z.coerce.boolean().default(false),
+        benefit_kind: z.enum(['senior']).optional(),
       })
       .parse(req.query);
     if (!!filter.check_in !== !!filter.check_out)
@@ -240,7 +241,7 @@ hotelRouter.get(
             ? await roomTypeAvailable(pool, type.id, filter.check_in, filter.check_out!, filter.guests)
             : Number(type.inventory_count)>0);
         if (available || filter.include_unavailable) rooms.push({
-          ...type,quote:filter.check_in ? stayQuote(Number(type.public_rate), (Date.parse(filter.check_out!)-Date.parse(filter.check_in))/86400000, settings, filter.check_in) : undefined,id:type.id,room_number:'',room_type:type.name,price_per_night:type.public_rate,
+          ...type,quote:filter.check_in ? stayQuote(Number(type.public_rate), (Date.parse(filter.check_out!)-Date.parse(filter.check_in))/86400000, settings, filter.check_in, filter.benefit_kind==='senior'?1:0, filter.guests) : undefined,id:type.id,room_number:'',room_type:type.name,price_per_night:type.public_rate,
           available,availability_reason:available?null:(type.rate_review_required?'rate_review':'fully_booked'),
         });
       }
@@ -248,7 +249,7 @@ hotelRouter.get(
       return;
     }
     const result = await pool.query(
-      `SELECT rm.*,
+      `SELECT rm.*,rt.public_rate,
          CASE WHEN rm.status <> 'available' THEN rm.status
               WHEN EXISTS (SELECT 1 FROM room_maintenance m WHERE m.room_id=rm.id AND m.status<>'resolved'
                 AND m.starts_on<=CURRENT_DATE AND (m.ends_on IS NULL OR m.ends_on>CURRENT_DATE)) THEN 'maintenance'
@@ -259,10 +260,11 @@ hotelRouter.get(
         COALESCE((SELECT json_agg(i ORDER BY i.display_order) FROM room_images i WHERE i.room_id=rm.id),'[]') AS images,
         COALESCE((SELECT round(avg(rr.rating)::numeric,1) FROM room_ratings rr WHERE rr.room_id=rm.id),0)::float AS rating,
         (SELECT count(*)::int FROM room_ratings rr WHERE rr.room_id=rm.id) AS rating_count
-    FROM rooms rm WHERE ($1::boolean OR $2::boolean OR status='available') AND capacity>=$3
+    FROM rooms rm JOIN room_types rt ON rt.id=rm.room_type_id WHERE ($1::boolean OR $2::boolean OR rm.status='available') AND rm.capacity>=$3
     AND ($4::text='' OR room_type=$4) ORDER BY price_per_night,room_number`,
       [isHotelDesk(req.user?.role), filter.include_unavailable, filter.guests, filter.room_type],
     );
+    const settings = filter.check_in ? (await pool.query('SELECT * FROM hotel_settings WHERE id=1')).rows[0] : null;
     const rooms = [];
     for (const room of result.rows) {
       const available =
@@ -273,6 +275,7 @@ hotelRouter.get(
       if (available || filter.include_unavailable) {
         rooms.push({
           ...room,
+          quote: filter.check_in ? stayQuote(Number(room.public_rate), (Date.parse(filter.check_out!)-Date.parse(filter.check_in))/86400000, settings, filter.check_in, 0, filter.guests) : undefined,
           available,
           availability_reason: available ? null : room.status !== 'available' || (!filter.check_in && room.front_desk_status !== 'available') ? 'unavailable' : 'fully_booked',
         });
@@ -485,12 +488,17 @@ hotelRouter.post(
       .extend({
         walk_in: z.boolean().default(false),
         payment_method: z.enum(['property', 'online']).optional(),
+        walk_in_payment: z.object({
+          kind: z.enum(['deposit', 'full']),
+          method: z.enum(['cash', 'bank_transfer', 'external_card']),
+          reference: text(100).optional(),
+        }).optional(),
       })
       .parse(req.body);
     const staffWalkIn = data.walk_in && isHotelDesk(req.user!.role);
     if (data.walk_in && !staffWalkIn) throw new HttpError(403, 'Hotel desk access required for walk-in bookings.');
     if (!staffWalkIn && data.payment_method === 'property') throw new HttpError(400,'Public room bookings require a deposit.');
-    if (staffWalkIn && !data.guarantee_reason?.trim()) throw new HttpError(400,'Record the reason for payment at the property.');
+    if (staffWalkIn && !data.walk_in_payment) throw new HttpError(400,'Record a deposit or full payment before confirming a walk-in room.');
     if (data.benefit && !staffWalkIn) throw new HttpError(403,'Contact the front desk for a verified benefit quote before paying.');
     const onlinePayment = !staffWalkIn;
     if (onlinePayment && !xenditConfigured())
@@ -500,6 +508,7 @@ hotelRouter.post(
       const reservation = await createHotelReservation(c, data, req.user!, {
         walkIn: staffWalkIn,
         onlinePayment,
+        walkInPayment: data.walk_in_payment ? { kind: data.walk_in_payment.kind, method: data.walk_in_payment.method, reference: data.walk_in_payment.reference } : undefined,
       });
       if (staffWalkIn)
         await audit(
@@ -527,3 +536,26 @@ hotelRouter.post(
     res.status(201).json({ reservation: created, payment });
   }),
 );
+
+hotelRouter.get('/reservations/:id/benefit-card', requireUser, route(async (req, res) => {
+  const id = uuid.parse(req.params.id);
+  const result = await pool.query(
+    `SELECT c.image_data FROM hotel_benefit_cards c JOIN reservations r ON r.id=c.reservation_id
+     WHERE c.reservation_id=$1 AND (r.user_id=$2 OR $3::boolean)`,
+    [id, req.user!.id, isHotelDesk(req.user!.role)],
+  );
+  if (!result.rowCount) throw new HttpError(404, 'Card image not found.');
+  res.set('Cache-Control', 'no-store');
+  res.json({ image_data: result.rows[0].image_data });
+}));
+
+hotelRouter.patch('/reservations/:id/benefit-card', requireUser, requireHotelStaff, route(async (req, res) => {
+  const id = uuid.parse(req.params.id);
+  const result = await pool.query(
+    `UPDATE hotel_benefit_cards SET status='reviewed',reviewed_by=$2,reviewed_at=now()
+     WHERE reservation_id=$1 AND status='pending' RETURNING reservation_id`,
+    [id, req.user!.id],
+  );
+  if (!result.rowCount) throw new HttpError(404, 'Pending card upload not found.');
+  res.json({ status: 'reviewed' });
+}));

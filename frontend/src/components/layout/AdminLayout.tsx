@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquareText,
   Monitor,
   Settings,
   Users,
@@ -36,6 +37,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
   { label: 'Management', items: [
     { to: '/admin/rooms', label: 'Rooms', icon: BedDouble },
     { to: '/admin/team', label: 'Team accounts', icon: Users },
+    { to: '/admin/complaints', label: 'Guest tickets', icon: MessageSquareText },
   ] },
   { label: 'Records & settings', items: [
     { to: '/admin/activity', label: 'Staff activity', icon: History },
@@ -100,6 +102,7 @@ export function AdminLayout() {
 
   return (
     <div className="min-h-screen bg-cream text-navy">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <aside className="print:hidden fixed inset-y-0 left-0 z-30 hidden w-[248px] lg:block">{sidebar}</aside>
       {open && (
         <div className="print:hidden fixed inset-0 z-40 lg:hidden">
@@ -133,7 +136,7 @@ export function AdminLayout() {
             <div className="flex items-center gap-2"><NotificationBell /><Button asChild size="sm" variant="outline"><Link to="/profile"><UserRound size={16} /><span className="hidden sm:inline">Profile</span></Link></Button></div>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8 print:mx-0 print:max-w-none print:p-0 [&_label:not(.flex-row)]:flex [&_label:not(.flex-row)]:flex-col [&_label:not(.flex-row)]:gap-1.5">
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8 print:mx-0 print:max-w-none print:p-0 [&_label:not(.flex-row)]:flex [&_label:not(.flex-row)]:flex-col [&_label:not(.flex-row)]:gap-1.5">
           <ErrorBox message={error} />
           <Outlet />
         </main>

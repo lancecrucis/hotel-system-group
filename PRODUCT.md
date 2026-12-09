@@ -32,7 +32,7 @@ One system follows physical rooms and dining tables from availability and bookin
 - Hotel booking uses physical-room availability, a reviewed quote, a deposit checkout, and a server-verified payment callback. Stays are limited to 1–30 nights. A checked-in or unreleased room cannot be sold again.
 - Dining booking uses table capacity and timed availability; staff manage arrival, seating, and visit completion. Dining checks are non-itemized and do not include menu or kitchen workflows.
 - Housekeeping tracks dirty, cleaning, clean, and inspected states. Inspection releases a room for sale or check-in.
-- The system tracks reservation status, payments, external refund tickets, notifications, and bounded reports with CSV export. Customer booking requires a verified email.
+- The system tracks reservation status, payments, external refund tickets, guest complaint and feedback tickets, notifications, and bounded reports with CSV export. Customer booking requires a verified email.
 - The customer-facing assistant can search live room availability, prepare bookings or cancellations, and report reservation status. Booking or cancellation requires customer review and explicit confirmation; its AI provider must be configured separately.
 - There is no multi-property tenancy, channel-manager integration, restaurant floor plan, waitlist, itemized POS, or kitchen workflow.
 - This is a prototype. Real inventory, rates, policies, legal operator details, authorized invoicing, settlement reconciliation, backups, and operational checks require validation before public use.

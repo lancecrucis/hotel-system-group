@@ -33,6 +33,9 @@ export function WalkInReservation() {
   const [guests, setGuests] = useState('2');
   const [roomId, setRoomId] = useState('');
   const [roomSearch, setRoomSearch] = useState('');
+  const [paymentKind, setPaymentKind] = useState<'deposit' | 'full'>('deposit');
+  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'bank_transfer' | 'external_card'>('cash');
+  const [paymentReference, setPaymentReference] = useState('');
   const [time, setTime] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -51,7 +54,7 @@ export function WalkInReservation() {
   const availableSlots = dining.data?.slots.filter((slot) => slot.available) ?? [];
   const selectedTime = availableSlots.find((slot) => slot.start_time === time);
   const stayNights = Math.max(0, nights(checkIn, checkOut));
-  const total = selectedRoom ? Number(selectedRoom.price_per_night) * stayNights : 0;
+  const quote = selectedRoom?.quote;
   const maximumDiningGuests = useMemo(() => {
     const capacities = dining.data?.slots.flatMap((slot) => slot.tables.map((table) => table.capacity)) ?? [];
     return Math.min(
@@ -69,7 +72,7 @@ export function WalkInReservation() {
   async function create(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const contact = Object.fromEntries(new FormData(e.currentTarget));
-    if (type === 'hotel' && !selectedRoom) return setError('Select an available room.');
+    if (type === 'hotel' && (!selectedRoom || !quote)) return setError('Select an available room with a current price.');
     if (type === 'restaurant' && !selectedTime) return setError('Select an available dining time.');
     setBusy(true);
     setError('');
@@ -83,7 +86,7 @@ export function WalkInReservation() {
               check_in: checkIn,
               check_out: checkOut,
               guest_count: Number(guests),
-              guarantee_reason: 'Guest will pay at the property',
+              walk_in_payment: { kind: paymentKind, method: paymentMethod, reference: paymentMethod === 'cash' ? undefined : paymentReference.trim() },
             }
           : {
               ...contact,
@@ -262,10 +265,27 @@ export function WalkInReservation() {
             <div className="mb-5 flex items-start gap-[13px]">
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#f4f1ec] text-sm font-semibold text-[#1e2d4a]">3</span>
               <div>
-                <h2 className="m-0 !font-sans text-lg !font-semibold text-[#1e2d4a]">Special requests</h2>
-                <p className="mb-0 mt-1 text-sm text-[#5a6578]">Optional notes for the service team.</p>
+              <h2 className="m-0 !font-sans text-lg !font-semibold text-[#1e2d4a]">{type === 'hotel' ? 'Payment received' : 'Special requests'}</h2>
+                <p className="mb-0 mt-1 text-sm text-[#5a6578]">{type === 'hotel' ? 'Record the payment before confirming the room.' : 'Optional notes for the service team.'}</p>
               </div>
             </div>
+            {type === 'hotel' && <div className="mb-5 grid gap-3 sm:grid-cols-2">
+              <label className="booking-field">Amount collected
+                <select value={paymentKind} onChange={e => setPaymentKind(e.target.value as typeof paymentKind)} disabled={busy}>
+                  <option value="deposit">Deposit {quote ? money(quote.deposit) : ''}</option>
+                  <option value="full">Full stay {quote ? money(quote.total) : ''}</option>
+                </select>
+              </label>
+              <label className="booking-field">Payment method
+                <select value={paymentMethod} onChange={e => { setPaymentMethod(e.target.value as typeof paymentMethod); setPaymentReference(''); }} disabled={busy}>
+                  <option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="external_card">Card terminal</option>
+                </select>
+              </label>
+              {paymentMethod !== 'cash' && <label className="booking-field sm:col-span-2">Transaction reference
+                <input value={paymentReference} onChange={e => setPaymentReference(e.target.value)} required minLength={3} maxLength={100} disabled={busy} placeholder="Reference from bank or card terminal" />
+              </label>}
+              <p className="m-0 text-xs leading-5 text-muted sm:col-span-2">Confirm that {quote ? money(paymentKind === 'full' ? quote.total : quote.deposit) : 'the selected amount'} has been received. The booking is confirmed when this payment is recorded.</p>
+            </div>}
             <label className="booking-field">
               <span className="sr-only">Special requests</span>
               <textarea className="!min-h-24 !rounded-lg !border-[#d4c4b0] !bg-[#ffffff] text-sm focus:!border-[#5a6578] focus:!ring-2 focus:!ring-[#5a6578]/15" name="special_requests" rows={3} placeholder="Accessibility needs, arrival notes, dietary requests…" disabled={busy} />
@@ -286,7 +306,9 @@ export function WalkInReservation() {
                 <div className="flex items-start justify-between gap-4 border-b border-[#e8edf5] py-3 text-sm"><dt className="text-[#5a6578]">Dates</dt><dd className="text-right text-[#1e2d4a]">{dateLabel(checkIn)} – {dateLabel(checkOut)}</dd></div>
                 <div className="flex items-start justify-between gap-4 border-b border-[#e8edf5] py-3 text-sm"><dt className="text-[#5a6578]">Room</dt><dd className="max-w-[210px] text-right text-[#1e2d4a]">{selectedRoom ? `${selectedRoom.room_type} · ${selectedRoom.room_number}` : 'Select a room'}</dd></div>
                 <div className="flex items-start justify-between gap-4 border-b border-[#e8edf5] py-3 text-sm"><dt className="text-[#5a6578]">Stay</dt><dd className="text-right text-[#1e2d4a]">{stayNights} {stayNights === 1 ? 'night' : 'nights'}</dd></div>
-                <div className="flex items-start justify-between gap-4 border-b-0 pt-4 text-sm font-semibold"><dt className="text-[#1e2d4a]">Room charges before tax and benefits</dt><dd className="font-sans text-xl font-normal text-[#1e2d4a]">{money(total)}</dd></div>
+                <div className="flex items-start justify-between gap-4 border-b border-[#e8edf5] py-3 text-sm"><dt className="text-[#5a6578]">Stay total, including tax and service</dt><dd className="text-right font-semibold text-[#1e2d4a]">{quote ? money(quote.total) : '—'}</dd></div>
+                <div className="flex items-start justify-between gap-4 border-b-0 pt-4 text-sm font-semibold"><dt className="text-[#1e2d4a]">Payment received</dt><dd className="font-sans text-xl text-[#1e2d4a]">{quote ? money(paymentKind === 'full' ? quote.total : quote.deposit) : '—'}</dd></div>
+                {quote && paymentKind === 'deposit' && <div className="flex items-start justify-between gap-4 pt-2 text-sm"><dt className="text-[#5a6578]">Remaining at property</dt><dd className="text-right text-[#1e2d4a]">{money(quote.total - quote.deposit)}</dd></div>}
               </>
             ) : (
               <>
@@ -297,10 +319,10 @@ export function WalkInReservation() {
               </>
             )}
           </dl>
-          <div className="mb-4 flex items-center gap-2 rounded-lg border border-dashed border-[#b08d57] bg-[#f4f1ec] p-3 text-xs text-[#1e2d4a]"><Check size={16} aria-hidden="true" /><span>This walk-in will be confirmed immediately.</span></div>
+          <div className="mb-4 flex items-center gap-2 rounded-lg border border-dashed border-[#b08d57] bg-[#f4f1ec] p-3 text-xs text-[#1e2d4a]"><Check size={16} aria-hidden="true" /><span>{type === 'hotel' ? 'This room will be confirmed after the recorded payment.' : 'This walk-in will be confirmed immediately.'}</span></div>
           <ErrorBox message={error} />
-          <Button className="w-full" disabled={busy || (type === 'hotel' ? !selectedRoom : !selectedTime)}>
-            {busy ? 'Creating reservation…' : 'Create confirmed reservation'}
+          <Button className="w-full" disabled={busy || (type === 'hotel' ? !selectedRoom || !quote || (paymentMethod !== 'cash' && paymentReference.trim().length < 3) : !selectedTime)}>
+            {busy ? 'Creating reservation…' : type === 'hotel' ? 'Record payment and confirm room' : 'Create confirmed reservation'}
           </Button>
           <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-[#5a6578]"><Users size={14} aria-hidden="true" /> Your staff account will be recorded as the creator.</p>
         </aside>

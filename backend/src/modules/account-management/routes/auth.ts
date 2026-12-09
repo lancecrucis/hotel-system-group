@@ -79,6 +79,7 @@ authRouter.post(
           .transform((v) => v.toLowerCase()),
         password: strongPassword,
         confirm_password: z.string(),
+        privacy_agreement: z.literal(true, { error: 'Accept the privacy notice to create an account.' }),
       })
       .refine((d) => d.password === d.confirm_password, { message: 'Passwords do not match.', path: ['confirm_password'] })
       .parse(req.body);
@@ -93,8 +94,8 @@ authRouter.post(
     const token = randomBytes(32).toString('hex');
     await transaction(async (c) => {
       const inserted = await c.query(
-        `INSERT INTO users(first_name,last_name,email,password_hash,phone_number,date_of_birth)
-         VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,
+        `INSERT INTO users(first_name,last_name,email,password_hash,phone_number,date_of_birth,privacy_consented_at)
+         VALUES($1,$2,$3,$4,$5,$6,now()) RETURNING id`,
         [data.first_name, data.last_name, data.email, await hashPassword(data.password), data.phone_number, data.date_of_birth ?? null],
       );
       await c.query(
@@ -105,8 +106,11 @@ authRouter.post(
     });
 
     res.status(201).json({
-      message: 'Account created. Check your email for a verification link before making a reservation.',
+      message: env.EMAIL_PROVIDER === 'console'
+        ? 'Account created. Open the demo email below to verify your account.'
+        : 'Account created. Check your email for a verification link before making a reservation.',
       ...(env.NODE_ENV !== 'production' ? { verify_link: `${env.CLIENT_ORIGIN}/verify-email?token=${token}` } : {}),
+      ...(env.NODE_ENV !== 'production' ? { email_delivery: env.EMAIL_PROVIDER } : {}),
     });
   }),
 );
@@ -180,7 +184,9 @@ authRouter.post(
 
     const user = (await pool.query('SELECT id,email,email_verified_at FROM users WHERE email=$1', [email])).rows[0];
     if (!user) {
-      res.json({ message: 'If this email is registered and unverified, a new link has been sent.' });
+      res.json({ message: env.EMAIL_PROVIDER === 'console'
+        ? 'If this account is unverified, a demo verification email is available below.'
+        : 'If this email is registered and unverified, a new link has been sent.' });
       return;
     }
     if (user.email_verified_at) {
@@ -206,8 +212,11 @@ authRouter.post(
     });
 
     res.json({
-      message: 'If this email is registered and unverified, a new link has been sent.',
+      message: env.EMAIL_PROVIDER === 'console'
+        ? 'If this account is unverified, its demo verification email is shown below.'
+        : 'If this email is registered and unverified, a new link has been sent.',
       ...(env.NODE_ENV !== 'production' ? { verify_link: `${env.CLIENT_ORIGIN}/verify-email?token=${verifyToken}` } : {}),
+      ...(env.NODE_ENV !== 'production' ? { email_delivery: env.EMAIL_PROVIDER } : {}),
     });
   }),
 );
@@ -221,9 +230,13 @@ authRouter.post(
       .object({ email: z.string().email().max(254).transform((v) => v.toLowerCase()) })
       .parse(req.body);
 
+    const resetResponseMessage = env.EMAIL_PROVIDER === 'console'
+      ? 'If this email has an account, a demo reset email is available below.'
+      : 'If this email has an account, a reset link has been sent.';
+
     const user = (await pool.query('SELECT id,email FROM users WHERE email=$1', [email])).rows[0];
     if (!user) {
-      res.json({ message: 'If this email has an account, a reset link has been sent.' });
+      res.json({ message: resetResponseMessage });
       return;
     }
 
@@ -244,8 +257,9 @@ authRouter.post(
     await enqueueEmail(pool, passwordResetEmail(user.email, resetToken));
 
     res.json({
-      message: 'If this email has an account, a reset link has been sent.',
+      message: resetResponseMessage,
       ...(env.NODE_ENV !== 'production' ? { reset_link: `${env.CLIENT_ORIGIN}/reset-password?token=${resetToken}` } : {}),
+      ...(env.NODE_ENV !== 'production' ? { email_delivery: env.EMAIL_PROVIDER } : {}),
     });
   }),
 );

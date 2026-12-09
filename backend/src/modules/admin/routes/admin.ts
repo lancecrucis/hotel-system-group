@@ -3,9 +3,60 @@ import { z } from 'zod';
 import { pool } from '../../../config/database.js';
 import { requireUser, requireAdmin } from '../../../middleware/auth.js';
 import { route, HttpError } from '../../../shared/utils/http.js';
+import { transaction } from '../../../shared/utils/transaction.js';
 
 export const adminRouter = Router();
 adminRouter.use(requireUser, requireAdmin);
+
+adminRouter.get('/complaints', route(async (_req, res) => {
+  const result = await pool.query(
+    `SELECT c.id,c.ticket_reference,c.kind,c.category,c.priority,c.subject,c.message,c.status,c.reservation_id,
+            c.resolution_note,c.contact_name,c.contact_email,c.created_at,c.updated_at,
+            r.reservation_reference,u.first_name AS handled_first_name,u.last_name AS handled_last_name
+     FROM complaints c
+     LEFT JOIN reservations r ON r.id=c.reservation_id
+     LEFT JOIN users u ON u.id=c.handled_by
+     ORDER BY CASE WHEN c.status IN ('open','in_review') THEN 0 ELSE 1 END,
+              c.created_at DESC LIMIT 200`,
+  );
+  res.json({ tickets: result.rows });
+}));
+
+adminRouter.patch('/complaints/:id', route(async (req, res) => {
+  const id = z.uuid().parse(req.params.id);
+  const data = z.object({
+    status: z.enum(['open', 'in_review', 'resolved', 'dismissed']).optional(),
+    priority: z.enum(['low', 'normal', 'high', 'urgent']).optional(),
+    resolution_note: z.string().trim().max(2000).optional(),
+  }).refine(value => value.status !== undefined || value.priority !== undefined || value.resolution_note !== undefined,
+    'Choose a ticket update.').parse(req.body);
+
+  const ticket = await transaction(async (client) => {
+    const current = (await client.query('SELECT * FROM complaints WHERE id=$1 FOR UPDATE', [id])).rows[0];
+    if (!current) throw new HttpError(404, 'Ticket not found.');
+    const status = data.status ?? current.status;
+    const note = data.resolution_note ?? current.resolution_note;
+    if (['resolved', 'dismissed'].includes(status) && note.length < 3)
+      throw new HttpError(400, 'Add a response before closing this ticket.');
+    const changed = status !== current.status || note !== current.resolution_note;
+    const updated = (await client.query(
+      `UPDATE complaints SET status=$2,priority=$3,resolution_note=$4,handled_by=$5,updated_at=now()
+       WHERE id=$1 RETURNING id,ticket_reference,kind,category,priority,subject,message,status,
+       resolution_note,contact_name,contact_email,created_at,updated_at`,
+      [id, status, data.priority ?? current.priority, note, req.user!.id],
+    )).rows[0];
+    if (changed && current.reporter_id) {
+      await client.query('INSERT INTO notifications(user_id,title,message) VALUES($1,$2,$3)',
+        [current.reporter_id, 'Support ticket updated', `${current.ticket_reference}: ${status.replace('_', ' ')}. ${note || 'Check your support tickets for details.'}`]);
+    }
+    await client.query(
+      'INSERT INTO admin_activity_logs(user_id,action,entity_type,entity_id,description) VALUES($1,$2,$3,$4,$5)',
+      [req.user!.id, 'support_ticket_update', 'complaint', id, `${current.ticket_reference}: ${status}`],
+    );
+    return updated;
+  });
+  res.json({ ticket });
+}));
 
 /** Business overview for the admin dashboard (not desk operations). */
 adminRouter.get(

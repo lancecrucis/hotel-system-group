@@ -1,16 +1,18 @@
 import { Button } from '@/components/ui/button';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Eye, EyeOff, CircleHelp } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, MailCheck, MailQuestion } from 'lucide-react';
 import { api, send } from '../../../services/client';
 import { ErrorBox, PageHeader } from '../../../components/ui/common';
+import { DemoPasswordResetEmail, DemoVerificationEmail } from '../components/DemoVerificationEmail';
 
 export function ForgotPassword() {
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [resetLink, setResetLink] = useState('');
+  const [demoEmail, setDemoEmail] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -20,12 +22,13 @@ export function ForgotPassword() {
     setMessage('');
     setResetLink('');
     try {
-      const result = await api<{ message: string; reset_link?: string }>(
+      const result = await api<{ message: string; reset_link?: string; email_delivery?: string }>(
         '/auth/forgot-password',
         send('POST', { email }),
       );
       setMessage(result.message);
       if (result.reset_link) setResetLink(result.reset_link);
+      setDemoEmail(result.email_delivery === 'console');
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -34,40 +37,28 @@ export function ForgotPassword() {
   }
 
   return (
-    <div className="max-w-[720px]">
-      <PageHeader title="Forgot password" />
-      <details className="mb-4 rounded-lg border border-border-soft bg-white px-4 py-3 text-sm text-muted">
-        <summary className="flex cursor-pointer items-center gap-2 font-medium text-navy"><CircleHelp size={16} aria-hidden="true" />How does password reset work?</summary>
-        <p className="mb-0 mt-2">Enter your account email. If it matches an account, we’ll send a reset link. Open the link and choose a new password.</p>
-      </details>
-      <div className="border border-[#d4c4b0] bg-[#ffffff] p-[26px] max-[500px]:p-[22px]">
+    <div className="mx-auto w-full max-w-[600px] py-4 sm:py-8">
+      <PageHeader title="Forgot your password?" />
+      <div className="rounded-xl border border-[#d4c4b0] bg-white p-5 text-[#1e2d4a] sm:p-8">
+        <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-xl bg-[#f4f1ec] text-[#1e2d4a]">
+          <KeyRound size={24} aria-hidden="true" />
+        </div>
         <ErrorBox message={error} />
-        {message && <p className="text-[#5a6578]">{message}</p>}
-        {resetLink && (
-          <div className="mb-5 border border-[#d4c4b0] bg-[#f4f1ec] px-[15px] py-[13px] text-[13px]">
-            <span>
-              Dev link: <a href={resetLink}>Reset your password</a>
-            </span>
-          </div>
-        )}
-        <form className="flex flex-col gap-[18px]" onSubmit={submit}>
-          <label>
-            Email address
-            <input
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </label>
-          <Button disabled={busy}>
-            {busy ? 'Sending link…' : 'Send reset link'}
-          </Button>
-        </form>
-        <p>
-          <Link to="/login">Back to login</Link>
-        </p>
+        {!message ? <>
+          <p className="mb-6 text-sm leading-6 text-[#40506b]">Enter the email address for your account. We’ll help you choose a new password.</p>
+          <form className="space-y-5" onSubmit={submit}>
+            <label className="block text-sm font-medium text-[#1e2d4a]">Email address
+              <input className="mt-1.5 !min-h-11 !w-full !rounded-lg !border !border-[#d4c4b0] !bg-white !px-3 !py-2 !text-sm focus:!border-[#1e2d4a] focus:!outline-none focus:!ring-2 focus:!ring-[#1e2d4a]/20" type="email" required autoComplete="email" placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} />
+            </label>
+            <Button type="submit" className="w-full sm:w-auto" disabled={busy}>{busy ? 'Preparing link…' : 'Request reset link'}</Button>
+          </form>
+        </> : <>
+          <p role="status" className="text-sm leading-6 text-[#40506b]">{message}</p>
+          {resetLink && demoEmail && <DemoPasswordResetEmail recipient={email} link={resetLink} />}
+          {resetLink && !demoEmail && <p className="mt-4 text-sm"><a className="underline underline-offset-2" href={resetLink}>Open the local reset link</a></p>}
+          <Button type="button" variant="outline" className="mt-5" onClick={() => { setMessage(''); setResetLink(''); }}>Use another email</Button>
+        </>}
+        <div className="mt-7 border-t border-[#e8ded1] pt-5 text-sm"><Link className="text-[#1e2d4a] underline underline-offset-2" to="/login">Back to login</Link></div>
       </div>
     </div>
   );
@@ -166,19 +157,18 @@ export function ResetPassword() {
 export function VerifyEmail() {
   const [params] = useSearchParams();
   const token = params.get('token');
+  const requestedToken = useRef<string | null>(null);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(Boolean(token));
   const [email, setEmail] = useState('');
   const [resendMessage, setResendMessage] = useState('');
   const [resendLink, setResendLink] = useState('');
+  const [demoEmail, setDemoEmail] = useState(false);
 
   useEffect(() => {
-    if (!token) {
-      setError('Missing verification token.');
-      return;
-    }
-    setBusy(true);
+    if (!token || requestedToken.current === token) return;
+    requestedToken.current = token;
     api<{ message: string }>(`/auth/verify-email?token=${encodeURIComponent(token)}`)
       .then((r) => setMessage(r.message))
       .catch((e) => setError(e.message))
@@ -192,12 +182,13 @@ export function VerifyEmail() {
     setResendLink('');
     setBusy(true);
     try {
-      const result = await api<{ message: string; verify_link?: string }>(
+      const result = await api<{ message: string; verify_link?: string; email_delivery?: string }>(
         '/auth/resend-verification',
         send('POST', { email }),
       );
       setResendMessage(result.message);
       if (result.verify_link) setResendLink(result.verify_link);
+      setDemoEmail(result.email_delivery === 'console');
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -206,43 +197,32 @@ export function VerifyEmail() {
   }
 
   return (
-    <div className="max-w-[720px]">
-      <PageHeader title="Verify email" />
-      <div className="border border-[#d4c4b0] bg-[#ffffff] p-[26px] max-[500px]:p-[22px]">
+    <div className="mx-auto w-full max-w-[600px] py-4 sm:py-8">
+      <PageHeader title={message ? 'Email verified' : 'Verify your email'} />
+      <div className="rounded-xl border border-[#d4c4b0] bg-white p-5 text-[#1e2d4a] sm:p-8">
+        <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-xl bg-[#f4f1ec] text-[#1e2d4a]">
+          {message ? <MailCheck size={24} aria-hidden="true" /> : <MailQuestion size={24} aria-hidden="true" />}
+        </div>
         <ErrorBox message={error} />
-        {busy && <p className="text-[#5a6578]">Verifying…</p>}
-        {message && (
-          <div className="flex flex-col gap-[18px]">
-            <div className="mb-5 border border-[#d4c4b0] bg-[#f4f1ec] px-[15px] py-[13px] text-[13px]"><span>{message}</span></div>
-          <Button asChild><Link to="/login">Log in</Link></Button>
-          </div>
-        )}
-        {resendMessage && <p className="text-[#5a6578]">{resendMessage}</p>}
-        {resendLink && (
-          <div className="mb-5 border border-[#d4c4b0] bg-[#f4f1ec] px-[15px] py-[13px] text-[13px]">
-            <span>
-              Dev link: <a href={resendLink}>Verify now</a>
-            </span>
-          </div>
-        )}
-        {(error || (!token && !message)) && (
-          <form className="flex flex-col gap-[18px]" onSubmit={resend}>
-            <p className="text-[#5a6578]">Enter your email to receive a new verification link.</p>
-            <label>
-              Email address
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
+        {busy && <p role="status" className="text-sm text-[#40506b]">Checking your verification link…</p>}
+        {message && <div className="space-y-5">
+          <p role="status" className="text-base leading-relaxed">{message}</p>
+          <p className="text-sm leading-relaxed text-[#40506b]">Your account is ready. Sign in to book and manage reservations.</p>
+          <Button asChild><Link to="/login">Continue to login</Link></Button>
+        </div>}
+        {!message && !busy && <>
+          <p className="mb-5 text-sm leading-relaxed text-[#40506b]">{token ? 'That link could not be verified. Enter your email to request a fresh link.' : 'Enter the email you used to register to request a new verification link.'}</p>
+          <form className="space-y-4" onSubmit={resend}>
+            <label className="block text-sm font-medium text-[#1e2d4a]">Email address
+              <input className="mt-1.5 !min-h-11 !w-full !rounded-lg !border !border-[#d4c4b0] !bg-white !px-3 !py-2 !text-sm focus:!border-[#1e2d4a] focus:!outline-none focus:!ring-2 focus:!ring-[#1e2d4a]/20" type="email" required autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
             </label>
-            <Button disabled={busy}>{busy ? 'Sending…' : 'Resend verification'}</Button>
+            <Button type="submit" disabled={busy} className="w-full sm:w-auto">Request verification link</Button>
           </form>
-        )}
-        <p>
-          <Link to="/login">Back to login</Link>
-        </p>
+        </>}
+        {resendMessage && <p role="status" className="mt-5 text-sm leading-relaxed text-[#40506b]">{resendMessage}</p>}
+        {resendLink && demoEmail && <DemoVerificationEmail recipient={email} link={resendLink} />}
+        {resendLink && !demoEmail && <p className="mt-4 text-sm"><a className="underline underline-offset-2" href={resendLink}>Open the local verification link</a></p>}
+        <div className="mt-7 border-t border-[#e8ded1] pt-5 text-sm"><Link className="text-[#1e2d4a] underline underline-offset-2" to="/login">Back to login</Link></div>
       </div>
     </div>
   );

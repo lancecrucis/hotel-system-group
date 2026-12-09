@@ -5,6 +5,7 @@ import {
   UtensilsCrossed,
   ClipboardList,
   LogOut,
+  MessageSquareText,
 } from 'lucide-react';
 import { useAuth } from '../../app/providers/AuthContext';
 import { NotificationBell } from '../../features/reservation-tracking/components/NotificationBell';
@@ -23,6 +24,7 @@ export function Layout() {
   if (isAuthPage) {
     return (
       <div className="min-h-screen bg-cream text-navy">
+       <a className="skip-link" href="#main-content">Skip to main content</a>
        <header className="print:hidden bg-navy text-cream shadow-[0_8px_28px_rgba(18,26,44,0.12)] sticky top-0 z-20 border-b border-white/10 text-cream shadow-[0_4px_18px_rgba(30,45,74,.18)]">
           <div className="mx-auto flex h-full w-full items-center justify-between gap-4 px-[clamp(.75rem,5vw,14.5rem)] max-[800px]:gap-3 max-[800px]:px-4">
             <Link className="flex w-[clamp(8rem,14vw,14.6875rem)] min-w-0 shrink items-center justify-center no-underline max-[600px]:justify-start" to="/" aria-label="La Illustrada home">
@@ -32,6 +34,10 @@ export function Layout() {
               <Link className="whitespace-nowrap text-[15px] font-medium text-cream/90 underline underline-offset-4" to="/rooms">Rooms</Link>
               <Link className="whitespace-nowrap text-[15px] font-medium text-cream/90" to="/dining">Restaurant</Link>
             </nav>
+            <nav className="hidden items-center gap-3 text-sm font-medium max-[800px]:flex" aria-label="Mobile hotel navigation">
+              <Link className="text-cream underline-offset-4 hover:underline" to="/rooms">Rooms</Link>
+              <Link className="text-cream underline-offset-4 hover:underline" to="/dining">Restaurant</Link>
+            </nav>
             <div className="flex items-center gap-3 max-[800px]:hidden">
               <Button asChild size="sm"><Link to="/rooms">Book now</Link></Button>
               <Button asChild size="sm" variant="inverse"><Link to="/login">Login</Link></Button>
@@ -39,7 +45,7 @@ export function Layout() {
             </div>
           </div>
         </header>
-        <main className={`relative flex ${isAuthPage ? 'min-h-[calc(100svh-clamp(4.5rem,8vw,5.8125rem))] items-center py-3' : 'min-h-[calc(100vh-93px)] pt-[clamp(2.5rem,5.2vw,5.4375rem)] max-[600px]:min-h-[calc(100vh-76px)] max-[600px]:pt-10'} w-full justify-center overflow-x-hidden overflow-y-auto px-[clamp(1rem,4vw,4rem)] pb-4 max-[600px]:px-4`}>
+        <main id="main-content" tabIndex={-1} className={`relative flex ${isAuthPage ? 'min-h-[calc(100svh-clamp(4.5rem,8vw,5.8125rem))] items-center py-3' : 'min-h-[calc(100vh-93px)] pt-[clamp(2.5rem,5.2vw,5.4375rem)] max-[600px]:min-h-[calc(100vh-76px)] max-[600px]:pt-10'} w-full justify-center overflow-x-hidden overflow-y-auto px-[clamp(1rem,4vw,4rem)] pb-4 max-[600px]:px-4`}>
           <img className="pointer-events-none absolute right-0 top-0 h-full w-[min(40vw,33.75rem)] object-cover object-left opacity-30 max-[600px]:w-[min(32vw,12rem)]" src="/images/login%20elements/subtle%20art%20right.png" alt="" aria-hidden="true" />
           <ErrorBox message={error} />
           <Outlet />
@@ -50,6 +56,7 @@ export function Layout() {
 
   return (
     <div className="min-h-screen">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <div className="min-w-0 w-full">
         <header className="print:hidden bg-navy text-cream shadow-[0_8px_28px_rgba(18,26,44,0.12)] sticky top-0 z-20 border-b border-white/10 text-cream shadow-[0_4px_18px_rgba(30,45,74,.18)]">
           <div className="mx-auto grid min-h-[76px] max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center gap-5 px-9 py-3 max-[1200px]:gap-4 max-[1200px]:px-7 max-[800px]:grid-cols-[1fr_auto] max-[800px]:gap-3 max-[800px]:px-5 max-[500px]:gap-x-2.5 max-[500px]:gap-y-2.5 max-[500px]:p-3">
@@ -78,6 +85,11 @@ export function Layout() {
               )}
               {user && (
                 <>
+                  {!staff && (
+                    <NavLink className="flex items-center gap-[7px] whitespace-nowrap text-xs text-cream hover:text-white max-[1200px]:[&>span]:sr-only" to="/support" title="Complaints and feedback" aria-label="Complaints and feedback">
+                      <MessageSquareText size={18} aria-hidden="true" /><span>Support</span>
+                    </NavLink>
+                  )}
                   {!staff && (
                     <NavLink
                       className="flex items-center gap-[7px] whitespace-nowrap text-xs text-cream hover:text-white max-[1200px]:[&>span]:sr-only"
@@ -123,7 +135,7 @@ export function Layout() {
             </div>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-[1280px] rounded-none px-9 pb-16 pt-10 font-sans text-navy max-[1200px]:p-7 max-[800px]:px-5 max-[800px]:py-[25px] max-[500px]:px-4 max-[500px]:py-[22px] print:mx-0 print:max-w-none print:p-0 [&_label:not(.flex-row)]:flex [&_label:not(.flex-row)]:flex-col [&_label:not(.flex-row)]:gap-1.5">
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1280px] rounded-none px-9 pb-16 pt-10 font-sans text-navy max-[1200px]:p-7 max-[800px]:px-5 max-[800px]:py-[25px] max-[500px]:px-4 max-[500px]:py-[22px] print:mx-0 print:max-w-none print:p-0 [&_label:not(.flex-row)]:flex [&_label:not(.flex-row)]:flex-col [&_label:not(.flex-row)]:gap-1.5">
           <ErrorBox message={error} />
           <Outlet />
         </main>
