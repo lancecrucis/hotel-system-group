@@ -61,6 +61,8 @@ export function ReservationDetail() {
   const [assignmentTableId, setAssignmentTableId] = useState('');
   const [refundForm,setRefundForm]=useState<{mode:'request'|'completed'|'declined';ticketId?:string;amount:number}|null>(null);
   const [benefitKind,setBenefitKind]=useState('');
+  const [cardPreview,setCardPreview]=useState('');
+  const [cardLoading,setCardLoading]=useState(false);
   const location = useLocation();
   useEffect(() => {
     const target = location.hash.replace('#', '');
@@ -86,6 +88,12 @@ export function ReservationDetail() {
     } finally {
       setBusy(false);
     }
+  }
+  async function viewCard() {
+    setCardLoading(true);setError('');
+    try { const result=await api<{image_data:string}>(`/hotel/reservations/${id}/benefit-card`);setCardPreview(result.image_data); }
+    catch(cause){setError((cause as Error).message);}
+    finally{setCardLoading(false);}
   }
   if (!query.data)
     return (
@@ -468,6 +476,16 @@ export function ReservationDetail() {
               )}
             </dl>
           </section>
+          {r.hotel && query.data.benefit_card && <section className="rounded-xl border border-border-soft bg-white p-5">
+            <h2 className="mb-2 text-lg font-semibold text-navy">Senior or PWD card</h2>
+            <p className="mb-1 text-sm text-navy">{query.data.benefit_card.kind==='senior'?'Senior citizen':'PWD'} card uploaded</p>
+            <p className="mb-3 text-sm text-muted">{query.data.benefit_card.status==='pending'?'Waiting for reception to review the card.':'Card image reviewed by reception.'} {r.benefit?.source==='uploaded_card'?'The senior discount is included in the booked price.':'Check the payment summary for the booked price.'}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" disabled={cardLoading} onClick={viewCard}>{cardLoading?'Loading photo…':'View card photo'}</Button>
+              {staff && query.data.benefit_card.status==='pending' && <Button type="button" variant="outline" disabled={busy} onClick={()=>mutate(`/hotel/reservations/${id}/benefit-card`,'PATCH',{},'Card image marked as reviewed.')}>Mark image reviewed</Button>}
+            </div>
+            {cardPreview && <img src={cardPreview} alt="Uploaded senior or PWD card" className="mt-4 max-h-80 max-w-full rounded-lg border border-border-soft object-contain"/>}
+          </section>}
           <section className="border border-[#d4c4b0] bg-[#ffffff] p-[26px]">
             <h2 className="mb-2 text-lg font-semibold tracking-tight text-navy">Status timeline</h2>
             <ol className="relative ml-1 list-none space-y-5 border-l-2 border-[#ddd] pl-7">
@@ -585,7 +603,7 @@ export function ReservationDetail() {
                     if (r.hotel) rows.push(['Stay', `${dateLabel(r.hotel.check_in)} – ${dateLabel(r.hotel.check_out)}`], ['Room', `${r.hotel.room_type} · ${r.hotel.room_number||'Not assigned'}`]);
                     else rows.push(['Dining date', dateLabel(r.restaurant!.reservation_date)], ['Table', r.restaurant!.table_name ?? 'Unassigned']);
                     rows.push(['Internal statement reference', invoiceQuery.data!.invoice!.invoice_number], ['Subtotal', money(r.subtotal_amount)], ['Tax', money(r.tax_amount)], ['Service fee', money(r.service_fee_amount)]);
-                    if(r.benefit)rows.push(['POS benefit discount',money(r.benefit.discount_amount)],['Eligible guests',String(r.benefit.eligible_count)],['POS reference',r.benefit.external_reference]);
+                    if(r.benefit){rows.push([r.benefit.source==='external_pos'?'POS benefit discount':'Senior card discount',money(r.benefit.discount_amount)],['Eligible guests',String(r.benefit.eligible_count)]);if(r.benefit.external_reference)rows.push(['POS reference',r.benefit.external_reference]);}
                     rows.push(['Total', money(r.total_amount)]);
                     printReceipt(r.hotel ? 'Room booking statement' : 'Dining booking statement', rows);
                   }}>Print statement</Button>}

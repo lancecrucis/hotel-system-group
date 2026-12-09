@@ -41,6 +41,27 @@ function isoDaysAgo(days: number) {
   return new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
 }
 
+function downloadDailyCsv(report: ReportPayload) {
+  const cell = (value: string | number) => {
+    const text = String(value);
+    const safe = /^[=+@\-\t\r]/.test(text) ? `'${text}` : text;
+    return `"${safe.replaceAll('"', '""')}"`;
+  };
+  const rows = [
+    ['Day', 'Reservations', 'Active booking value (PHP)', 'Released booking value (PHP)'],
+    ...report.daily.map((row) => [row.day, row.reservations, row.booked_total, row.released_total]),
+  ];
+  const csv = '\uFEFF' + rows.map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n';
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `reservation-daily-${report.range.from}-to-${report.range.to}.csv`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function AdminReports() {
   const [from, setFrom] = useState(isoDaysAgo(30));
   const [to, setTo] = useState(new Date().toISOString().slice(0, 10));
@@ -96,6 +117,9 @@ export function AdminReports() {
         </label>
         <Button type="submit" className="min-w-[120px]">
           Apply range
+        </Button>
+        <Button type="button" variant="outline" disabled={!data || query.loading} onClick={() => data && downloadDailyCsv(data)}>
+          Download daily CSV
         </Button>
         <div className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
           {[7, 30, 90].map((days) => (

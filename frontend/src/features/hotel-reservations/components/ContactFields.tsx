@@ -57,13 +57,21 @@ export function ContactFields({ value, onChange }: { value?: ContactDetails; onC
   );
 }
 
-export function PrivacyNotice() {
+export function PrivacyNotice({ consent = false }: { consent?: boolean } = {}) {
   const property=useQuery<{legal_name:string;contact_email:string|null;policy_url:string|null}>('/property/privacy');
+  const content = <>
+    <p>{property.data?.legal_name??'La Illustrada'} uses your name and contact details to create your account, arrange bookings, send updates, and resolve payment questions.</p>
+    <p>The relevant reception team can access your reservation. Online deposits use Xendit and booking messages use our email provider. Please leave identification numbers and medical details out of special requests.</p>
+    {property.data?.contact_email&&<p>Privacy contact: <a className="underline underline-offset-2" href={'mailto:'+property.data.contact_email}>{property.data.contact_email}</a></p>}
+    {property.data?.policy_url?<p><a className="font-medium underline underline-offset-2" href={property.data.policy_url} target="_blank" rel="noreferrer">Read the full privacy policy, including retention periods and your rights</a></p>:<p>The property must publish its operator contact and retention periods before live use.</p>}
+  </>;
+  if (consent) return <section className="space-y-4 border-y border-[#e8ded1] py-5">
+    <h3 className="m-0 font-sans text-base font-semibold text-[#1e2d4a]">How we use your information</h3>
+    <div className="space-y-3 font-sans text-sm leading-6 text-[#40506b] [&_p]:m-0 [&_a]:text-[#1e2d4a]">{content}</div>
+  </section>;
   return <details className="my-3 text-sm text-muted">
     <summary className="cursor-pointer font-semibold text-navy">How we use your information</summary>
-    <p className="mt-2">{property.data?.legal_name??'La Illustrada'} uses your name and contact details to create your account, arrange bookings, send updates and resolve payment questions. The relevant reception team can access your reservation. Online deposits use Xendit and booking messages use our email provider. Please leave identification numbers and medical details out of special requests.</p>
-    {property.data?.contact_email&&<p className="mt-2">Privacy contact: <a href={'mailto:'+property.data.contact_email}>{property.data.contact_email}</a></p>}
-    {property.data?.policy_url?<p className="mt-2"><a href={property.data.policy_url} target="_blank" rel="noreferrer">Read the full privacy policy, including retention periods and your rights</a></p>:<p className="mt-2">The property must publish its operator contact and retention periods before live use.</p>}
+    <div className="mt-2 space-y-2">{content}</div>
   </details>;
 }
 

@@ -80,8 +80,8 @@ export function DiningSearch({compact=false}:{compact?:boolean}) {
   </div>;
 }
 export function Dining() {
-  return <main className="mx-auto max-w-3xl">
+  return <div className="mx-auto max-w-3xl">
     <section className="overflow-hidden rounded-2xl bg-white"><img className="h-40 w-full object-cover md:h-52" src="/images/landing/dining-1280.jpg" alt="Garden-side restaurant"/>
       <div className="p-5 md:p-8"><h1 className="mb-6 text-4xl font-semibold">Reserve a table</h1><DiningSearch/></div>
-    </section></main>;
+    </section></div>;
 }

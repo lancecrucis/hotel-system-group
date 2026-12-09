@@ -146,7 +146,7 @@ trackingRouter.get(
     if (!reservation) throw new HttpError(404, 'Reservation not found.');
     if (req.user!.role !== 'customer' && !canManageType(req.user!.role, reservation.reservation_type))
       throw new HttpError(404, 'Reservation not found.');
-    const [history, payments, refunds, refundTickets, lateCheckout] = await Promise.all([
+    const [history, payments, refunds, refundTickets, lateCheckout, benefitCard] = await Promise.all([
       pool.query(
         'SELECT h.*,u.first_name AS changed_by_name FROM reservation_status_history h LEFT JOIN users u ON u.id=h.changed_by WHERE reservation_id=$1 ORDER BY changed_at,id',
         [id],
@@ -164,6 +164,7 @@ trackingRouter.get(
         [id],
       ),
       pool.query('SELECT * FROM late_checkout_requests WHERE reservation_id=$1 ORDER BY created_at DESC',[id]),
+      pool.query('SELECT kind,status,uploaded_at,reviewed_at FROM hotel_benefit_cards WHERE reservation_id=$1',[id]),
     ]);
     res.json({
       reservation,
@@ -172,6 +173,7 @@ trackingRouter.get(
       refunds: refunds.rows,
       refund_tickets: refundTickets.rows,
       late_checkout_requests: lateCheckout.rows,
+      benefit_card: benefitCard.rows[0] ?? null,
       allowed_actions: allowedActions(reservation.reservation_type, reservation.status, req.user!.role),
     });
   }),
@@ -848,7 +850,7 @@ trackingRouter.post(
       const invoiceNumber = `DIN-${randomBytes(6).toString('hex').toUpperCase()}`;
       const invoice = (await c.query(
         `INSERT INTO invoices(reservation_id,invoice_number,subtotal_amount,tax_amount,service_fee_amount,total_amount,status,paid_at)
-         VALUES($1,$2,$3,$4,$5,$6,CASE WHEN $6=0 THEN 'paid' ELSE 'issued' END,CASE WHEN $6=0 THEN now() ELSE NULL END)
+         VALUES($1,$2,$3,$4,$5,$6,CASE WHEN $6::numeric=0 THEN 'paid' ELSE 'issued' END,CASE WHEN $6::numeric=0 THEN now() ELSE NULL END)
          ON CONFLICT(reservation_id) DO UPDATE SET subtotal_amount=EXCLUDED.subtotal_amount,tax_amount=EXCLUDED.tax_amount,
            service_fee_amount=EXCLUDED.service_fee_amount,total_amount=EXCLUDED.total_amount,
            status=CASE WHEN EXCLUDED.total_amount=0 OR invoices.status='paid' THEN 'paid' ELSE 'issued' END,

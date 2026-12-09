@@ -42,7 +42,7 @@ export function PaymentResult() {
   const failed = !returned && !paid && !pending && Boolean(payment);
 
   return (
-    <main className="mx-auto flex max-w-5xl justify-center px-4 py-8 sm:py-12">
+    <div className="mx-auto flex max-w-5xl justify-center px-4 py-8 sm:py-12">
       <div
         role="region"
         aria-label="Payment status"
@@ -83,7 +83,7 @@ export function PaymentResult() {
                   <p className="m-0 text-sm leading-relaxed text-muted">
                     We received <strong className="text-navy">{money(payment.amount)}</strong>
                     {payment.channel ? ` via ${payment.channel.toUpperCase()}` : ''} and your reservation is confirmed.
-                    A confirmation was sent to your email.
+                    You can view the confirmation under My reservations.
                   </p>
                   {reservation && (
                     <dl className="m-0 w-full divide-y divide-border-soft rounded-xl border border-border-soft bg-surface px-4 py-1 text-sm">
@@ -165,6 +165,6 @@ export function PaymentResult() {
           )}
         </div>
       </div>
-    </main>
+    </div>
   );
 }

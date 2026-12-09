@@ -7,6 +7,7 @@ import { errorHandler } from './middleware/error-handler.js';
 import { authenticate } from './middleware/auth.js';
 import { HttpError } from './shared/utils/http.js';
 import { authRouter } from './modules/account-management/routes/auth.js';
+import { supportRouter } from './modules/account-management/routes/support.js';
 import { hotelRouter } from './modules/hotel-reservations/routes/hotel.js';
 import { restaurantRouter } from './modules/restaurant-reservations/routes/restaurant.js';
 import { trackingRouter } from './modules/reservation-tracking/routes/tracking.js';
@@ -53,6 +54,7 @@ export function createApp(checkDatabase: () => Promise<unknown> = () => pool.que
   });
   app.use('/api', authenticate);
   app.use('/api/auth', authRouter);
+  app.use('/api/support', supportRouter);
   app.use('/api/hotel', hotelRouter);
   app.use('/api/restaurant', restaurantRouter);
   app.use('/api/assistant', assistantRouter);

@@ -49,19 +49,26 @@ test('auth: full flow — register, login, reset, revoke', async (context) => {
     email: `authtest-${suffix}@example.com`,
     password: 'Test123!', confirm_password: 'Test123!',
     phone_number: '+63 917 123 4567',
+    privacy_agreement: true,
   };
 
   // -- REGISTRATION --
   const reg = await req('/auth/register', 'POST', user);
   assert.equal(reg.status, 201, `register: ${JSON.stringify(reg.body)}`);
-  assert.match(reg.body.message, /verification link/i);
+  assert.match(reg.body.message, /demo email|verification link/i);
   assert.ok(!reg.body.user);
   assert.ok(reg.body.verify_link);
+  assert.equal(reg.body.email_delivery, 'console');
   assert.equal(reg.cookie, '');
 
-  const uid = (await pool.query('SELECT id FROM users WHERE email=$1', [user.email])).rows[0];
+  const uid = (await pool.query('SELECT id,privacy_consented_at FROM users WHERE email=$1', [user.email])).rows[0];
   assert.ok(uid);
+  assert.ok(uid.privacy_consented_at);
   userIds.push(uid.id);
+
+  // Direct API calls must also include explicit consent.
+  assert.equal((await req('/auth/register', 'POST', { ...user, email: `no-consent-${suffix}@example.com`, privacy_agreement: false })).status, 400);
+  assert.equal((await pool.query('SELECT 1 FROM users WHERE email=$1', [`no-consent-${suffix}@example.com`])).rowCount, 0);
 
   // Duplicate
   assert.equal((await req('/auth/register', 'POST', user)).status, 409);
@@ -92,11 +99,13 @@ test('auth: full flow — register, login, reset, revoke', async (context) => {
   const forgot = await req('/auth/forgot-password', 'POST', { email: user.email });
   assert.equal(forgot.status, 200);
   assert.ok(forgot.body.reset_link);
+  assert.equal(forgot.body.email_delivery, 'console');
 
   // No such email — must not leak
   const noUserForgot = await req('/auth/forgot-password', 'POST', { email: `no-${suffix}@x.com` });
   assert.equal(noUserForgot.status, 200);
   assert.ok(!noUserForgot.body.reset_link);
+  assert.equal(noUserForgot.body.message, forgot.body.message);
 
   // -- RESET PASSWORD --
   const resetToken = new URL(forgot.body.reset_link!).searchParams.get('token')!;
@@ -121,7 +130,7 @@ test('auth: full flow — register, login, reset, revoke', async (context) => {
   const rateEmail = `rate-${suffix}@example.com`;
   await req('/auth/register', 'POST', {
     first_name: 'R', last_name: 'T', email: rateEmail,
-    phone_number: '+63 917 123 4567', password: 'Test123!', confirm_password: 'Test123!',
+    phone_number: '+63 917 123 4567', password: 'Test123!', confirm_password: 'Test123!', privacy_agreement: true,
   });
   const rateUid = (await pool.query('SELECT id FROM users WHERE email=$1', [rateEmail])).rows[0];
   if (rateUid) {
@@ -151,7 +160,7 @@ test('auth: resend for verified email is harmless', async (context) => {
   const email = `resend-${suffix}@example.com`;
   const r = await req('/auth/register', 'POST', {
     first_name: 'R', last_name: 'T', email,
-    phone_number: '+63 917 123 4567', password: 'Test123!', confirm_password: 'Test123!',
+    phone_number: '+63 917 123 4567', password: 'Test123!', confirm_password: 'Test123!', privacy_agreement: true,
   });
   assert.equal(r.status, 201);
   const verifyToken = new URL(r.body.verify_link!).searchParams.get('token')!;

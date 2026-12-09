@@ -14,6 +14,29 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { addDays, format } from 'date-fns';
 
+async function prepareCardImage(file: File): Promise<string> {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10_000_000)
+    throw new Error('Choose a JPG, PNG, or WebP image under 10 MB.');
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('This browser could not prepare the card image.');
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    let result = canvas.toDataURL('image/jpeg', 0.78);
+    if (result.length > 660000) result = canvas.toDataURL('image/jpeg', 0.56);
+    if (result.length > 660000) throw new Error('This image is too detailed. Try a smaller photo.');
+    return result;
+  } finally {
+    bitmap.close();
+  }
+}
+
 const galleryByType: Record<string, string[]> = {
   'Standard Queen': ['/images/rooms/deluxe-king.webp', '/images/rooms/deluxe-king-view.png'],
   'Standard Twin': ['/images/rooms/deluxe-twin.webp', '/images/rooms/deluxe-twin-view.png'],
@@ -38,6 +61,8 @@ export function RoomCheckout() {
   const params = new URLSearchParams(location.search);
   const queryParams = new URLSearchParams(params);
   queryParams.set('include_unavailable', 'true');
+  const [cardKind,setCardKind] = useState<'senior'|'pwd'|''>('');
+  if (cardKind === 'senior') queryParams.set('benefit_kind', 'senior');
   const query = useQuery<{ rooms:Room[] }>('/hotel/rooms?' + queryParams);
   const room = query.data?.rooms.find(item => item.id===id);
   const quote = room?.quote;
@@ -49,6 +74,9 @@ export function RoomCheckout() {
   const [photo,setPhoto] = useState(0);
   const [checkInOpen,setCheckInOpen] = useState(false);
   const [checkOutOpen,setCheckOutOpen] = useState(false);
+  const [cardImage,setCardImage] = useState('');
+  const [cardName,setCardName] = useState('');
+  const [cardBusy,setCardBusy] = useState(false);
   const returnPath = location.pathname+location.search;
   const photos = room ? roomPhotos(room) : [];
   const checkIn = params.get('check_in') || day(1);
@@ -66,14 +94,15 @@ export function RoomCheckout() {
 
   async function reserve(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!room || !room.available || !quote || accepted!==quote.key || busy || query.loading) return;
+    if (!room || !room.available || !quote || accepted!==quote.key || busy || cardBusy || (cardKind && !cardImage) || query.loading) return;
     setBusy(true);
     setError('');
     try {
       const result = await api<{payment:{payment_link_url:string}}>('/hotel/reservations',send('POST',{
         ...Object.fromEntries(new FormData(event.currentTarget)), room_type_id:room.id,
         check_in:params.get('check_in'),check_out:params.get('check_out'),guest_count:Number(params.get('guests')),
-        payment_method:'online',quote_key:quote.key
+        payment_method:'online',quote_key:quote.key,
+        ...(cardKind ? { benefit_card: { kind: cardKind, image_data: cardImage } } : {}),
       }));
       window.location.assign(result.payment.payment_link_url);
     } catch(cause) {
@@ -83,7 +112,7 @@ export function RoomCheckout() {
       setBusy(false);
     }
   }
-  return <main className="mx-auto max-w-5xl">
+  return <div className="mx-auto max-w-5xl">
     <Button asChild variant="outline" size="sm" className="mb-6 bg-white"><Link to={'/rooms'+location.search}><ArrowLeft size={16} aria-hidden="true" />Back to available rooms</Link></Button>
     <div className="mb-6"><p className="text-xs font-semibold uppercase tracking-wider text-muted">{step==='details'?'Explore your room':'Complete your booking'}</p><h1 className="mt-1 text-3xl font-semibold tracking-tight text-navy">{step==='details'?'Room details':'Review your stay'}</h1></div>
     <ErrorBox message={error || query.error}/>
@@ -125,7 +154,8 @@ export function RoomCheckout() {
           {room.special_amenities && <p className="mt-4 text-sm text-muted">{room.special_amenities}</p>}
           <div className="mt-6 border-t border-border-soft pt-5">
             <p className="m-0 text-sm font-medium text-muted">Grand total for your stay</p>
-            <p className="mb-0 mt-1 text-[32px] font-semibold leading-tight tabular-nums tracking-tight text-navy">{money(quote.total)}</p>
+              <p className="mb-0 mt-1 text-[32px] font-semibold leading-tight tabular-nums tracking-tight text-navy">{money(quote.total)}</p>
+              {quote.discount>0 && <p className="mb-0 mt-1 text-xs text-muted">Includes one senior’s share of the room discount and tax exemption, pending card review.</p>}
             <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-gold/35 bg-gold/10 px-4 py-3"><span className="text-sm font-semibold text-navy">Due now</span><strong className="text-xl font-semibold tabular-nums text-navy">{money(quote.deposit)}</strong></div>
             <p className="mb-0 mt-2 text-xs text-muted">The remaining {money(quote.total-quote.deposit)} is due at the hotel.</p>
           </div>
@@ -133,18 +163,43 @@ export function RoomCheckout() {
           <Button type="button" className="mt-5 w-full" disabled={!room.available || query.loading} onClick={()=>setStep('booking')}>Continue to guest details</Button>
         </section>
       </div> :
-      <form onSubmit={reserve} className="grid items-start gap-6 md:grid-cols-[1.1fr_1fr]">
+      <form onSubmit={reserve} aria-busy={busy || cardBusy} className="grid items-start gap-6 md:grid-cols-[1.1fr_1fr]">
         <section className="booking-panel"><Button type="button" variant="ghost" size="sm" className="mb-4 !px-0" onClick={()=>setStep('details')}><ArrowLeft size={16} aria-hidden="true" />Room details</Button><h2 className="mb-5 text-xl font-semibold">Guest details</h2>
-          {user ? <><div className="grid gap-4 sm:grid-cols-2"><ContactFields/></div><PrivacyNotice/></> :
+          {user ? <><div className="grid gap-4 sm:grid-cols-2"><ContactFields/></div><PrivacyNotice/>
+            <div className="mt-6 border-t border-border-soft pt-5">
+              <h3 className="mb-1 text-base font-semibold text-navy">Senior or PWD card</h3>
+              <p className="mb-3 text-sm text-muted">Optional. One senior card applies the discount to that guest’s share of the room. Reception reviews the card after booking.</p>
+              <label className="booking-field">Card type
+                <select value={cardKind} onChange={event=>{setCardKind(event.target.value as typeof cardKind);setCardImage('');setCardName('');setAccepted('');}}>
+                  <option value="">No card</option><option value="senior">Senior citizen</option><option value="pwd">PWD</option>
+                </select>
+              </label>
+              {cardKind && <div className="mt-3">
+                <label className="booking-field">Card photo
+                  <input key={cardKind} type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="benefit-card-help" required={!cardImage} onChange={async event=>{
+                    const file=event.target.files?.[0];setCardImage('');setCardName('');setError('');
+                    if(!file)return;
+                    setCardBusy(true);
+                    try { const image=await prepareCardImage(file);setCardImage(image);setCardName(file.name); }
+                    catch(cause){setError((cause as Error).message);event.target.value='';}
+                    finally{setCardBusy(false);}
+                  }}/>
+                </label>
+                {cardBusy && <p className="mt-2 text-sm text-muted" role="status">Preparing card photo…</p>}
+                {cardImage && <div className="mt-3 flex items-center gap-3 rounded-xl border border-border-soft bg-surface p-3"><img src={cardImage} alt="Selected card preview" className="h-20 w-28 rounded-md object-cover"/><span className="min-w-0 break-all text-sm text-navy">{cardName}<br/><span className="text-muted">Ready to submit for staff review</span></span></div>}
+              </div>}
+              <p id="benefit-card-help" className="mb-0 mt-3 text-xs leading-relaxed text-muted">Choose a clear JPG, PNG, or WebP photo. A senior card updates the booking price now, subject to reception reviewing the card. A PWD card is saved for staff review; ask reception for a PWD quote.</p>
+            </div>
+          </> :
             <><p className="mb-4">Sign in to save this stay and receive your payment confirmation.</p><Button type="button" onClick={()=>navigate('/login',{state:bookingLogin(returnPath)})}>Sign in to continue</Button></>}
         </section>
         <aside className="booking-panel"><div className="flex gap-3"><img src={photos[0]} alt="" className="h-20 w-24 shrink-0 rounded-lg object-cover" /><div><p className="text-xs font-semibold uppercase tracking-wider text-muted">Selected room</p><h2 className="text-xl font-semibold">{room.room_type}</h2><p className="text-sm text-muted">{dateLabel(params.get('check_in')!)} – {dateLabel(params.get('check_out')!)} · {params.get('guests')} guests</p><Button type="button" variant="link" size="sm" className="mt-1 h-auto min-h-0 !px-0 !py-0" onClick={()=>setStep('details')}>Change dates</Button></div></div>
-          <dl className="my-5 space-y-2 border-t border-border-soft pt-5">{([['Room charges',quote.subtotal],['Tax',quote.tax],['Service charge',quote.serviceFee]] as const).map(([label,value])=><div key={label} className="flex justify-between gap-4 text-sm"><dt className="text-muted">{label}</dt><dd className="font-medium tabular-nums text-navy">{money(value)}</dd></div>)}</dl>
-          <div className="border-t border-border-soft pt-4"><div className="flex items-baseline justify-between gap-3"><span className="text-sm font-semibold text-navy">Grand total</span><strong className="text-2xl font-semibold tabular-nums text-navy">{money(quote.total)}</strong></div><div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-gold/35 bg-gold/10 px-4 py-3"><span className="text-sm font-semibold text-navy">Due now</span><strong className="text-xl font-semibold tabular-nums text-navy">{money(quote.deposit)}</strong></div><p className="mb-0 mt-2 text-xs text-muted">{money(quote.total-quote.deposit)} due at the hotel</p></div>
+          <dl className="my-5 space-y-2 border-t border-border-soft pt-5">{([['Room charges',quote.subtotal],['Tax',quote.tax+quote.vatExempt],['Service charge',quote.serviceFee]] as const).map(([label,value])=><div key={label} className="flex justify-between gap-4 text-sm"><dt className="text-muted">{label}</dt><dd className="font-medium tabular-nums text-navy">{money(value)}</dd></div>)}{quote.vatExempt>0 && <div className="flex justify-between gap-4 text-sm"><dt className="text-muted">Senior tax exemption</dt><dd className="font-medium tabular-nums text-navy">−{money(quote.vatExempt)}</dd></div>}{quote.discount>0 && <div className="flex justify-between gap-4 text-sm"><dt className="text-muted">Senior discount (20% of one guest’s share)</dt><dd className="font-medium tabular-nums text-navy">−{money(quote.discount)}</dd></div>}</dl>
+          <div className="border-t border-border-soft pt-4"><div className="flex items-baseline justify-between gap-3"><span className="text-sm font-semibold text-navy">Grand total</span><strong className="text-2xl font-semibold tabular-nums text-navy">{money(quote.total)}</strong></div><div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-gold/35 bg-gold/10 px-4 py-3"><span className="text-sm font-semibold text-navy">Due now</span><strong className="text-xl font-semibold tabular-nums text-navy">{money(quote.deposit)}</strong></div><p className="mb-0 mt-2 text-xs text-muted">{money(quote.total-quote.deposit)} due at the hotel</p><p className="sr-only" role="status">Booking price: {money(quote.total)} total; {money(quote.deposit)} deposit due now.</p></div>
           <p className="border-t border-border-soft pt-4 text-sm">Cancel by {timestamp(quote.cutoff)} (Manila) for a full return. After that, or for a no-show, the property retains up to one night’s room rate.</p>
-          <p className="mt-3 rounded-lg bg-surface p-3 text-sm">Need a senior citizen or PWD benefit? Ask reception for a verified assisted quote before paying this standard rate. Staff record the eligible share and authorized POS reference.</p>
-          {user && <><label className="my-4 flex flex-row items-start gap-3 rounded-lg border border-border-soft bg-surface p-3 text-sm leading-relaxed text-navy"><input className="!mt-0.5 !h-5 !min-h-0 !w-5 shrink-0 accent-navy" type="checkbox" required checked={accepted===quote.key} onChange={e=>setAccepted(e.target.checked?quote.key:'')}/><span>I accept the price, deposit, and cancellation terms shown here.</span></label><Button className="w-full" disabled={busy || query.loading || accepted!==quote.key}>{busy?'Opening payment…':'Pay '+money(quote.deposit)+' deposit'}</Button></>}
+          <p className="mt-3 rounded-lg bg-surface p-3 text-sm">{cardKind==='senior'?'The senior discount is included in this price for one eligible guest. Reception will review the uploaded card.':'For a PWD benefit, ask reception for an assisted quote before paying. A PWD card upload alone does not change this price.'}</p>
+          {user && <><label className="my-4 flex flex-row items-start gap-3 rounded-lg border border-border-soft bg-surface p-3 text-sm leading-relaxed text-navy"><input className="!mt-0.5 !h-5 !min-h-0 !w-5 shrink-0 accent-navy" type="checkbox" required checked={accepted===quote.key} onChange={e=>setAccepted(e.target.checked?quote.key:'')}/><span>I accept the price, deposit, and cancellation terms shown here.</span></label><Button className="w-full" disabled={busy || cardBusy || (cardKind!=='' && !cardImage) || query.loading || accepted!==quote.key}>{busy?'Opening payment…':'Pay '+money(quote.deposit)+' deposit'}</Button></>}
         </aside>
       </form>}
-  </main>;
+  </div>;
 }

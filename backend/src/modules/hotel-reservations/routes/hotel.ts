@@ -214,6 +214,7 @@ hotelRouter.get(
         guests: z.coerce.number().int().min(1).max(6).default(1),
         room_type: z.string().max(80).default(''),
         include_unavailable: z.coerce.boolean().default(false),
+        benefit_kind: z.enum(['senior']).optional(),
       })
       .parse(req.query);
     if (!!filter.check_in !== !!filter.check_out)
@@ -240,7 +241,7 @@ hotelRouter.get(
             ? await roomTypeAvailable(pool, type.id, filter.check_in, filter.check_out!, filter.guests)
             : Number(type.inventory_count)>0);
         if (available || filter.include_unavailable) rooms.push({
-          ...type,quote:filter.check_in ? stayQuote(Number(type.public_rate), (Date.parse(filter.check_out!)-Date.parse(filter.check_in))/86400000, settings, filter.check_in) : undefined,id:type.id,room_number:'',room_type:type.name,price_per_night:type.public_rate,
+          ...type,quote:filter.check_in ? stayQuote(Number(type.public_rate), (Date.parse(filter.check_out!)-Date.parse(filter.check_in))/86400000, settings, filter.check_in, filter.benefit_kind==='senior'?1:0, filter.guests) : undefined,id:type.id,room_number:'',room_type:type.name,price_per_night:type.public_rate,
           available,availability_reason:available?null:(type.rate_review_required?'rate_review':'fully_booked'),
         });
       }
@@ -527,3 +528,26 @@ hotelRouter.post(
     res.status(201).json({ reservation: created, payment });
   }),
 );
+
+hotelRouter.get('/reservations/:id/benefit-card', requireUser, route(async (req, res) => {
+  const id = uuid.parse(req.params.id);
+  const result = await pool.query(
+    `SELECT c.image_data FROM hotel_benefit_cards c JOIN reservations r ON r.id=c.reservation_id
+     WHERE c.reservation_id=$1 AND (r.user_id=$2 OR $3::boolean)`,
+    [id, req.user!.id, isHotelDesk(req.user!.role)],
+  );
+  if (!result.rowCount) throw new HttpError(404, 'Card image not found.');
+  res.set('Cache-Control', 'no-store');
+  res.json({ image_data: result.rows[0].image_data });
+}));
+
+hotelRouter.patch('/reservations/:id/benefit-card', requireUser, requireHotelStaff, route(async (req, res) => {
+  const id = uuid.parse(req.params.id);
+  const result = await pool.query(
+    `UPDATE hotel_benefit_cards SET status='reviewed',reviewed_by=$2,reviewed_at=now()
+     WHERE reservation_id=$1 AND status='pending' RETURNING reservation_id`,
+    [id, req.user!.id],
+  );
+  if (!result.rowCount) throw new HttpError(404, 'Pending card upload not found.');
+  res.json({ status: 'reviewed' });
+}));

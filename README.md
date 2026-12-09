@@ -126,7 +126,7 @@ Use these only on your own machine with the demo data.
 
 1. **Log in as the customer.**
 2. Click **Book a room**, pick your dates, choose a room, continue.
-3. Click **Confirm booking** — available rooms are confirmed immediately.
+3. Review the price, then pay the deposit in the hosted checkout. The room is confirmed after payment is verified.
 4. Check it under **My reservations**.
 5. **Log out** and log in as staff.
 6. Open your booking under **All reservations**.
@@ -165,12 +165,13 @@ Use these only on your own machine with the demo data.
 - Refunds are processed outside this app. A refund ticket reserves the amount against prior payments; staff must record the external return reference before it becomes a completed refund.
 - Printable booking statements, payment records, and refund records are internal supplementary records, not BIR tax invoices. The property must issue its authorized invoice separately.
 - Dining checks are non-itemized internal statements. Staff enter the subtotal; ordinary tax and service fees come from restaurant settings. This is not a menu, kitchen, or point-of-sale system.
-- For a senior/PWD dining check or staff-assisted hotel booking, staff can mirror a verified benefit breakdown from an external authorized POS. The POS remains responsible for ID evidence and the tax invoice; self-service hotel benefit quoting remains unavailable.
+- For a senior/PWD dining check or staff-assisted hotel booking, staff can mirror a verified benefit breakdown from an external authorized POS. Public hotel checkout also offers a provisional discount for one uploaded senior card, proportional to that guest's room share; reception must review the image. PWD card uploads do not change the public checkout price. The app does not verify identity or issue an authorized tax invoice.
 
 **Everything else**
 
+- Signed-in guests can create complaint or feedback tickets, optionally link a reservation, and track status and staff responses. Administrators review, prioritize, and answer tickets from **Guest tickets**. Ticket lists are bounded to the 100 most recent per guest and 200 recent tickets for admins.
 - In-app notices are recorded for customers; verification, password-reset, and booking-update email use a durable outbox. Local development logs links; production requires SMTP.
-- Customer booking requires a verified email. Registration links are shown in development and emailed when SMTP is configured.
+- Customer booking requires a verified email. With local console email, registration shows a clearly labeled demo inbox preview with a working verification link; no external email is sent. Registration asks for privacy consent in a popup and records when it was accepted.
 - Guests can submit access, correction, erasure-review, and objection requests from their profile. Admins review and respond in the privacy queue; erasure never runs automatically against booking or financial records.
 - Room photos are **URLs, not uploads**.
 - Reservation screens are server-filtered and paginated. Activity and transaction history are currently capped at 200 entries; notifications at 200; staff accounts at 500.

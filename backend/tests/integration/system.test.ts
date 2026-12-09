@@ -76,6 +76,7 @@ test('real PostgreSQL workflows: auth, concurrency, inventory, capacity, status,
       password,
       confirm_password: password,
       phone_number: '+63 917 123 4567',
+      privacy_agreement: true,
     });
     assert.equal(r.status, 201, `register ${name}: ${JSON.stringify(r.body)}`);
     // Registration creates the account without logging the user in.
@@ -152,6 +153,13 @@ test('real PostgreSQL workflows: auth, concurrency, inventory, capacity, status,
   const booking = simultaneous.find((r) => r.status === 201)!.body.reservation;
   reservationIds.push(booking.id);
   assert.equal(booking.status, 'pending');
+  const filtered = await request(`/reservations?search=${booking.reservation_reference}&type=hotel&status=pending&page=1&page_size=1`, 'GET', undefined, owner.cookie);
+  assert.equal(filtered.status, 200);
+  assert.equal(filtered.body.total, 1);
+  assert.equal(filtered.body.reservations[0].id, booking.id);
+  assert.equal((await request(`/reservations?search=${booking.reservation_reference}&page=2&page_size=1`, 'GET', undefined, owner.cookie)).body.reservations.length, 0);
+  assert.equal((await request('/reservations?search=NO-MATCH-REFERENCE', 'GET', undefined, owner.cookie)).body.total, 0);
+  assert.equal((await request('/reservations?page=0', 'GET', undefined, owner.cookie)).status, 400);
   assert.ok(booking.hold_expires_at);
   await markPaymentSessionPaid(booking.reservation_reference,{paymentId:'DEP-'+suffix,channel:'CARDS'});
   const unassignedDetail=await request(`/reservations/${booking.id}`,'GET',undefined,owner.cookie);
@@ -271,7 +279,13 @@ test('real PostgreSQL workflows: auth, concurrency, inventory, capacity, status,
   assert.equal(Number(assisted.body.reservation.total_amount),80);
   assert.equal((await request(`/reservations/${assisted.body.reservation.id}`,'GET',undefined,staff.cookie)).body.reservation.benefit.source,'external_pos');
   const detail = (await request(`/reservations/${booking.id}`, 'GET', undefined, owner.cookie)).body;
-  assert.equal(detail.history.length, 4);
+  const events = detail.history.map((entry: {new_status:string}) => entry.new_status);
+  assert.equal(events[0], 'pending');
+  assert.deepEqual(events.slice(1, 3).sort(), ['confirmed', 'payment_received']);
+  assert.deepEqual(events.slice(3), [
+    'room_assigned', 'checked_in', 'late_checkout_requested',
+    'late_checkout_approved', 'payment_recorded', 'checked_out',
+  ]);
   assert.equal(detail.reservation.status, 'checked_out');
   const refund = { amount: 50, reason: 'Test partial refund' };
   assert.equal((await request(`/reservations/${booking.id}/refund-tickets`, 'POST', refund, owner.cookie)).status, 403);
@@ -421,15 +435,15 @@ test('real PostgreSQL workflows: auth, concurrency, inventory, capacity, status,
     'UPDATE restaurant_reservations SET reservation_date=CURRENT_DATE WHERE reservation_id=$1',
     [first.id],
   );
-  for (const status of ['arrived', 'seated', 'completed'])
-    assert.equal(
-      (await request(`/reservations/${first.id}/status`, 'PATCH', { status }, restStaff.cookie)).status,
-      200,
-    );
+  for (const status of ['arrived', 'seated']) {
+    const transition = await request(`/reservations/${first.id}/status`, 'PATCH', { status }, restStaff.cookie);
+    assert.equal(transition.status, 200, `${status}: ${JSON.stringify(transition.body)}`);
+  }
   const diningCheck = await request(`/reservations/${first.id}/dining-check`, 'POST', { subtotal: 100, external_reference:'POS-'+suffix, note: 'Table check 14.' }, restStaff.cookie);
   assert.equal(diningCheck.status, 200, `create dining check: ${JSON.stringify(diningCheck.body)}`);
   assert.equal(Math.round(Number(diningCheck.body.check.total) * 100), Math.round(100 * (1 + Number(settings.tax_rate) / 100 + Number(settings.service_fee_rate) / 100) * 100));
   assert.equal((await request(`/reservations/${first.id}/payments`, 'POST', { amount: Number(diningCheck.body.check.total), payment_method: 'cash', transaction_reference: `DINPAY-${suffix}` }, restStaff.cookie)).status, 201);
+  assert.equal((await request(`/reservations/${first.id}/status`, 'PATCH', { status: 'completed' }, restStaff.cookie)).status, 200);
   assert.equal((await request(`/reservations/${first.id}/invoice`, 'GET', undefined, owner.cookie)).body.invoice.status, 'paid');
   assert.equal((await request(`/reservations/${first.id}/dining-check`, 'POST', { subtotal: 10, external_reference:'POS-'+suffix }, restStaff.cookie)).status, 409);
   const diningRefund = await request(`/reservations/${first.id}/refund-tickets`, 'POST', { amount: 5, reason: 'Dining service adjustment.' }, restStaff.cookie);
