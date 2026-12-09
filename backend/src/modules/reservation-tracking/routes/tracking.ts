@@ -82,6 +82,27 @@ trackingRouter.get(
 );
 
 trackingRouter.get(
+  '/refund-tickets',
+  requireStaff,
+  route(async (req, res) => {
+    const desk = deskTypeOf(req.user!.role);
+    const result = await pool.query(
+      `SELECT t.id,t.ticket_reference,t.requested_amount,t.status,t.refund_reason,
+              t.external_reference,t.requested_at AS created_at,t.processed_at,
+              r.id AS reservation_id,r.reservation_reference,r.contact_name,r.reservation_type
+       FROM refund_tickets t
+       JOIN reservations r ON r.id=t.reservation_id
+       WHERE ($1::text IS NULL OR r.reservation_type=$1)
+       ORDER BY CASE WHEN t.status IN ('requested','processing') THEN 0 ELSE 1 END,
+                t.requested_at DESC
+       LIMIT 200`,
+      [desk],
+    );
+    res.json({ refund_tickets: result.rows });
+  }),
+);
+
+trackingRouter.get(
   '/reservations',
   route(async (req, res) => {
     await expireHolds();
@@ -430,9 +451,10 @@ trackingRouter.patch(
         if (!settled.rows[0] || settled.rows[0].status !== 'paid' || Number(settled.rows[0].due)>0)
           throw new HttpError(409,'Settle the dining check and record payment before completing the visit.');
       }
-      if (data.status==='confirmed' && r.reservation_type==='hotel' && r.booking_source==='online' && Number(r.deposit_amount)>0) {
-        const captured=await c.query('SELECT coalesce(sum(amount),0) AS paid FROM payments WHERE reservation_id=$1',[id]);
-        if(Number(captured.rows[0].paid)<Number(r.deposit_amount)) throw new HttpError(409,'Awaiting the booking deposit.');
+      if (data.status==='confirmed' && r.reservation_type==='hotel') {
+        const captured=await c.query(`SELECT coalesce((SELECT sum(amount) FROM payments WHERE reservation_id=$1),0)
+          -coalesce((SELECT sum(f.refund_amount) FROM refunds f JOIN payments p ON p.id=f.payment_id WHERE p.reservation_id=$1),0) AS paid`,[id]);
+        if(Number(captured.rows[0].paid)<Number(r.deposit_amount)) throw new HttpError(409,'A deposit or full payment is required before confirming the room.');
       }
       if (data.status === 'checked_in') {
         const assigned = (await c.query('SELECT room_id,check_in::text AS check_in FROM hotel_reservations WHERE reservation_id=$1 FOR UPDATE', [id])).rows[0];

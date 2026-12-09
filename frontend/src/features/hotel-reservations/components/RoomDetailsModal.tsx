@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ErrorBox, Loading } from '@/components/ui/common';
@@ -9,7 +9,7 @@ import { dateLabel, day, money, timestamp } from '../../../utils/format';
 import type { Room } from '../../../types/models';
 import { bookingLogin, ContactFields, PrivacyNotice } from './ContactFields';
 import { roomImage } from '../pages/Rooms';
-import { ArrowLeft, BedDouble, CalendarRange, Coffee, UsersRound, Wifi } from 'lucide-react';
+import { ArrowLeft, BedDouble, CalendarRange, Coffee, Loader2, Upload, UsersRound, Wifi } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { addDays, format } from 'date-fns';
@@ -77,6 +77,8 @@ export function RoomCheckout() {
   const [cardImage,setCardImage] = useState('');
   const [cardName,setCardName] = useState('');
   const [cardBusy,setCardBusy] = useState(false);
+  const [cardCheckStage,setCardCheckStage] = useState<'preparing'|'checking'|'done'|''>('');
+  const cardAttempt = useRef(0);
   const returnPath = location.pathname+location.search;
   const photos = room ? roomPhotos(room) : [];
   const checkIn = params.get('check_in') || day(1);
@@ -170,25 +172,37 @@ export function RoomCheckout() {
               <h3 className="mb-1 text-base font-semibold text-navy">Senior or PWD card</h3>
               <p className="mb-3 text-sm text-muted">Optional. One senior card applies the discount to that guest’s share of the room. Reception reviews the card after booking.</p>
               <label className="booking-field">Card type
-                <select value={cardKind} onChange={event=>{setCardKind(event.target.value as typeof cardKind);setCardImage('');setCardName('');setAccepted('');}}>
+                <select value={cardKind} onChange={event=>{cardAttempt.current++;setCardKind(event.target.value as typeof cardKind);setCardImage('');setCardName('');setCardBusy(false);setCardCheckStage('');setAccepted('');}}>
                   <option value="">No card</option><option value="senior">Senior citizen</option><option value="pwd">PWD</option>
                 </select>
               </label>
               {cardKind && <div className="mt-3">
-                <label className="booking-field">Card photo
-                  <input key={cardKind} type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="benefit-card-help" required={!cardImage} onChange={async event=>{
-                    const file=event.target.files?.[0];setCardImage('');setCardName('');setError('');
+                <span className="mb-1.5 block text-sm font-medium text-navy">Card photo</span>
+                <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-border bg-white px-4 py-3 text-sm font-medium text-navy transition-colors hover:border-navy focus-within:border-navy focus-within:ring-2 focus-within:ring-navy/15">
+                  <Upload size={18} aria-hidden="true" className="shrink-0 text-navy" />
+                  <span className="min-w-0 truncate">{cardName || 'Choose card photo'}</span>
+                  <input className="sr-only" key={cardKind} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose senior or PWD card photo" aria-describedby="benefit-card-help" required={!cardImage} onChange={async event=>{
+                    const attempt=++cardAttempt.current;
+                    const file=event.target.files?.[0];setCardImage('');setCardName('');setError('');setCardCheckStage('');
                     if(!file)return;
                     setCardBusy(true);
-                    try { const image=await prepareCardImage(file);setCardImage(image);setCardName(file.name); }
-                    catch(cause){setError((cause as Error).message);event.target.value='';}
-                    finally{setCardBusy(false);}
+                    setCardCheckStage('preparing');
+                    try {
+                      const image=await prepareCardImage(file);
+                      if(attempt!==cardAttempt.current)return;
+                      setCardCheckStage('checking');
+                      await new Promise<void>(resolve=>window.setTimeout(resolve,1400));
+                      if(attempt!==cardAttempt.current)return;
+                      setCardImage(image);setCardName(file.name);setCardCheckStage('done');
+                    }
+                    catch(cause){if(attempt===cardAttempt.current){setError((cause as Error).message);setCardCheckStage('');event.target.value='';}}
+                    finally{if(attempt===cardAttempt.current)setCardBusy(false);}
                   }}/>
                 </label>
-                {cardBusy && <p className="mt-2 text-sm text-muted" role="status">Preparing card photo…</p>}
-                {cardImage && <div className="mt-3 flex items-center gap-3 rounded-xl border border-border-soft bg-surface p-3"><img src={cardImage} alt="Selected card preview" className="h-20 w-28 rounded-md object-cover"/><span className="min-w-0 break-all text-sm text-navy">{cardName}<br/><span className="text-muted">Ready to submit for staff review</span></span></div>}
+                {cardBusy && <p className="mt-2 flex items-center gap-2 text-sm text-muted" role="status"><Loader2 size={16} className="animate-spin" aria-hidden="true" />{cardCheckStage==='checking'?'Checking the photo…':'Preparing card photo…'}</p>}
+                {cardImage && <div className="mt-3 flex items-center gap-3 rounded-xl border border-border-soft bg-surface p-3"><img src={cardImage} alt="Selected card preview" className="h-20 w-28 rounded-md object-cover"/><span className="min-w-0 break-all text-sm text-navy">{cardName}<br/><span className="text-muted">Photo ready. Reception reviews the ID after booking.</span></span></div>}
               </div>}
-              <p id="benefit-card-help" className="mb-0 mt-3 text-xs leading-relaxed text-muted">Choose a clear JPG, PNG, or WebP photo. A senior card updates the booking price now, subject to reception reviewing the card. A PWD card is saved for staff review; ask reception for a PWD quote.</p>
+              <p id="benefit-card-help" className="mb-0 mt-3 text-xs leading-relaxed text-muted">Choose a clear JPG, PNG, or WebP photo. The upload check confirms the photo can be submitted; reception reviews the ID. A senior card updates the booking price now, subject to that review. A PWD card is saved for staff review; ask reception for a PWD quote.</p>
             </div>
           </> :
             <><p className="mb-4">Sign in to save this stay and receive your payment confirmation.</p><Button type="button" onClick={()=>navigate('/login',{state:bookingLogin(returnPath)})}>Sign in to continue</Button></>}

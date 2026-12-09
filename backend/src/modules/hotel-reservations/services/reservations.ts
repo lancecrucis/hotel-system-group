@@ -39,11 +39,13 @@ export async function createHotelReservation(
   client: PoolClient,
   data: HotelReservationInput,
   actor: ReservationActor,
-  options: { walkIn?: boolean; onlinePayment?: boolean } = {},
+  options: { walkIn?: boolean; onlinePayment?: boolean; walkInPayment?: { kind: 'deposit' | 'full'; method: 'cash' | 'bank_transfer' | 'external_card'; reference?: string } } = {},
 ) {
   const staffWalkIn = Boolean(options.walkIn) && actor.role !== 'customer';
   // Online payments start as a timed hold; Xendit confirms it to `confirmed`.
   const onlinePayment = Boolean(options.onlinePayment) && !staffWalkIn;
+  if (!onlinePayment && !staffWalkIn) throw new HttpError(400, 'Online room bookings require a payment checkout.');
+  if (staffWalkIn && !options.walkInPayment) throw new HttpError(400, 'Record a deposit or full payment before confirming a walk-in room.');
   const roomTypeId = await resolveRoomTypeId(client, data.room_type_id, data.room_id);
   await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [roomTypeId]);
   const type = (await client.query('SELECT * FROM room_types WHERE id=$1 AND is_active=true FOR UPDATE', [roomTypeId])).rows[0];
@@ -80,6 +82,10 @@ export async function createHotelReservation(
   if (onlinePayment && data.quote_key !== totals.key)
     throw new HttpError(409, 'The quote has changed. Review the updated total and cancellation terms before paying.');
   const depositAmount = Math.min(charged.total, totals.deposit);
+  const walkInAmount = options.walkInPayment?.kind === 'full' ? charged.total : depositAmount;
+  if (staffWalkIn && walkInAmount <= 0) throw new HttpError(400, 'A positive booking payment is required.');
+  if (staffWalkIn && options.walkInPayment?.method !== 'cash' && !options.walkInPayment?.reference?.trim())
+    throw new HttpError(400, 'Enter the bank or card transaction reference.');
   const initialStatus = onlinePayment ? 'pending' : 'confirmed';
   const inserted = await client.query(
     `INSERT INTO reservations(user_id,created_by,booking_source,reservation_type,status,subtotal_amount,tax_amount,service_fee_amount,total_amount,deposit_amount,contact_name,contact_email,contact_phone,reservation_reference,hold_expires_at)
@@ -134,12 +140,27 @@ export async function createHotelReservation(
      onlinePayment, inventoryRoomId],
   );
   if (room) await client.query('INSERT INTO hotel_room_assignments(reservation_id,room_id,assigned_by,reason) VALUES($1,$2,$3,$4)', [reservation.id, room.id, actor.id, staffWalkIn ? 'Assigned during walk-in booking' : 'Legacy client room selection']);
+  if (staffWalkIn && options.walkInPayment) {
+    const paymentReference = options.walkInPayment.method === 'cash'
+      ? `CASH-${randomBytes(8).toString('hex').toUpperCase()}`
+      : options.walkInPayment.reference!.trim();
+    await client.query(
+      'INSERT INTO payments(reservation_id,amount,payment_method,transaction_reference) VALUES($1,$2,$3,$4)',
+      [reservation.id, walkInAmount, options.walkInPayment.method, paymentReference],
+    );
+    await client.query(
+      `INSERT INTO invoices(reservation_id,invoice_number,subtotal_amount,tax_amount,service_fee_amount,total_amount,status,paid_at)
+       VALUES($1,$2,$3,$4,$5,$6,$7,CASE WHEN $7='paid' THEN now() ELSE NULL END)`,
+      [reservation.id, `INV-${reference.replace(/[^A-Za-z0-9]/g, '')}`, charged.subtotal, charged.tax, charged.serviceFee, charged.total,
+        options.walkInPayment.kind === 'full' ? 'paid' : 'issued'],
+    );
+  }
   await recordStatus(
     client,
     { ...reservation, status: '' },
     initialStatus,
     staffWalkIn
-      ? 'Walk-in room reservation created and confirmed by staff.'
+      ? `Walk-in room reservation confirmed after ${options.walkInPayment!.kind === 'full' ? 'full payment' : 'deposit'} of ${walkInAmount.toFixed(2)} PHP.`
       : onlinePayment
         ? 'Reservation created. Complete the online payment to confirm it.'
         : 'Room reservation confirmed automatically.',

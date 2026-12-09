@@ -24,6 +24,66 @@ interface TransactionRow {
   refunded_amount: string;
 }
 
+interface RefundTicketRow {
+  id: string;
+  ticket_reference: string;
+  requested_amount: string;
+  status: 'requested' | 'processing' | 'completed' | 'declined';
+  refund_reason: string;
+  external_reference: string | null;
+  created_at: string;
+  reservation_id: string;
+  reservation_reference: string;
+  contact_name: string;
+  reservation_type: string;
+}
+
+function StaffRefunds() {
+  const query = useQuery<{ refund_tickets: RefundTicketRow[] }>('/refund-tickets');
+  const [search, setSearch] = useState('');
+  const tickets = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    return (query.data?.refund_tickets ?? []).filter(ticket => !needle ||
+      [ticket.ticket_reference, ticket.reservation_reference, ticket.contact_name, ticket.status]
+        .join(' ').toLowerCase().includes(needle));
+  }, [query.data, search]);
+  const open = tickets.filter(ticket => ticket.status === 'requested' || ticket.status === 'processing');
+  const completed = tickets.filter(ticket => ticket.status === 'completed');
+
+  return <div className="space-y-6">
+    <header className="flex flex-wrap items-end justify-between gap-5">
+      <div><h1 className="mb-2 mt-0 text-[32px] font-semibold tracking-tight text-navy">Refunds</h1>
+        <p className="m-0 max-w-[570px] text-sm text-muted">Cancellation refund requests appear here as soon as they are created. Send the money through the payment provider or bank, then record the return on the reservation.</p></div>
+      <label className="flex w-full flex-col gap-1.5 text-sm font-medium text-muted sm:max-w-[300px]">Search refunds
+        <input className="min-h-11 w-full rounded-lg border border-border bg-white px-3 text-sm text-navy focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15" placeholder="Ticket, reservation, or guest" value={search} onChange={e=>setSearch(e.target.value)} />
+      </label>
+    </header>
+    <ErrorBox message={query.error} />
+    <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border-soft bg-white sm:grid-cols-3" aria-label="Refund summary">
+      {[
+        ['Awaiting action', String(open.length)],
+        ['Amount awaiting action', money(open.reduce((sum,ticket)=>sum+Number(ticket.requested_amount),0))],
+        ['Completed', String(completed.length)],
+      ].map(([label,value])=><div key={label} className="border-b border-border-soft px-5 py-4 last:border-b-0 sm:border-b-0 sm:border-r sm:last:border-r-0"><span className="block text-xs font-medium text-muted">{label}</span><strong className="mt-2 block text-2xl font-semibold tabular-nums text-navy">{value}</strong></div>)}
+    </div>
+    <div className={PANEL}>
+      {query.loading && !query.data ? <div className="px-6 py-8"><Loading /></div> : tickets.length===0 ?
+        <div className="px-6 py-8"><Empty title={search ? 'No refunds match your search' : 'No refund requests yet'} /></div> :
+        <div className="overflow-x-auto"><table className="w-full min-w-[800px] border-collapse text-left text-sm">
+          <thead><tr className="bg-surface">{['Ticket','Reservation','Guest','Amount to return','Status',''].map((heading,index)=><th key={heading||index} className={`border-b border-border-soft px-5 py-3 text-xs font-semibold text-muted ${heading==='Amount to return'?'text-right':''}`}>{heading||<span className="sr-only">Action</span>}</th>)}</tr></thead>
+          <tbody>{tickets.map(ticket=><tr key={ticket.id} className="border-b border-border-soft last:border-b-0">
+            <td className="px-5 py-4"><strong className="block text-xs text-navy">{ticket.ticket_reference}</strong><span className="mt-1 block text-xs text-muted">{dateLabel(ticket.created_at.slice(0,10))}</span><span className="mt-1 block max-w-[220px] truncate text-xs text-muted" title={ticket.refund_reason}>{ticket.refund_reason}</span></td>
+            <td className="px-5 py-4"><Link className="font-semibold text-navy underline underline-offset-2" to={`/reservations/${ticket.reservation_id}`}>{ticket.reservation_reference}</Link><span className="mt-1 block text-xs text-muted">{ticket.reservation_type}</span></td>
+            <td className="px-5 py-4 text-navy">{ticket.contact_name}</td>
+            <td className="px-5 py-4 text-right font-semibold tabular-nums text-navy">{money(ticket.requested_amount)}</td>
+            <td className="px-5 py-4"><span className={`inline-flex rounded-md border px-2.5 py-1 text-xs font-medium ${ticket.status==='completed'?'border-success/35 bg-success-bg text-success':ticket.status==='declined'?'border-danger/30 bg-danger-bg text-danger':'border-gold/40 bg-gold/10 text-navy'}`}>{ticket.status==='requested'?'Requested':ticket.status==='processing'?'Processing':ticket.status==='completed'?'Completed':'Declined'}</span>{ticket.external_reference && <span className="mt-1 block max-w-[180px] truncate text-xs text-muted" title={ticket.external_reference}>{ticket.external_reference}</span>}</td>
+            <td className="px-5 py-4 text-right"><Button asChild size="sm" variant="outline"><Link to={`/reservations/${ticket.reservation_id}`}>{ticket.status==='requested'||ticket.status==='processing'?'Review refund':'View details'}</Link></Button></td>
+          </tr>)}</tbody>
+        </table></div>}
+    </div>
+  </div>;
+}
+
 const methodLabel: Record<string, string> = {
   cash: 'Cash',
   bank_transfer: 'Bank transfer',
@@ -79,12 +139,16 @@ function TransactionDetails({ transaction, onClose }: { transaction: Transaction
  * Payment log for this desk — record full payments from the reservation detail page.
  */
 export function StaffTransactions({ refundsOnly = false }: { refundsOnly?: boolean }) {
+  return refundsOnly ? <StaffRefunds /> : <StaffPayments />;
+}
+
+function StaffPayments() {
   const query = useQuery<{ transactions: TransactionRow[] }>('/transactions');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<TransactionRow | null>(null);
 
   const rows = useMemo(() => {
-    const list = (query.data?.transactions ?? []).filter((t) => !refundsOnly || Number(t.refunded_amount) > 0);
+    const list = query.data?.transactions ?? [];
     const needle = search.trim().toLowerCase();
     if (!needle) return list;
     return list.filter((t) =>
@@ -93,7 +157,7 @@ export function StaffTransactions({ refundsOnly = false }: { refundsOnly?: boole
         .toLowerCase()
         .includes(needle),
     );
-  }, [query.data, refundsOnly, search]);
+  }, [query.data, search]);
 
   const total = rows.reduce((sum, t) => sum + Number(t.amount) - Number(t.refunded_amount || 0), 0);
   const summary = [
@@ -107,14 +171,14 @@ export function StaffTransactions({ refundsOnly = false }: { refundsOnly?: boole
       <header className="flex flex-wrap items-end justify-between gap-5">
         <div>
           <h1 className="mb-2 mt-0 text-[32px] font-semibold tracking-tight text-navy">
-            {refundsOnly ? 'Refunds' : 'Transactions'}
+            Transactions
           </h1>
           <p className="m-0 max-w-[520px] text-sm text-muted">
-            {refundsOnly ? 'Payments with returned amounts. Open a reservation to review the refund record.' : 'Recorded payments for this desk. Open a reservation to record new payments or refunds.'}
+            Recorded payments for this desk. Open a reservation to record new payments or refunds.
           </p>
         </div>
         <label className="flex w-full flex-col gap-1.5 text-sm font-medium text-muted sm:max-w-[300px]">
-          Search {refundsOnly ? 'refunds' : 'transactions'}
+          Search transactions
           <input
             className="min-h-11 w-full rounded-lg border border-border bg-white px-3 text-sm text-navy focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
             placeholder="Reference or guest"
@@ -141,7 +205,7 @@ export function StaffTransactions({ refundsOnly = false }: { refundsOnly?: boole
           </div>
         ) : rows.length === 0 ? (
           <div className="px-6 py-8">
-            <Empty title={refundsOnly ? 'No refunds recorded yet' : 'No payments recorded yet'} />
+            <Empty title="No payments recorded yet" />
           </div>
         ) : (
           <div className="overflow-x-auto">
