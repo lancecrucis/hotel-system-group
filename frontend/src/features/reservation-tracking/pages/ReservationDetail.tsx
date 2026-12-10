@@ -5,7 +5,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, Printer, Check, Clock, CalendarDays, Phone } from 'lucide-react';
 import { useQuery } from '../../../hooks/useQuery';
 import { useAuth } from '../../../app/providers/AuthContext';
-import { api, send } from '../../../services/client';
+import { api, send, downloadPdf } from '../../../services/client';
 import type { Detail, HotelSettings, Invoice } from '../../../types/models';
 import type { Room } from '../../../types/models';
 import { tableDisplayLabel } from '../../../types/models';
@@ -598,15 +598,8 @@ export function ReservationDetail() {
                     <strong className="block text-sm">Internal statement {invoiceQuery.data.invoice.invoice_number}</strong>
                     <small className="text-xs text-[#5a6578]">Booking record only. Ask the property for its authorized tax invoice.</small>
                   </div>
-                  {staff && <Button size="sm" variant="outline" className="print:hidden" onClick={() => {
-                    const rows: [string, string][] = [['Reservation', r.reservation_reference], ['Guest', r.contact_name]];
-                    if (r.hotel) rows.push(['Stay', `${dateLabel(r.hotel.check_in)} – ${dateLabel(r.hotel.check_out)}`], ['Room', `${r.hotel.room_type} · ${r.hotel.room_number||'Not assigned'}`]);
-                    else rows.push(['Dining date', dateLabel(r.restaurant!.reservation_date)], ['Table', r.restaurant!.table_name ?? 'Unassigned']);
-                    rows.push(['Internal statement reference', invoiceQuery.data!.invoice!.invoice_number], ['Subtotal', money(r.subtotal_amount)], ['Tax', money(r.tax_amount)], ['Service fee', money(r.service_fee_amount)]);
-                    if(r.benefit){rows.push([r.benefit.source==='external_pos'?'POS benefit discount':'Senior card discount',money(r.benefit.discount_amount)],['Eligible guests',String(r.benefit.eligible_count)]);if(r.benefit.external_reference)rows.push(['POS reference',r.benefit.external_reference]);}
-                    rows.push(['Total', money(r.total_amount)]);
-                    printReceipt(r.hotel ? 'Room booking statement' : 'Dining booking statement', rows);
-                  }}>Print statement</Button>}
+                  {['confirmed', 'checked_in', 'checked_out', 'arrived', 'seated', 'completed'].includes(r.status) &&
+                    <Button size="sm" variant="outline" className="print:hidden" onClick={() => void downloadPdf(`/reservations/${r.id}/confirmation.pdf`, `confirmation-${r.reservation_reference}.pdf`).catch(cause => setError((cause as Error).message))}>Download confirmation</Button>}
                 </div>
               </div>
             )}
@@ -637,7 +630,7 @@ export function ReservationDetail() {
                 {payments.map((p) => (
                   <div key={p.id} className="flex flex-wrap items-center justify-between gap-2">
                     <div><strong className="block">{money(p.amount)} · {label(p.payment_method)}</strong><small>{p.transaction_reference} · {timestamp(p.paid_at)}</small><Badge status={p.payment_status} /></div>
-                    <Button size="sm" variant="outline" className="print:hidden" onClick={() => printReceipt('Payment record', [['Payment reference', p.transaction_reference], ['Reservation', r.reservation_reference], ['Guest', r.contact_name], ['Payment date', timestamp(p.paid_at)], ['Payment method', label(p.payment_method)], ['Amount received', money(p.amount)]])}>Print payment record</Button>
+                    <Button size="sm" variant="outline" className="print:hidden" onClick={() => void downloadPdf(`/payments/${p.id}/receipt.pdf`, `payment-${p.transaction_reference}.pdf`).catch(cause => setError((cause as Error).message))}>Download payment receipt</Button>
                   </div>
                 ))}
                 {refunds.map((f) => (

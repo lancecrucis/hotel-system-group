@@ -4,6 +4,7 @@ import { pool } from '../../../config/database.js';
 import { requireUser, requireAdmin } from '../../../middleware/auth.js';
 import { route, HttpError } from '../../../shared/utils/http.js';
 import { transaction } from '../../../shared/utils/transaction.js';
+import { php, sendPdf } from '../../reports/pdf.js';
 
 export const adminRouter = Router();
 adminRouter.use(requireUser, requireAdmin);
@@ -137,15 +138,13 @@ adminRouter.get(
 );
 
 /** Revenue + reservation reports for a date range (default last 30 days). */
-adminRouter.get(
-  '/reports',
-  route(async (req, res) => {
+async function reportData(query: unknown) {
     const q = z
       .object({
         from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
         to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       })
-      .parse(req.query);
+      .parse(query);
     const from = q.from ?? new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
     const to = q.to ?? new Date().toISOString().slice(0, 10);
     if (from > to) throw new HttpError(400, 'The report start date must be on or before the end date.');
@@ -221,7 +220,7 @@ adminRouter.get(
     const paid = payments.rows.reduce((n, row) => n + Number(row.total), 0);
     const refundTotal = Number(refunds.rows[0]?.total ?? 0);
 
-    res.json({
+    return {
       range: { from, to },
       daily: daily.rows,
       by_type: byType.rows,
@@ -239,6 +238,34 @@ adminRouter.get(
         refunds: refundTotal,
         net: paid - refundTotal,
       },
-    });
-  }),
-);
+    };
+}
+
+adminRouter.get('/reports', route(async (req, res) => {
+  res.json(await reportData(req.query));
+}));
+
+adminRouter.get('/reports/pdf', route(async (req, res) => {
+  const report = await reportData(req.query);
+  await sendPdf(res, {
+    title: 'Revenue & Reservation Report',
+    generatedBy: `${req.user!.first_name} ${req.user!.last_name} (${req.user!.email})`,
+    filters: [`From ${report.range.from}`, `To ${report.range.to}`, 'Hotel and restaurant'],
+    metrics: [
+      ['Net collected', php(report.totals.net)], ['Payments collected', php(report.totals.paid)],
+      ['Refunds', php(report.totals.refunds)], ['Active booking value', php(report.totals.booked)],
+      ['Released booking value', php(report.totals.released)],
+    ],
+    sections: [
+      { title: 'Daily sales and reservation value', columns: ['Date', 'Bookings', 'Active value', 'Released value'], rows: report.daily.map(row => [row.day, row.reservations, php(row.booked_total), php(row.released_total)]) },
+      { title: 'Booking type', columns: ['Type', 'Bookings', 'Active value', 'Released value'], rows: report.by_type.map(row => [row.type, row.count, php(row.total), php(row.released_total)]) },
+      { title: 'Payment methods', columns: ['Method', 'Payments', 'Collected'], rows: report.payments.map(row => [row.payment_method.replaceAll('_', ' '), row.count, php(row.total)]) },
+      { title: 'Top rooms by booked revenue', columns: ['Room', 'Category', 'Stays', 'Value'], rows: report.top_rooms.map(row => [row.room_number ?? 'Unassigned', row.room_type, row.stays, php(row.revenue)]) },
+      { title: 'Room category performance', columns: ['Category', 'Stays', 'Nights', 'No-shows', 'Booked value'], rows: report.room_categories.map(row => [row.room_type, row.stays, row.reserved_nights, row.no_shows, php(row.booked_value)]) },
+      { title: 'Dining operations', columns: ['Bookings', 'Covers', 'No-shows', 'Provisional'], rows: [[report.dining_operations.bookings, report.dining_operations.covers, report.dining_operations.no_shows, report.dining_operations.unassigned]] },
+      { title: 'Reservation status', columns: ['Status', 'Count'], rows: report.by_status.map(row => [row.status.replaceAll('_', ' '), row.count]) },
+      { title: 'Other totals', columns: ['Measure', 'Count', 'Amount'], rows: [['Refunds', report.refunds.count, php(report.refunds.total)], ['Approved late checkout', report.late_checkout.approved_requests, php(report.late_checkout.total)]] },
+    ],
+    note: 'Internal management report. Collections are based on recorded payments less completed refunds. Booking value is not the same as cash collected.',
+  }, `revenue-report-${report.range.from}-to-${report.range.to}.pdf`);
+}));

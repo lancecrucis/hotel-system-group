@@ -22,6 +22,7 @@ import { fitsOperatingHours } from '../../restaurant-reservations/repositories/d
 import { createTerminalRefundTicket } from '../services/refunds.js';
 import { hashPassword } from '../../account-management/services/password.js';
 import { enqueueEmail, passwordResetEmail } from '../../account-management/services/email.js';
+import { loadTransactions } from '../../reports/data.js';
 
 export const trackingRouter = Router();
 trackingRouter.use(
@@ -66,19 +67,7 @@ trackingRouter.get(
   '/transactions',
   requireStaff,
   route(async (req, res) => {
-    const desk = deskTypeOf(req.user!.role);
-    const result = await pool.query(
-      `SELECT p.id,p.amount,p.payment_method,p.transaction_reference,p.payment_status,p.paid_at,
-              r.id AS reservation_id,r.reservation_reference,r.contact_name,r.reservation_type,r.status,
-              COALESCE((SELECT sum(f.refund_amount) FROM refunds f WHERE f.payment_id=p.id),0)::text AS refunded_amount
-       FROM payments p
-       JOIN reservations r ON r.id=p.reservation_id
-       WHERE ($1::text IS NULL OR r.reservation_type=$1)
-       ORDER BY p.paid_at DESC NULLS LAST, p.created_at DESC
-       LIMIT 200`,
-      [desk],
-    );
-    res.json({ transactions: result.rows });
+    res.json({ transactions: await loadTransactions(req.user!.role) });
   }),
 );
 

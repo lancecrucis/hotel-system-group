@@ -4,6 +4,7 @@ import { useQuery } from '../../../hooks/useQuery';
 import { ErrorBox, Loading, Empty } from '../../../components/ui/common';
 import { SECTION_LABEL, PANEL } from '../../../lib/ui';
 import { dateLabel, money } from '../../../utils/format';
+import { downloadPdf } from '../../../services/client';
 
 interface ReportPayload {
   range: { from: string; to: string };
@@ -41,28 +42,9 @@ function isoDaysAgo(days: number) {
   return new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
 }
 
-function downloadDailyCsv(report: ReportPayload) {
-  const cell = (value: string | number) => {
-    const text = String(value);
-    const safe = /^[=+@\-\t\r]/.test(text) ? `'${text}` : text;
-    return `"${safe.replaceAll('"', '""')}"`;
-  };
-  const rows = [
-    ['Day', 'Reservations', 'Active booking value (PHP)', 'Released booking value (PHP)'],
-    ...report.daily.map((row) => [row.day, row.reservations, row.booked_total, row.released_total]),
-  ];
-  const csv = '\uFEFF' + rows.map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n';
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `reservation-daily-${report.range.from}-to-${report.range.to}.csv`;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 export function AdminReports() {
+  const [exportError, setExportError] = useState('');
+  const [exporting, setExporting] = useState(false);
   const [from, setFrom] = useState(isoDaysAgo(30));
   const [to, setTo] = useState(new Date().toISOString().slice(0, 10));
   const [applied, setApplied] = useState({ from, to });
@@ -118,8 +100,13 @@ export function AdminReports() {
         <Button type="submit" className="min-w-[120px]">
           Apply range
         </Button>
-        <Button type="button" variant="outline" disabled={!data || query.loading} onClick={() => data && downloadDailyCsv(data)}>
-          Download daily CSV
+        <Button type="button" variant="outline" disabled={!data || query.loading || exporting} onClick={async () => {
+          setExportError(''); setExporting(true);
+          try { await downloadPdf(`/admin/reports/pdf?from=${applied.from}&to=${applied.to}`, `revenue-report-${applied.from}-to-${applied.to}.pdf`); }
+          catch (cause) { setExportError((cause as Error).message); }
+          finally { setExporting(false); }
+        }}>
+          {exporting ? 'Preparing PDF…' : 'Download PDF report'}
         </Button>
         <div className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
           {[7, 30, 90].map((days) => (
@@ -145,6 +132,7 @@ export function AdminReports() {
       </form>
 
       <ErrorBox message={query.error} />
+      <ErrorBox message={exportError} />
       {query.loading && !data ? <Loading /> : null}
 
       {data && (

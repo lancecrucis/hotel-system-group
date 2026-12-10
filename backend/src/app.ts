@@ -14,6 +14,7 @@ import { trackingRouter } from './modules/reservation-tracking/routes/tracking.j
 import { assistantRouter } from './modules/assistant/routes/assistant.js';
 import { paymentsRouter } from './modules/payments/routes/payments.js';
 import { adminRouter } from './modules/admin/routes/admin.js';
+import { reportsRouter } from './modules/reports/routes.js';
 
 export function createApp(checkDatabase: () => Promise<unknown> = () => pool.query('SELECT 1')) {
   const app = express();
@@ -60,6 +61,7 @@ export function createApp(checkDatabase: () => Promise<unknown> = () => pool.que
   app.use('/api/assistant', assistantRouter);
   app.use('/api/payments', paymentsRouter);
   app.use('/api/admin', adminRouter);
+  app.use('/api', reportsRouter);
   app.use('/api', trackingRouter);
   app.use((_request, response) => {
     response.status(404).json({ error: 'Route not found' });

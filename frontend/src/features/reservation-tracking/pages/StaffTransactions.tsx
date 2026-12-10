@@ -5,7 +5,7 @@ import { Undo2 } from 'lucide-react';
 import { useQuery } from '../../../hooks/useQuery';
 import { ErrorBox, Loading, Empty, Modal } from '../../../components/ui/common';
 import type { Invoice } from '../../../types/models';
-import { printReceipt } from '../../../utils/print';
+import { downloadPdf } from '../../../services/client';
 import { PANEL } from '../../../lib/ui';
 import { dateLabel, money } from '../../../utils/format';
 
@@ -92,6 +92,7 @@ const methodLabel: Record<string, string> = {
 };
 
 function TransactionDetails({ transaction, onClose }: { transaction: TransactionRow; onClose: () => void }) {
+  const [exportError, setExportError] = useState('');
   const invoice = useQuery<{ invoice: Invoice | null }>(`/reservations/${transaction.reservation_id}/invoice`);
   const details: [string, string][] = [
     ['Payment reference', transaction.transaction_reference],
@@ -120,18 +121,11 @@ function TransactionDetails({ transaction, onClose }: { transaction: Transaction
       </> : <p className="mt-2 text-sm text-muted">No internal statement is available for this reservation.</p>}
     </div>
     <div className="mt-5 flex flex-wrap gap-2">
-      <Button type="button" size="sm" variant="outline" onClick={() => printReceipt('Payment record', details)}>Print payment record</Button>
-      {invoice.data?.invoice && <Button type="button" size="sm" variant="outline" onClick={() => printReceipt('Internal booking statement', [
-        ['Statement', invoice.data!.invoice!.invoice_number],
-        ['Reservation', transaction.reservation_reference],
-        ['Guest', transaction.contact_name],
-        ['Subtotal', money(invoice.data!.invoice!.subtotal_amount)],
-        ['Tax', money(invoice.data!.invoice!.tax_amount)],
-        ['Service fee', money(invoice.data!.invoice!.service_fee_amount)],
-        ['Total', money(invoice.data!.invoice!.total_amount)],
-      ])}>Print statement</Button>}
+      <Button type="button" size="sm" variant="outline" onClick={() => void downloadPdf(`/payments/${transaction.id}/receipt.pdf`, `payment-${transaction.transaction_reference}.pdf`).catch(cause => setExportError((cause as Error).message))}>Download payment receipt</Button>
+      {invoice.data?.invoice && ['confirmed', 'checked_in', 'checked_out', 'arrived', 'seated', 'completed'].includes(transaction.status) && <Button type="button" size="sm" variant="outline" onClick={() => void downloadPdf(`/reservations/${transaction.reservation_id}/confirmation.pdf`, `confirmation-${transaction.reservation_reference}.pdf`).catch(cause => setExportError((cause as Error).message))}>Download confirmation</Button>}
       <Button asChild size="sm"><Link to={`/reservations/${transaction.reservation_id}`}>Open reservation</Link></Button>
     </div>
+    <ErrorBox message={exportError} />
   </Modal>;
 }
 
@@ -146,6 +140,7 @@ function StaffPayments() {
   const query = useQuery<{ transactions: TransactionRow[] }>('/transactions');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<TransactionRow | null>(null);
+  const [exportError, setExportError] = useState('');
 
   const rows = useMemo(() => {
     const list = query.data?.transactions ?? [];
@@ -177,7 +172,7 @@ function StaffPayments() {
             Recorded payments for this desk. Open a reservation to record new payments or refunds.
           </p>
         </div>
-        <label className="flex w-full flex-col gap-1.5 text-sm font-medium text-muted sm:max-w-[300px]">
+        <div className="flex w-full flex-wrap items-end gap-3 sm:w-auto"><label className="flex w-full flex-col gap-1.5 text-sm font-medium text-muted sm:max-w-[300px]">
           Search transactions
           <input
             className="min-h-11 w-full rounded-lg border border-border bg-white px-3 text-sm text-navy focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
@@ -186,10 +181,11 @@ function StaffPayments() {
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Search transactions"
           />
-        </label>
+        </label><Button type="button" variant="outline" onClick={() => void downloadPdf(`/transactions/pdf?search=${encodeURIComponent(search)}`, 'transaction-history.pdf').catch(cause => setExportError((cause as Error).message))}>Download PDF</Button></div>
       </header>
 
       <ErrorBox message={query.error} />
+      <ErrorBox message={exportError} />
 
       <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border-soft bg-white sm:grid-cols-3" aria-label="Transaction summary">
         {summary.map((item) => <div key={item.label} className="border-b border-border-soft px-5 py-4 last:border-b-0 sm:border-b-0 sm:border-r sm:last:border-r-0">
