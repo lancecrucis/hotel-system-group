@@ -15,6 +15,7 @@
     "test:system": "tsx --test tests/integration/system.test.ts",
     "test:all": "tsx --test tests/integration/*.test.ts tests/unit/*.test.ts",
     "db:migrate": "tsx scripts/migrate.ts",
+    "payments:reconcile": "tsx scripts/reconcile-xendit.ts",
     "db:seed": "tsx scripts/seed.ts",
     "db:start": "node scripts/database.mjs start",
     "db:stop": "node scripts/database.mjs stop",

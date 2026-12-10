@@ -75,13 +75,15 @@ hotelRouter.get(
   requireHotelStaff,
   route(async (_req, res) => {
     await expireHolds();
-    const [arrivals, occupied, departures, needsCleaning, roomCounts, assignmentQueue, openMaintenance] = await Promise.all([
+    const [arrivals, occupied, departures, needsCleaning, roomCounts, assignmentQueue, openMaintenance, holds] = await Promise.all([
+      // Paid, confirmed stays only. Missed arrivals (up to 14 days back) and the next 7 days
+      // feed the Today / Upcoming / Overdue filters. Unpaid holds are listed separately.
       pool.query(
         `${reservationSelect}
          JOIN hotel_reservations h ON h.reservation_id=r.id
-         WHERE r.reservation_type='hotel' AND r.status IN ('pending','confirmed')
-           AND h.check_in=CURRENT_DATE
-         ORDER BY CASE WHEN h.room_id IS NULL THEN 0 ELSE 1 END,CASE r.status WHEN 'confirmed' THEN 0 ELSE 1 END,h.check_in,r.created_at`,
+         WHERE r.reservation_type='hotel' AND r.status='confirmed'
+           AND h.check_in BETWEEN CURRENT_DATE-14 AND CURRENT_DATE+7
+         ORDER BY h.check_in,CASE WHEN h.room_id IS NULL THEN 0 ELSE 1 END,r.created_at`,
       ),
       pool.query(
         `${reservationSelect}
@@ -106,8 +108,9 @@ hotelRouter.get(
            WHERE h.room_id=rm.id AND r.status='checked_out'
            ORDER BY h.checked_out_at DESC NULLS LAST,r.updated_at DESC LIMIT 1
          ) recent ON true
-         WHERE rm.status='needs_preparation' OR (rm.status='available' AND rm.housekeeping_status='inspected' AND recent.checked_out_at > now()-interval '1 day')
-         ORDER BY rm.room_number`,
+         WHERE (rm.status='needs_preparation' AND rm.housekeeping_status IN ('dirty','cleaning','clean'))
+            OR (rm.status='available' AND rm.housekeeping_status='clean' AND recent.checked_out_at > now()-interval '1 day')
+         ORDER BY CASE rm.housekeeping_status WHEN 'dirty' THEN 0 WHEN 'cleaning' THEN 1 ELSE 2 END,rm.room_number`,
       ),
       pool.query(
         `SELECT CASE
@@ -134,7 +137,28 @@ hotelRouter.get(
       pool.query(`SELECT m.id,m.issue,m.status,m.opened_at,rm.id AS room_id,rm.room_number,rm.room_type
         FROM room_maintenance m JOIN rooms rm ON rm.id=m.room_id WHERE m.status<>'resolved'
         ORDER BY CASE m.status WHEN 'open' THEN 0 ELSE 1 END,m.opened_at`),
+      pool.query(
+        `${reservationSelect}
+         JOIN hotel_reservations h ON h.reservation_id=r.id
+         WHERE r.reservation_type='hotel' AND r.status='pending' AND r.hold_expires_at>now()
+         ORDER BY r.hold_expires_at`,
+      ),
     ]);
+    // Expected times: the guest's quoted check-in time, else the property's; checkout uses an
+    // approved late checkout when there is one, else the property's checkout time. Local (Asia/Manila).
+    const stayIds = [...new Set([...arrivals.rows, ...occupied.rows, ...departures.rows, ...assignmentQueue.rows, ...holds.rows].map((row) => row.id))];
+    const times = stayIds.length ? (await pool.query(
+      `SELECT h.reservation_id,
+         to_char(h.check_in+coalesce(h.quoted_check_in_time,s.check_in_time),'YYYY-MM-DD"T"HH24:MI') AS expected_check_in,
+         to_char(greatest(h.check_out+s.check_out_time,coalesce((SELECT timezone('Asia/Manila',max(l.approved_until)) FROM late_checkout_requests l
+           WHERE l.reservation_id=h.reservation_id AND l.status='approved'),h.check_out+s.check_out_time)),'YYYY-MM-DD"T"HH24:MI') AS expected_check_out
+       FROM hotel_reservations h CROSS JOIN hotel_settings s WHERE h.reservation_id=ANY($1::uuid[])`,
+      [stayIds],
+    )).rows : [];
+    const schedule = new Map<string, { expected_check_in: string; expected_check_out: string }>(
+      times.map((row) => [row.reservation_id, { expected_check_in: row.expected_check_in, expected_check_out: row.expected_check_out }] as const),
+    );
+    const withSchedule = (rows: { id: string }[]) => rows.map((row) => ({ ...row, schedule: schedule.get(row.id) ?? null }));
     const rooms: Record<string, number> = {
       available: 0,
       reserved: 0,
@@ -146,10 +170,11 @@ hotelRouter.get(
     for (const row of roomCounts.rows) rooms[row.status] = row.count;
     res.json({
       today: (await pool.query('SELECT CURRENT_DATE::text AS today')).rows[0].today,
-      arrivals: arrivals.rows,
-      occupied: occupied.rows,
-      departures: departures.rows,
-      assignment_queue: assignmentQueue.rows,
+      arrivals: withSchedule(arrivals.rows),
+      occupied: withSchedule(occupied.rows),
+      departures: withSchedule(departures.rows),
+      assignment_queue: withSchedule(assignmentQueue.rows),
+      holds: withSchedule(holds.rows),
       maintenance:openMaintenance.rows,
       needs_cleaning: needsCleaning.rows,
       room_counts: rooms,
@@ -285,6 +310,80 @@ hotelRouter.get(
       "SELECT DISTINCT room_type FROM rooms WHERE status='available' ORDER BY room_type",
     );
     res.json({ rooms, room_types: roomTypes.rows.map((row: { room_type: string }) => row.room_type) });
+  }),
+);
+/**
+ * Night-by-night availability for one room category, for the customer calendar.
+ * A date's status describes the night that starts on it. Uses the same rules as
+ * findInventoryRoom (holds, check-in overstays, maintenance, capacity); booking
+ * still re-checks the whole stay under a lock, so this is display only.
+ * Check-out is exclusive (h.check_out > day), so a departure day stays open for a new arrival.
+ */
+hotelRouter.get(
+  '/room-types/:id/availability',
+  route(async (req, res) => {
+    const id = uuid.parse(req.params.id);
+    const q = z
+      .object({ from: date, to: date, guests: z.coerce.number().int().min(1).max(6).default(1) })
+      .parse(req.query);
+    const span = (Date.parse(q.to) - Date.parse(q.from)) / 86400000;
+    if (span < 1 || span > 100) throw new HttpError(400, 'Choose a date range of up to 100 days.');
+    const type = (await pool.query(
+      "SELECT id,rate_review_required FROM room_types WHERE id=$1 AND is_active AND name NOT ILIKE 'Assistant Suite%'",
+      [id],
+    )).rows[0];
+    if (!type) throw new HttpError(404, 'Room not found.');
+    const result = await pool.query(
+      `WITH days AS (SELECT d::date AS day FROM generate_series($2::date,$3::date-1,interval '1 day') d),
+       usable AS (
+         SELECT d.day,rm.id FROM days d JOIN rooms rm ON rm.room_type_id=$1 AND rm.capacity>=$4
+           AND (rm.status='available' OR (rm.status='needs_preparation' AND d.day>CURRENT_DATE))
+           AND NOT EXISTS (SELECT 1 FROM room_maintenance m WHERE m.room_id=rm.id AND m.status<>'resolved'
+             AND m.starts_on<=d.day AND (m.ends_on IS NULL OR m.ends_on>d.day))
+       ),
+       free AS (
+         SELECT u.day,count(*) AS rooms FROM usable u WHERE NOT EXISTS (
+           SELECT 1 FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id
+           WHERE coalesce(h.room_id,h.inventory_room_id)=u.id AND h.check_in<=u.day
+             AND (h.check_out>u.day OR (r.status='checked_in' AND u.day<=CURRENT_DATE))
+             AND (r.status IN ('confirmed','checked_in') OR (r.status='pending' AND r.hold_expires_at>now())))
+         GROUP BY u.day
+       ),
+       legacy AS (
+         SELECT d.day,count(*) AS reserved FROM days d JOIN hotel_reservations h ON h.check_in<=d.day AND h.check_out>d.day
+           JOIN reservations r ON r.id=h.reservation_id
+         WHERE h.room_type_id=$1 AND h.room_id IS NULL AND h.inventory_room_id IS NULL
+           AND (r.status IN ('confirmed','checked_in') OR (r.status='pending' AND r.hold_expires_at>now()))
+         GROUP BY d.day
+       )
+       SELECT d.day::text AS date,
+         CASE WHEN d.day<CURRENT_DATE OR NOT EXISTS (SELECT 1 FROM usable u WHERE u.day=d.day) THEN 'unavailable'
+              WHEN coalesce(f.rooms,0)-coalesce(l.reserved,0)>0 THEN 'available'
+              ELSE 'booked' END AS status
+       FROM days d LEFT JOIN free f ON f.day=d.day LEFT JOIN legacy l ON l.day=d.day
+       ORDER BY d.day`,
+      [id, q.from, q.to, q.guests],
+    );
+    // Nights the signed-in guest already has a stay on (any category) cannot be booked again by them.
+    const ownNights = new Set<string>();
+    if (req.user) {
+      const own = await pool.query(
+        `SELECT DISTINCT d::date::text AS date
+         FROM reservations r JOIN hotel_reservations h ON h.reservation_id=r.id,
+           generate_series(greatest(h.check_in,$2::date),least(h.check_out,$3::date)-1,interval '1 day') d
+         WHERE r.user_id=$1 AND r.reservation_type='hotel' AND h.check_in<$3::date AND h.check_out>$2::date
+           AND (r.status IN ('confirmed','checked_in') OR (r.status='pending' AND r.hold_expires_at>now()))`,
+        [req.user.id, q.from, q.to],
+      );
+      for (const row of own.rows) ownNights.add(row.date);
+    }
+    res.json({
+      days: result.rows.map((row: { date: string; status: string }) => ({
+        date: row.date,
+        status: type.rate_review_required ? 'unavailable' : ownNights.has(row.date) && row.status !== 'unavailable' ? 'booked' : row.status,
+        ...(ownNights.has(row.date) ? { own: true } : {}),
+      })),
+    });
   }),
 );
 async function saveRoom(id: string | null, data: z.infer<typeof roomSchema>, actor: string) {
@@ -436,10 +535,14 @@ hotelRouter.patch(
         await c.query("UPDATE rooms SET status='maintenance' WHERE id=$1", [id]);
       if (data.housekeeping_status !== 'out_of_order' && current.status === 'maintenance' && current.housekeeping_status === 'out_of_order')
         await c.query("UPDATE rooms SET status='needs_preparation' WHERE id=$1", [id]);
-      const updated = (await c.query(
+      let updated = (await c.query(
         `UPDATE rooms SET housekeeping_status=$1,housekeeping_notes=coalesce($2,housekeeping_notes),housekeeping_updated_at=now() WHERE id=$3 RETURNING *`,
         [data.housekeeping_status, data.housekeeping_notes, id],
       )).rows[0];
+      // Marking a room clean releases it for guests (inspection is an optional follow-up).
+      // Runs after the housekeeping update: an available room must be clean or inspected.
+      if (data.housekeeping_status === 'clean' && current.status === 'needs_preparation')
+        updated = (await c.query("UPDATE rooms SET status='available' WHERE id=$1 RETURNING *", [id])).rows[0];
       await audit(c, req.user!.id, 'housekeeping_status', 'room', id,
         `Room ${current.room_number}: ${current.housekeeping_status} → ${data.housekeeping_status}.`);
       return updated;

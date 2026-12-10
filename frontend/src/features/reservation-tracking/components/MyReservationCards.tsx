@@ -47,6 +47,11 @@ function paymentSummary(reservation: Reservation) {
     };
   if (net >= total) return { text: 'Paid', tone: 'border-success/35 bg-success-bg text-success' };
   if (net > 0) return { text: 'Partially paid', tone: 'border-gold/40 bg-gold/10 text-navy' };
+  // Payments are recorded only after Xendit verifies them; until then show the real state.
+  if (reservation.online_payment_state === 'pending_verification')
+    return { text: 'Pending verification', tone: 'border-gold/40 bg-gold/10 text-navy' };
+  if (reservation.online_payment_state === 'awaiting_payment' && reservation.status === 'pending')
+    return { text: 'Awaiting payment', tone: 'border-border bg-cream text-muted' };
   return { text: 'Unpaid', tone: 'border-border bg-cream text-muted' };
 }
 

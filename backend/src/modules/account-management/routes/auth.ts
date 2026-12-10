@@ -9,11 +9,13 @@ import { HttpError, route, text, date } from '../../../shared/utils/http.js';
 import { hashPassword, verifyPassword } from '../services/password.js';
 import { enqueueEmail, passwordResetEmail, verificationEmail } from '../services/email.js';
 import { transaction } from '../../../shared/utils/transaction.js';
+import { verifyTurnstile } from '../services/turnstile.js';
 
 export const authRouter = Router();
 const profile = z.object({
-  first_name: text(80).min(1),
-  last_name: text(80).min(1),
+  // Letters (any language) with single spaces between words; no digits or symbols.
+  first_name: text(80).min(1).regex(/^\p{L}+(?: \p{L}+)*$/u, 'First name can only contain letters.'),
+  last_name: text(80).min(1).regex(/^\p{L}+(?: \p{L}+)*$/u, 'Last name can only contain letters.'),
   phone_number: text(20).transform((v) => v.replace(/\s/g, '')).pipe(z.string().regex(/^\+[1-9]\d{6,14}$/, 'Include a valid country calling code')),
   date_of_birth: date.nullable().optional(),
 });
@@ -94,6 +96,9 @@ authRouter.post(
 
     if (data.date_of_birth && data.date_of_birth > new Date().toISOString().slice(0, 10))
       throw new HttpError(400, 'Date of birth cannot be in the future.');
+
+    // Human check before touching accounts. Single-use: the form shows a fresh widget after any error.
+    await verifyTurnstile(req.body?.turnstile_token);
 
     const existing = await pool.query('SELECT 1 FROM users WHERE email=$1', [data.email]);
     if (existing.rows.length > 0)
@@ -244,6 +249,7 @@ authRouter.post(
     const { email } = z
       .object({ email: z.string().email().max(254).transform((v) => v.toLowerCase()) })
       .parse(req.body);
+    await verifyTurnstile(req.body?.turnstile_token);
 
     const resetResponseMessage = env.EMAIL_PROVIDER === 'console'
       ? 'If this email has an account, a demo reset email is available below.'
@@ -330,26 +336,7 @@ authRouter.post(
   strictLimit,
   route(async (req, res) => {
     const { token } = z.object({ token: z.string().min(1).max(2048) }).parse(req.body);
-    if (!env.TURNSTILE_SECRET_KEY)
-      throw new HttpError(503, 'Alternative verification is not configured. Please use face verification.');
-
-    let result: { success?: boolean; hostname?: string };
-    try {
-      const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ secret: env.TURNSTILE_SECRET_KEY, response: token }),
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!response.ok) throw new Error('Siteverify unavailable');
-      result = await response.json() as typeof result;
-    } catch {
-      throw new HttpError(502, 'Verification is temporarily unavailable. Please retry or use your camera.');
-    }
-    const expectedHost = new URL(env.CLIENT_ORIGIN).hostname;
-    const testKey = env.TURNSTILE_SECRET_KEY === '1x0000000000000000000000000000000AA';
-    if (!result.success || (!testKey && result.hostname !== expectedHost))
-      throw new HttpError(400, 'Verification did not pass. Please try again.');
+    await verifyTurnstile(token);
     res.json({ verified: true });
   }),
 );

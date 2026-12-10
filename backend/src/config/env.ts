@@ -46,6 +46,8 @@ const schema = z.object({
       ctx.addIssue({ code: 'custom', path: ['CLIENT_ORIGIN'], message: 'Production client origin must use HTTPS.' });
     if (!value.APP_BASE_URL?.startsWith('https://'))
       ctx.addIssue({ code: 'custom', path: ['APP_BASE_URL'], message: 'Production APP_BASE_URL must use HTTPS.' });
+    if (!value.TURNSTILE_SECRET_KEY)
+      ctx.addIssue({ code: 'custom', path: ['TURNSTILE_SECRET_KEY'], message: 'Production requires a Cloudflare Turnstile secret key.' });
     if (!value.XENDIT_SECRET_KEY || !value.XENDIT_CALLBACK_TOKEN)
       ctx.addIssue({ code: 'custom', path: ['XENDIT_SECRET_KEY'], message: 'Production requires Xendit credentials and callback token.' });
     if (!value.PROPERTY_LEGAL_NAME || !value.PRIVACY_CONTACT_EMAIL || !value.PRIVACY_POLICY_URL?.startsWith('https://'))

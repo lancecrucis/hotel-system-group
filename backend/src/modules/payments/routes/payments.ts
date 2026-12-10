@@ -3,12 +3,8 @@ import { z } from 'zod';
 import { env } from '../../../config/env.js';
 import { requireUser } from '../../../middleware/auth.js';
 import { route, HttpError } from '../../../shared/utils/http.js';
-import { getXenditSession, xenditConfigured } from '../services/xendit.js';
-import {
-  getPaymentStatusForReference,
-  markPaymentSessionPaid,
-  markPaymentSessionUnpaid,
-} from '../services/fulfillment.js';
+import { getPaymentStatusForReference } from '../services/fulfillment.js';
+import { checkReturnedPayment, validCallbackToken, verifyAndApplyXenditSession } from '../services/verification.js';
 
 export const paymentsRouter = Router();
 
@@ -24,7 +20,13 @@ const webhookSchema = z.object({
     .passthrough(),
 });
 
-// Xendit verifies every callback with the x-callback-token from Dashboard → Settings → Developers → Callbacks.
+// Events that can change a payment session's outcome. Others (for example payment.failure:
+// the guest may retry within the same session) are acknowledged without changes.
+const SETTLING_EVENTS = new Set(['payment_session.completed', 'payment_session.expired', 'payment.capture']);
+
+// Xendit authenticates every callback with the x-callback-token from Dashboard → Settings → Webhooks.
+// The payload only says which session to look at: its status, amount and currency are
+// re-read from Xendit's API before anything is marked paid (see verification.ts).
 paymentsRouter.post(
   '/webhook',
   route(async (req, res) => {
@@ -34,29 +36,27 @@ paymentsRouter.post(
         501,
         'XENDIT_CALLBACK_TOKEN is not configured in backend/.env, so webhooks are rejected.',
       );
-    if (req.headers['x-callback-token'] !== expected)
+    if (!validCallbackToken(req.headers['x-callback-token'], expected))
       throw new HttpError(401, 'Invalid webhook token.');
 
     const payload = webhookSchema.parse(req.body);
-    const reference = payload.data.reference_id;
-    if (reference) {
-      if (payload.event === 'payment_session.completed')
-        await markPaymentSessionPaid(reference, {
-          paymentId: payload.data.payment_id,
-          channel: payload.data.channel,
-        });
-      else if (payload.event === 'payment_session.expired')
-        await markPaymentSessionUnpaid(
-          reference,
-          'The payment session expired before payment was completed.',
-        );
-      else if (payload.event === 'payment.capture')
-        await markPaymentSessionPaid(reference, {
-          paymentId: payload.data.payment_id,
-          channel: payload.data.channel,
-        });
+    if (!SETTLING_EVENTS.has(payload.event)) {
+      res.json({ received: true, outcome: 'ignored' });
+      return;
     }
-    res.json({ received: true });
+    let outcome;
+    try {
+      outcome = await verifyAndApplyXenditSession({
+        paymentSessionId: payload.data.payment_session_id ?? null,
+        reference: payload.data.reference_id ?? null,
+        webhookPaymentId: payload.data.payment_id ?? null,
+        channel: payload.data.channel ?? null,
+      });
+    } catch {
+      // Could not verify with Xendit right now: a non-2xx makes Xendit retry the delivery.
+      throw new HttpError(503, 'Payment verification is temporarily unavailable.');
+    }
+    res.json({ received: true, outcome });
   }),
 );
 
@@ -64,10 +64,13 @@ function publicStatus(row: Awaited<ReturnType<typeof getPaymentStatusForReferenc
   return {
     payment: {
       status: row.status,
+      state: row.payment_state,
       amount: row.amount,
       currency: row.currency,
       channel: row.channel,
-      payment_link_url: row.payment_link_url,
+      // A reference is shown only for a verified payment.
+      payment_reference: row.status === 'paid' ? row.payment_id : null,
+      payment_link_url: row.status === 'pending' ? row.payment_link_url : '',
     },
     reservation: {
       id: row.reservation_uuid,
@@ -83,8 +86,8 @@ function publicStatus(row: Awaited<ReturnType<typeof getPaymentStatusForReferenc
   };
 }
 
-// Status shown on the payment result page. Reconciles straight with Xendit when the
-// webhook has not arrived yet (local development cannot receive Xendit callbacks).
+// Status for the payment result page (also on refresh and browser back). Reaching this page
+// never marks anything paid: it records the return and re-checks the session with Xendit.
 paymentsRouter.get(
   '/sessions/:reference',
   requireUser,
@@ -93,27 +96,11 @@ paymentsRouter.get(
     let row = await getPaymentStatusForReference(reference);
     if (!row || (req.user!.role === 'customer' && row.user_id !== req.user!.id))
       throw new HttpError(404, 'No online payment found for that reservation reference.');
-
-    if (row.status === 'pending' && row.payment_session_id && xenditConfigured()) {
-      try {
-        const session = await getXenditSession(row.payment_session_id);
-        if (session.status === 'COMPLETED') {
-          await markPaymentSessionPaid(reference, {
-            paymentId: session.payment_id,
-            channel: row.channel,
-          });
-          row = await getPaymentStatusForReference(reference);
-        } else if (session.status === 'EXPIRED' || session.status === 'CANCELED') {
-          await markPaymentSessionUnpaid(
-            reference,
-            'The payment session expired before payment was completed.',
-          );
-          row = await getPaymentStatusForReference(reference);
-        }
-      } catch {
-        // Provider unreachable: fall back to the last status we know about.
-      }
+    if (row.status === 'pending' || !row.customer_returned_at) {
+      await checkReturnedPayment(reference);
+      row = await getPaymentStatusForReference(reference);
     }
+    res.set('Cache-Control', 'no-store');
     res.json(publicStatus(row));
   }),
 );

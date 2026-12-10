@@ -337,6 +337,27 @@ trackingRouter.post('/reservations/:id/overdue-charge',requireStaff,route(async(
   });
   res.status(201).json({charge:result});
 }));
+/** Front desk: add an incidental charge (minibar, damage, extra service) to an in-house stay. */
+trackingRouter.post('/reservations/:id/charges',requireStaff,route(async(req,res)=>{
+  const id=uuid.parse(req.params.id);
+  const data=z.object({description:text(200).min(2),amount:money}).parse(req.body);
+  const result=await transaction(async(c)=>{
+    const r=await lockedReservation(c,id,req.user);
+    if(r.reservation_type!=='hotel'||!canManageType(req.user!.role,'hotel')) throw new HttpError(404,'Reservation not found.');
+    if(r.status!=='checked_in') throw new HttpError(409,'Charges can be added only while the guest is checked in.');
+    // Same tax and service rates as other room charges (late checkout, overdue checkout).
+    const settings=(await c.query('SELECT tax_rate,service_fee_rate FROM hotel_settings WHERE id=1')).rows[0];
+    const charge=calculateHotelTotals(data.amount,Number(settings.tax_rate),Number(settings.service_fee_rate));
+    await c.query('UPDATE reservations SET subtotal_amount=subtotal_amount+$1,tax_amount=tax_amount+$2,service_fee_amount=service_fee_amount+$3,total_amount=total_amount+$4,updated_at=now() WHERE id=$5',[charge.subtotal,charge.tax,charge.serviceFee,charge.total,id]);
+    await c.query("UPDATE invoices SET subtotal_amount=subtotal_amount+$1,tax_amount=tax_amount+$2,service_fee_amount=service_fee_amount+$3,total_amount=total_amount+$4,status='issued',paid_at=NULL WHERE reservation_id=$5",[charge.subtotal,charge.tax,charge.serviceFee,charge.total,id]);
+    const reason=`${data.description}: ${charge.total.toFixed(2)} PHP added to the room bill.`;
+    await c.query('INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason,changed_by) VALUES($1,$2,$3,$4,$5)',[id,r.status,'room_charge',reason,req.user!.id]);
+    await notifyGuest(c,r,'Charge added to your stay',reason);
+    await audit(c,req.user!.id,'room_charge','reservation',id,`${r.reservation_reference}: ${reason}`);
+    return {description:data.description,amount:charge.total};
+  });
+  res.status(201).json({charge:result});
+}));
 trackingRouter.patch(
   '/reservations/:id/status',
   route(async (req, res) => {
@@ -1052,6 +1073,34 @@ trackingRouter.get(
       [desk],
     );
     res.json({ summary: result.rows[0] });
+  }),
+);
+/**
+ * Sidebar badge counts: only records waiting on staff action. Each filter matches
+ * the page the badge links to; a desk never gets counts for the other desk.
+ */
+trackingRouter.get(
+  '/staff/nav-counts',
+  requireUser,
+  requireStaff,
+  route(async (req, res) => {
+    await expireHolds();
+    const desk = deskTypeOf(req.user!.role);
+    const result = await pool.query(
+      `SELECT
+    (CASE WHEN $1::text IS NULL OR $1='hotel' THEN (SELECT count(*) FROM reservations WHERE reservation_type='hotel' AND status='pending') ELSE 0 END)::integer AS hotel_pending,
+    (CASE WHEN $1::text IS NULL OR $1='hotel' THEN (SELECT count(*) FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id WHERE r.reservation_type='hotel' AND r.status='confirmed' AND h.check_in=CURRENT_DATE) ELSE 0 END)::integer AS arrivals,
+    (CASE WHEN $1::text IS NULL OR $1='hotel' THEN (SELECT count(*) FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id WHERE r.reservation_type='hotel' AND r.status='checked_in' AND h.check_out<=CURRENT_DATE) ELSE 0 END)::integer AS departures,
+    (CASE WHEN $1::text IS NULL OR $1='hotel' THEN (SELECT count(*) FROM rooms WHERE status='needs_preparation') ELSE 0 END)::integer AS needs_cleaning,
+    (CASE WHEN $1::text IS NULL OR $1='restaurant' THEN (SELECT count(*) FROM reservations WHERE reservation_type='restaurant' AND status='pending') ELSE 0 END)::integer AS restaurant_pending,
+    (CASE WHEN $1::text IS NULL OR $1='restaurant' THEN (SELECT count(*) FROM reservations WHERE reservation_type='restaurant' AND status='confirmed') ELSE 0 END)::integer AS restaurant_arrivals,
+    (CASE WHEN $1::text IS NULL OR $1='restaurant' THEN (SELECT count(*) FROM reservations WHERE reservation_type='restaurant' AND status='arrived') ELSE 0 END)::integer AS restaurant_seating,
+    (CASE WHEN $1::text IS NULL OR $1='restaurant' THEN (SELECT count(*) FROM reservations WHERE reservation_type='restaurant' AND status='seated') ELSE 0 END)::integer AS restaurant_checkout,
+    (CASE WHEN $1::text IS NULL OR $1='hotel' THEN (SELECT count(*) FROM refund_tickets t JOIN reservations r ON r.id=t.reservation_id WHERE r.reservation_type='hotel' AND t.status IN ('requested','processing')) ELSE 0 END)::integer AS hotel_refunds,
+    (CASE WHEN $1::text IS NULL OR $1='restaurant' THEN (SELECT count(*) FROM refund_tickets t JOIN reservations r ON r.id=t.reservation_id WHERE r.reservation_type='restaurant' AND t.status IN ('requested','processing')) ELSE 0 END)::integer AS restaurant_refunds`,
+      [desk],
+    );
+    res.json({ counts: result.rows[0] });
   }),
 );
 trackingRouter.get(

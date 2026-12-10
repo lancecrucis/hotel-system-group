@@ -12,6 +12,7 @@ import type { HotelOperations, Reservation } from '../../../types/models';
 import { ErrorBox, Loading, Empty } from '../../../components/ui/common';
 import { notify } from '../../../lib/toast';
 import { ReservationTable } from '../components/ReservationTable';
+import { HoldCountdown, ReportMaintenanceDialog, ReservationQuickPanel, StayRows } from '../components/FrontDeskActions';
 import { SECTION_LABEL, PANEL } from '../../../lib/ui';
 import { dateLabel } from '../../../utils/format';
 import { api, send } from '../../../services/client';
@@ -84,12 +85,13 @@ function Section({
   );
 }
 
-type HotelQueue = 'assignment_queue' | 'arrivals' | 'occupied' | 'departures' | 'needs_cleaning' | 'maintenance';
+type HotelQueue = 'assignment_queue' | 'holds' | 'arrivals' | 'occupied' | 'departures' | 'needs_cleaning' | 'maintenance';
 type HotelQueueView = HotelQueue | 'all';
 const queueLabels: Record<HotelQueue, string> = {
   assignment_queue: 'Upcoming room assignments',
+  holds: 'Unpaid holds',
   arrivals: 'Arrivals',
-  occupied: 'Occupied rooms',
+  occupied: 'In-house guests',
   departures: 'Departures',
   needs_cleaning: 'Room cleanup',
   maintenance:'Maintenance work',
@@ -97,31 +99,32 @@ const queueLabels: Record<HotelQueue, string> = {
 
 function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: HotelQueueView }) {
   const operations = useQuery<HotelOperations>('/hotel/operations', 20000);
-  const hotelSettings = useQuery<{ settings: { check_out_time: string } }>('/hotel/settings');
-  const [now, setNow] = useState(Date.now());
+  const reloadOperations = operations.reload;
+  // Status changes anywhere (other staff, payments, hold expiry) arrive through the live socket.
   useEffect(() => {
-    if (queue !== 'all' && queue !== 'occupied') return;
-    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
-  }, [queue]);
+    window.addEventListener('staff-counts-updated', reloadOperations);
+    return () => window.removeEventListener('staff-counts-updated', reloadOperations);
+  }, [reloadOperations]);
   const [busyRoom, setBusyRoom] = useState('');
-  const [issueRoom, setIssueRoom] = useState<string | null>(null);
+  const [maintenanceRoom, setMaintenanceRoom] = useState<{ id: string; room_number: string } | null>(null);
+  const [detailsId, setDetailsId] = useState<string | null>(null);
   const [cleanupFilter, setCleanupFilter] = useState('all');
   const data = operations.data;
-  const queues: HotelQueue[] = ['assignment_queue','arrivals', 'occupied', 'departures', 'needs_cleaning','maintenance'];
+  const queues: HotelQueue[] = ['holds', 'arrivals', 'occupied', 'departures', 'needs_cleaning', 'assignment_queue', 'maintenance'];
+  const refresh = () => { operations.reload(); onDone(); };
 
   async function advanceHousekeeping(roomId: string, roomNumber: string, status: string) {
     const next: Record<string, { status: string; label: string }> = {
       dirty: { status: 'cleaning', label: 'Start cleaning' },
-      cleaning: { status: 'clean', label: 'Mark cleaned' },
-      clean: { status: 'inspected', label: 'Inspect & release' },
+      cleaning: { status: 'clean', label: 'Mark clean' },
+      clean: { status: 'inspected', label: 'Mark inspected' },
     };
     const transition = next[status];
     if (!transition) return;
     setBusyRoom(roomId);
     try {
       await api(`/hotel/rooms/${roomId}/housekeeping`, send('PATCH', { housekeeping_status: transition.status }));
-      notify.success(transition.status === 'inspected' ? `Room ${roomNumber} passed inspection and is ready.` : `Room ${roomNumber}: ${transition.label.toLowerCase()}.`);
+      notify.success(transition.status === 'clean' ? `Room ${roomNumber} is clean and available.` : transition.status === 'inspected' ? `Room ${roomNumber} passed inspection.` : `Room ${roomNumber}: cleaning started.`);
       operations.reload();
       onDone();
     } catch (cause) {
@@ -132,8 +135,10 @@ function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: 
   }
   async function changeMaintenance(id:string,status:'in_progress'|'resolved'){setBusyRoom(id);try{await api(`/hotel/maintenance/${id}`,send('PATCH',{status}));notify.success(status==='resolved'?'Maintenance resolved; housekeeping must clean and inspect the room.':'Maintenance work started.');operations.reload();onDone();}catch(cause){notify.error((cause as Error).message);}finally{setBusyRoom('');}}
 
+  const today = data?.today ?? '';
   const queueRooms: Record<HotelQueue, HotelOperations['arrivals']> = {
     assignment_queue:data?.assignment_queue??[],
+    holds: data?.holds ?? [],
     arrivals: data?.arrivals ?? [],
     occupied: data?.occupied ?? [],
     departures: data?.departures ?? [],
@@ -142,7 +147,8 @@ function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: 
   };
   const queueCounts: Record<HotelQueue, number> = {
     assignment_queue:queueRooms.assignment_queue.length,
-    arrivals: queueRooms.arrivals.length,
+    holds: queueRooms.holds.length,
+    arrivals: queueRooms.arrivals.filter((r) => r.hotel?.check_in === today).length,
     occupied: queueRooms.occupied.length,
     departures: queueRooms.departures.length,
     needs_cleaning: data?.needs_cleaning.length ?? 0,
@@ -152,37 +158,66 @@ function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: 
   function queueContent(key: HotelQueue) {
     if (operations.loading && !data) return <Loading />;
     if (key === 'needs_cleaning') {
-      const cleanupLabels: Record<string,string> = { dirty:'Awaiting cleaning', cleaning:'Cleaning in progress', clean:'Ready for inspection', inspected:'Guest ready' };
-      return data?.needs_cleaning.length ? (
+      const cleanupLabels: Record<string, string> = { dirty: 'Waiting for cleaning', cleaning: 'Cleaning in progress', clean: 'Ready for inspection' };
+      const nextLabel: Record<string, string> = { dirty: 'Start cleaning', cleaning: 'Mark clean', clean: 'Mark inspected' };
+      const rooms = data?.needs_cleaning ?? [];
+      return rooms.length ? (
         <div>
           <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter room cleanup">
-            {[['all','All'],['dirty','Awaiting cleaning'],['cleaning','In progress'],['clean','Awaiting inspection'],['inspected','Guest ready']].map(([value,title])=><Button key={value} type="button" size="sm" variant={cleanupFilter===value?'default':'outline'} aria-pressed={cleanupFilter===value} onClick={()=>setCleanupFilter(value)}>{title}</Button>)}
+            {[['all', 'All'], ['dirty', 'Waiting for cleaning'], ['cleaning', 'In progress'], ['clean', 'Ready for inspection']].map(([value, title]) => (
+              <Button key={value} type="button" size="sm" variant={cleanupFilter === value ? 'default' : 'outline'} aria-pressed={cleanupFilter === value} onClick={() => setCleanupFilter(value)}>
+                {title} <span className="ml-1 tabular-nums opacity-70">{value === 'all' ? rooms.length : rooms.filter((room) => room.housekeeping_status === value).length}</span>
+              </Button>
+            ))}
           </div>
           <div className="divide-y divide-border-soft">
-          {data.needs_cleaning.filter(room=>cleanupFilter==='all'||room.housekeeping_status===cleanupFilter).map((room) => (
-            <div key={room.id} className="grid gap-4 py-4 first:pt-0 last:pb-0 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-              <div className="min-w-0">
-                <strong className="block text-base font-semibold text-navy">Room {room.room_number} <span className="font-normal text-muted">· {room.room_type}</span></strong>
-                <span className="mt-1 block text-sm text-muted">
-                  {room.contact_name ? `Last guest: ${room.contact_name}` : 'Checkout completed'}
-                  {room.reservation_reference ? ` · ${room.reservation_reference}` : ''}
-                </span>
-                <span className="mt-1 block text-xs font-medium text-navy">{cleanupLabels[room.housekeeping_status] ?? room.housekeeping_status.replaceAll('_', ' ')}</span>
-                {issueRoom===room.id && <label className="mt-3 block text-xs font-medium text-navy">Issue details (placeholder only)<textarea className="mt-1 block w-full rounded-lg border border-border px-3 py-2 text-sm" rows={2} placeholder="Describe the room issue…" /></label>}
+            {rooms.filter((room) => cleanupFilter === 'all' || room.housekeeping_status === cleanupFilter).map((room) => (
+              <div key={room.id} className="grid gap-3 py-4 first:pt-0 last:pb-0 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+                <div className="min-w-0">
+                  <strong className="block text-base font-semibold text-navy">Room {room.room_number} <span className="font-normal text-muted">· {room.room_type}</span></strong>
+                  <span className="mt-1 block text-sm text-muted">
+                    {room.contact_name ? `Last guest: ${room.contact_name}` : 'Checkout completed'}
+                    {room.reservation_reference ? ` · ${room.reservation_reference}` : ''}
+                  </span>
+                  <span className="mt-1 block text-xs font-medium text-navy">{cleanupLabels[room.housekeeping_status] ?? room.housekeeping_status.replaceAll('_', ' ')}</span>
+                </div>
+                <div className="flex flex-wrap gap-2 md:justify-end">
+                  <Button type="button" size="sm" variant="outline" onClick={() => setMaintenanceRoom(room)}>Report maintenance</Button>
+                  {nextLabel[room.housekeeping_status] && (
+                    <Button type="button" size="sm" variant={room.housekeeping_status === 'clean' ? 'outline' : 'default'} disabled={busyRoom === room.id} className="disabled:cursor-wait" onClick={() => void advanceHousekeeping(room.id, room.room_number, room.housekeeping_status)}>
+                      {busyRoom === room.id ? 'Saving…' : nextLabel[room.housekeeping_status]}
+                    </Button>
+                  )}
+                </div>
               </div>
-              <div className="flex flex-wrap gap-2 md:justify-end"><Button type="button" size="sm" variant="outline" aria-expanded={issueRoom===room.id} onClick={()=>setIssueRoom(issueRoom===room.id?null:room.id)}>Report issue</Button><Button type="button" size="sm" disabled={busyRoom === room.id || !['dirty', 'cleaning', 'clean'].includes(room.housekeeping_status)} className="disabled:cursor-wait" onClick={() => void advanceHousekeeping(room.id, room.room_number, room.housekeeping_status)}>
-                {busyRoom === room.id ? 'Saving…' : room.housekeeping_status === 'dirty' ? 'Start cleaning' : room.housekeeping_status === 'cleaning' ? 'Mark cleaned' : room.housekeeping_status === 'clean' ? 'Inspect & release' : room.housekeeping_status === 'inspected' ? 'Ready for guests' : 'Out of order'}
-              </Button></div>
-            </div>
-          ))}
+            ))}
           </div>
         </div>
-      ) : <Empty title="No rooms are waiting for turnaround" />;
+      ) : <Empty title="No rooms are waiting for cleaning" />;
     }
+    if (key === 'holds') {
+      const holds = data?.holds ?? [];
+      return holds.length ? (
+        <div className="divide-y divide-border-soft">
+          {holds.map((r) => (
+            <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+              <div className="min-w-0">
+                <strong className="block text-sm text-navy">{r.contact_name} <span className="font-normal text-muted">· {r.reservation_reference}</span></strong>
+                <span className="mt-0.5 block text-xs text-muted">{r.hotel?.room_type} · {r.hotel ? `${dateLabel(r.hotel.check_in)} – ${dateLabel(r.hotel.check_out)}` : ''} · awaiting payment</span>
+                {r.hold_expires_at && <HoldCountdown expiresAt={r.hold_expires_at} onExpired={refresh} />}
+              </div>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setDetailsId(r.id)}>Details</Button>
+            </div>
+          ))}
+        </div>
+      ) : <Empty title="No unpaid holds" />;
+    }
+    if (key === 'arrivals' || key === 'occupied' || key === 'departures')
+      return <StayRows kind={key} reservations={key === 'departures' ? queueRooms.occupied : queueRooms[key]} today={today} onDone={refresh} />;
     if(key==='maintenance')return data?.maintenance.length?<div className="divide-y divide-border-soft">{data.maintenance.map((incident)=><div key={incident.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><strong className="block text-sm text-navy">Room {incident.room_number} · {incident.room_type}</strong><span className="text-xs text-muted">{incident.issue}</span></div><div className="flex gap-2">{incident.status==='open'&&<Button size="sm" variant="outline" disabled={busyRoom===incident.id} onClick={()=>void changeMaintenance(incident.id,'in_progress')}>Start work</Button>}<Button size="sm" disabled={busyRoom===incident.id} onClick={()=>void changeMaintenance(incident.id,'resolved')}>Resolve</Button></div></div>)}</div>:<Empty title="No maintenance work is open"/>;
     const reservations: Reservation[] = queueRooms[key] ?? [];
     return reservations.length
-      ? <ReservationTable reservations={reservations} alignOperations={queue === 'all'} checkoutTime={key === 'occupied'||key==='departures' ? hotelSettings.data?.settings.check_out_time : undefined} now={now} onDone={() => { operations.reload(); onDone(); }} />
+      ? <ReservationTable reservations={reservations} alignOperations={queue === 'all'} onDone={refresh} />
       : <Empty title={key==='assignment_queue'?'No unassigned confirmed stays in the next 7 days':key === 'arrivals' ? 'No arrivals due today' : key === 'occupied' ? 'No guests are checked in' : 'No departures due today'} />;
   }
 
@@ -219,6 +254,8 @@ function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: 
         ))}
       </div>
       {data?.today && <p className="m-0 text-right text-xs text-muted">Today · {dateLabel(data.today)}</p>}
+      {maintenanceRoom && <ReportMaintenanceDialog room={maintenanceRoom} onClose={() => setMaintenanceRoom(null)} onDone={() => { setMaintenanceRoom(null); refresh(); }} />}
+      {detailsId && <ReservationQuickPanel reservationId={detailsId} onClose={() => setDetailsId(null)} onChanged={refresh} />}
     </div>
   );
 }

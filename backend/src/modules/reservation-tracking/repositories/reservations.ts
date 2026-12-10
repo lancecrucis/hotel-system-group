@@ -4,7 +4,19 @@ import { HttpError } from '../../../shared/utils/http.js';
 import { createReservationStatusSubject, notifyReservationTeam } from '../services/status-observer.js';
 export { notifyGuest, notifyReservationTeam } from '../services/status-observer.js';
 
+/**
+ * Online payment state shown to guests and staff (needs aliases ps = payment_sessions,
+ * r = reservations). Unclear outcomes are "pending_verification", never "unpaid".
+ */
+export const onlinePaymentStateSql = `CASE
+  WHEN ps.status='paid' THEN 'paid'
+  WHEN ps.status='needs_review' THEN 'pending_verification'
+  WHEN ps.status IN ('expired','failed') THEN ps.status
+  WHEN ps.customer_returned_at IS NOT NULL OR ps.last_verification_error<>'' OR r.hold_expires_at<=now() THEN 'pending_verification'
+  ELSE 'awaiting_payment' END`;
+
 export const reservationSelect = `SELECT r.*,
+  (SELECT ${onlinePaymentStateSql} FROM payment_sessions ps WHERE ps.reservation_id=r.id) AS online_payment_state,
   (SELECT row_to_json(h) FROM (SELECT h.*,((h.check_in+coalesce(h.quoted_check_in_time,hs.check_in_time)-make_interval(hours=>coalesce(h.quoted_notice_hours,hs.cancellation_notice_hours))) AT TIME ZONE 'Asia/Manila') AS cancellation_cutoff,rm.room_number,coalesce(rm.room_type,rt.name) AS room_type,coalesce(nullif(rt.image_url,''),nullif(rm.image_url,''),'') AS image_url,rm.housekeeping_status,
     CASE WHEN rm.status <> 'available' THEN rm.status WHEN r.status='checked_in' THEN 'occupied'
       WHEN r.status IN ('pending','confirmed') THEN 'reserved' ELSE 'available' END AS room_status

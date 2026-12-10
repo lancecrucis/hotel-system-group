@@ -8,6 +8,7 @@ export type XenditSessionStatus = 'ACTIVE' | 'COMPLETED' | 'EXPIRED' | 'CANCELED
 
 export type XenditSession = {
   payment_session_id: string;
+  reference_id?: string;
   status: XenditSessionStatus;
   payment_link_url?: string | null;
   payment_id?: string | null;
@@ -31,6 +32,7 @@ async function xenditFetch<T>(path: string, init: RequestInit = {}): Promise<T> 
   if (!xenditConfigured())
     throw new HttpError(503, 'Online payment is not configured. Add XENDIT_SECRET_KEY to backend/.env.');
   const response = await fetch(`${API_BASE}${path}`, {
+    signal: AbortSignal.timeout(10_000),
     ...init,
     headers: {
       Authorization: `Basic ${Buffer.from(`${env.XENDIT_SECRET_KEY}:`).toString('base64')}`,

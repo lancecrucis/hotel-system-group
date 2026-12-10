@@ -120,9 +120,9 @@ Admin Reports downloads a revenue and reservation PDF for the selected date rang
 
 ### Alternative verification before hotel payment
 
-Guests can choose camera blink verification or Cloudflare Turnstile in the payment verification modal. To enable Turnstile, create a widget in the [Cloudflare Turnstile dashboard](https://developers.cloudflare.com/turnstile/get-started/) for the site's hostname. Set its **site key** in `frontend/.env` as `VITE_TURNSTILE_SITE_KEY=...` and its **secret key** in `backend/.env` as `TURNSTILE_SECRET_KEY=...`, then restart `npm run dev`. Keep the secret key on the backend only.
+Cloudflare Turnstile is the human check on registration, Forgot Password, and the step before online payment. The backend validates each token with Cloudflare before creating an account or sending a reset link. Create a widget in the [Cloudflare Turnstile dashboard](https://developers.cloudflare.com/turnstile/get-started/) for the site's hostname. Set its **site key** in `frontend/.env` as `VITE_TURNSTILE_SITE_KEY=...` and its **secret key** in `backend/.env` as `TURNSTILE_SECRET_KEY=...`, then restart `npm run dev`. Keep the secret key on the backend only; production refuses to start without it.
 
-For local testing, Cloudflare provides a visible test site key `1x00000000000000000000AA` and matching test secret `1x0000000000000000000000000000000AA`. These always pass and must be replaced with real widget keys for actual human verification. Camera verification remains available without Turnstile keys.
+For local testing, Cloudflare provides a visible test site key `1x00000000000000000000AA` and matching test secret `1x0000000000000000000000000000000AA`. These always pass and must be replaced with real widget keys for actual human verification. Without any keys, local development skips the check.
 
 ### If `npm` does not work in PowerShell
 

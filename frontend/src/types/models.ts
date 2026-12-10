@@ -74,6 +74,10 @@ export interface Reservation {
   reservation_reference: string;
   created_at: string;
   hold_expires_at: string | null;
+  /** Expected local times (Asia/Manila, YYYY-MM-DDTHH:MM) from /hotel/operations. */
+  schedule?: { expected_check_in: string; expected_check_out: string } | null;
+  /** Verified online payment state (null when the booking has no online payment). */
+  online_payment_state?: 'paid' | 'pending_verification' | 'awaiting_payment' | 'expired' | 'failed' | null;
   paid_amount: string;
   dining_check_status?: string | null;
   refunded_amount: string;
@@ -95,6 +99,7 @@ export interface Reservation {
     checked_in_at: string | null;
     checked_out_at: string | null;
     arrived_at?: string | null;
+    inventory_room_id?: string | null;
   } | null;
   restaurant: {
     external_check_reference?: string;
@@ -120,6 +125,7 @@ export interface HotelOperations {
   maintenance:Array<{id:string;issue:string;status:'open'|'in_progress';opened_at:string;room_id:string;room_number:string;room_type:string}>;
   occupied: Reservation[];
   departures: Reservation[];
+  holds: Reservation[];
   needs_cleaning: Array<{
     id: string;
     room_number: string;

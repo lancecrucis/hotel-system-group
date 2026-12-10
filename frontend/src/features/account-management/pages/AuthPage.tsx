@@ -7,8 +7,9 @@ import { Eye, EyeOff, Mail, LockKeyhole, CircleHelp } from 'lucide-react';
 import { api, send, resetSessionTo } from '../../../services/client';
 import { notify } from '../../../lib/toast';
 import type { User } from '../../../types/models';
-import { ErrorBox, Modal } from '../../../components/ui/common';
+import { ErrorBox } from '../../../components/ui/common';
 import { DemoVerificationEmail } from '../components/DemoVerificationEmail';
+import { TurnstileWidget, turnstileReady } from '@/components/ui/turnstile';
 
 const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const birthdayControl = '!min-h-[44px] !w-full !rounded-lg !border !border-[#d4c4b0] !bg-white !px-3 !py-2 !font-sans !text-sm !text-[#1e2d4a] focus:!border-[#1e2d4a] focus:!outline-none focus:!ring-2 focus:!ring-[#1e2d4a]/20';
@@ -16,6 +17,11 @@ function birthdayDays(month: number, year: number) {
   if (!month) return 31;
   if (month !== 2) return [31, 0, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
   return year > 0 && year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28;
+}
+/** Names: letters (any language, e.g. ñ, é) with single spaces between words. */
+const NAME_PATTERN = /^\p{L}+(?: \p{L}+)*$/u;
+function lettersOnly(value: string) {
+  return value.replace(/[^\p{L} ]/gu, '').replace(/ {2,}/g, ' ').replace(/^ /, '');
 }
 function isFutureBirthday(birthday: string) {
   return birthday > new Date().toISOString().slice(0, 10);
@@ -55,14 +61,18 @@ export function AuthPage({ register = false }: { register?: boolean }) {
     [password, setPassword] = useState(''),
     [confirm, setConfirm] = useState(''),
     [showPassword, setShowPassword] = useState(false),
+    [showConfirm, setShowConfirm] = useState(false),
+    [nameHint, setNameHint] = useState(''),
     [remember, setRemember] = useState(true),
     [demoOpen, setDemoOpen] = useState(false),
-    [pendingRegistration, setPendingRegistration] = useState<Record<string, FormDataEntryValue> | null>(null),
     [consentChecked, setConsentChecked] = useState(false),
     [birthMonth, setBirthMonth] = useState(''),
     [birthDay, setBirthDay] = useState(''),
     [birthYear, setBirthYear] = useState(''),
-    [demoEmail, setDemoEmail] = useState(false);
+    [demoEmail, setDemoEmail] = useState(false),
+    [turnstileToken, setTurnstileToken] = useState<string | null>(null),
+    [turnstileKey, setTurnstileKey] = useState(0);
+  const verified = !register || turnstileReady(turnstileToken);
 
   const yearNumber = Number(birthYear);
   const monthNumber = Number(birthMonth);
@@ -82,6 +92,14 @@ export function AuthPage({ register = false }: { register?: boolean }) {
     e.preventDefault();
     const fields = Object.fromEntries(new FormData(e.currentTarget));
     if (register) {
+      const firstName = String(fields.first_name ?? '').trim();
+      const lastName = String(fields.last_name ?? '').trim();
+      fields.first_name = firstName;
+      fields.last_name = lastName;
+      if (!NAME_PATTERN.test(firstName) || !NAME_PATTERN.test(lastName)) {
+        setError('First and last name can only contain letters.');
+        return;
+      }
       if (String(fields.password ?? password) !== String(fields.confirm_password ?? confirm)) {
         setError('Passwords do not match.');
         return;
@@ -98,9 +116,15 @@ export function AuthPage({ register = false }: { register?: boolean }) {
         }
         fields.date_of_birth = birthday;
       }
-      setError('');
-      setConsentChecked(false);
-      setPendingRegistration(fields);
+      if (!consentChecked) {
+        setError('Read and accept the account agreement to create your account.');
+        return;
+      }
+      if (!verified) {
+        setError('Complete the verification check above the Create account button.');
+        return;
+      }
+      await createOrSignIn(fields, true);
       return;
     }
     await createOrSignIn(fields);
@@ -127,11 +151,10 @@ export function AuthPage({ register = false }: { register?: boolean }) {
         send('POST', {
           ...fields,
           email: submittedEmail,
-          ...(register ? { password: submittedPassword, confirm_password: submittedConfirm, phone_number: submittedPhone, privacy_agreement: accepted } : { password: submittedPassword, remember_me: remember }),
+          ...(register ? { password: submittedPassword, confirm_password: submittedConfirm, phone_number: submittedPhone, privacy_agreement: accepted, turnstile_token: turnstileToken } : { password: submittedPassword, remember_me: remember }),
         }),
       );
       if (register) {
-        setPendingRegistration(null);
         setEmail(submittedEmail);
         setSuccess(result.message ?? 'Account created. Check your email to verify it.');
         setVerificationLink(result.verify_link ?? '');
@@ -147,6 +170,9 @@ export function AuthPage({ register = false }: { register?: boolean }) {
       if (register) {
         notify.dismiss('auth');
         setError((e as Error).message);
+        // The token was used by this attempt; show a fresh check.
+        setTurnstileToken(null);
+        setTurnstileKey((key) => key + 1);
       } else {
         notify.error((e as Error).message, 'auth');
       }
@@ -157,19 +183,6 @@ export function AuthPage({ register = false }: { register?: boolean }) {
 
   return (
     <div className={`relative z-[1] ${register ? 'w-[min(100%,400px)]' : 'w-[min(100%,390px)]'}`}>
-      {register && pendingRegistration && <Modal title="Privacy and account consent" className="!max-w-[560px] !p-5 sm:!p-7" onClose={() => setPendingRegistration(null)}>
-        <ErrorBox message={error} />
-        <p className="mb-5 font-sans text-sm leading-6 text-[#40506b]">Review the notice, then choose whether to create your account.</p>
-        <PrivacyNotice consent />
-        <label className={`mt-5 flex cursor-pointer items-start gap-3 rounded-lg border p-4 font-sans text-sm leading-6 text-[#1e2d4a] transition-colors focus-within:ring-2 focus-within:ring-[#1e2d4a]/25 ${consentChecked ? 'border-[#1e2d4a] bg-[#f4f1ec]' : 'border-[#d4c4b0] bg-white'}`}>
-          <input type="checkbox" checked={consentChecked} onChange={(event) => setConsentChecked(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#1e2d4a]" />
-          <span>I have read the privacy notice and agree to the use of my information to create and manage my account.</span>
-        </label>
-        <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="outline" className="min-h-11 sm:min-w-24" onClick={() => setPendingRegistration(null)} disabled={busy}>Cancel</Button>
-          <Button type="button" className="min-h-11" disabled={!consentChecked || busy} onClick={() => void createOrSignIn(pendingRegistration, true)}>{busy ? 'Creating account…' : 'Agree and create account'}</Button>
-        </div>
-      </Modal>}
       <>
         <div className={`${register ? 'mb-3' : 'mb-2'} text-center`}>
 
@@ -199,12 +212,13 @@ export function AuthPage({ register = false }: { register?: boolean }) {
               <div className={`grid ${register ? 'grid-cols-2 gap-x-2 gap-y-1.5' : 'grid-cols-2 gap-[18px] max-[500px]:grid-cols-1'}`}>
                 <label className="flex flex-col gap-[7px] font-sans text-sm font-normal text-[#1e2d4a]">
                   First name
-                  <input className={`${register ? '!min-h-[44px] !rounded-lg !border-[#d4c4b0] !bg-white' : '!min-h-[52px] !rounded-none !border-[#b08d57] !bg-[#f4f1ec]'} !border !px-3 !py-1 !font-sans !font-normal !text-[#1e2d4a]`} name="first_name" required maxLength={80} autoComplete="given-name" placeholder={register ? 'First Name' : undefined} />
+                  <input className={`${register ? '!min-h-[44px] !rounded-lg !border-[#d4c4b0] !bg-white' : '!min-h-[52px] !rounded-none !border-[#b08d57] !bg-[#f4f1ec]'} !border !px-3 !py-1 !font-sans !font-normal !text-[#1e2d4a]`} name="first_name" required maxLength={80} pattern="\p{L}+( \p{L}+)*" title="Letters only" onChange={(event) => { const clean = lettersOnly(event.target.value); setNameHint(clean !== event.target.value ? 'Names can only contain letters.' : ''); event.target.value = clean; }} autoComplete="given-name" placeholder={register ? 'First Name' : undefined} />
                 </label>
                 <label className="flex flex-col gap-[7px] font-sans text-sm font-normal text-[#1e2d4a]">
                   Last name
-                  <input className="!min-h-[44px] !rounded-lg !border !border-[#d4c4b0] !bg-white !px-3 !py-1 !font-sans !font-normal !text-[#1e2d4a]" name="last_name" required maxLength={80} autoComplete="family-name" placeholder="Last name" />
+                  <input className="!min-h-[44px] !rounded-lg !border !border-[#d4c4b0] !bg-white !px-3 !py-1 !font-sans !font-normal !text-[#1e2d4a]" name="last_name" required maxLength={80} pattern="\p{L}+( \p{L}+)*" title="Letters only" onChange={(event) => { const clean = lettersOnly(event.target.value); setNameHint(clean !== event.target.value ? 'Names can only contain letters.' : ''); event.target.value = clean; }} autoComplete="family-name" placeholder="Last name" />
                 </label>
+                {nameHint && <p role="status" className="col-span-full m-0 font-sans text-xs text-danger">{nameHint}</p>}
                 <label className="col-span-full flex flex-col gap-[7px] font-sans text-sm font-normal text-[#1e2d4a] max-[500px]:col-span-auto">
                   Phone number
                   <div className={`flex h-11 min-w-0 items-center overflow-hidden border ${register ? 'rounded-lg border-[#d4c4b0] bg-white' : 'border-[#b08d57] bg-[#f4f1ec]'} text-[#1e2d4a]`}><input
@@ -293,7 +307,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                     {!register && <LockKeyhole className="absolute left-[15px] top-[13px] text-[#b08d57]" size={24} />}
                     <input
                       className="!min-h-0 !w-full !border-0 !bg-transparent !p-[10px_42px_10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none [&:-webkit-autofill]:!bg-white [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#ffffff_inset]"
-                      type={showPassword ? 'text' : 'password'}
+                      type={showConfirm ? 'text' : 'password'}
                       name="confirm_password"
                       required
                       minLength={8}
@@ -308,10 +322,10 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                       size="iconSm"
                       variant="ghost"
                       className="absolute right-1 top-1/2 -translate-y-1/2 text-muted hover:text-navy"
-                      onClick={() => setShowPassword(!showPassword)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      onClick={() => setShowConfirm(!showConfirm)}
+                      aria-label={showConfirm ? 'Hide confirm password' : 'Show confirm password'}
                     >
-                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                      {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
                     </Button>
                   </div>
                 </label>
@@ -325,7 +339,29 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                 <Link className="inline-flex items-center gap-1 text-xs text-[#1e2d4a] underline underline-offset-2" to="/forgot-password"><CircleHelp size={14} aria-hidden="true" />Forgot password?</Link>
               </div>
             )}
-            <Button className="w-full font-sans text-lg" type="submit" disabled={busy}>
+            {register && (
+              <section aria-labelledby="account-agreement-title" className="mt-1.5 rounded-lg border border-[#d4c4b0] bg-white">
+                <h2 id="account-agreement-title" className="m-0 border-b border-[#e8ded1] px-3 py-2 font-sans text-sm font-semibold text-[#1e2d4a]">Account agreement</h2>
+                <div className="max-h-40 overflow-y-auto px-3 py-2 font-sans text-xs leading-5 text-[#40506b] [&_a]:text-[#1e2d4a] [&_h3]:hidden [&_section]:space-y-2 [&_section]:border-0 [&_section]:p-0 [&_p]:m-0" tabIndex={0} aria-label="Agreement details">
+                  <ul className="m-0 mb-2 list-disc space-y-1 pl-4">
+                    <li>The details I enter are accurate and belong to me.</li>
+                    <li>I will verify my email before making a reservation and keep my password private.</li>
+                    <li>Bookings follow the hotel's deposit, cancellation and check-in policies shown at checkout.</li>
+                  </ul>
+                  <PrivacyNotice consent />
+                </div>
+                <label className={`!m-0 !flex !flex-row !items-start !gap-3 cursor-pointer border-t px-3 py-2.5 font-sans text-sm leading-5 text-[#1e2d4a] focus-within:ring-2 focus-within:ring-[#1e2d4a]/25 ${consentChecked ? 'border-[#1e2d4a] bg-[#f4f1ec]' : 'border-[#e8ded1]'}`}>
+                  <input type="checkbox" checked={consentChecked} onChange={(event) => { setConsentChecked(event.target.checked); if (error) setError(''); }} className="!m-0 mt-0.5 !h-5 !min-h-0 !w-5 shrink-0 accent-[#1e2d4a]" />
+                  <span>I have read and agree to the account agreement and privacy notice above.</span>
+                </label>
+              </section>
+            )}
+            {register && (
+              <div className="mt-1.5">
+                <TurnstileWidget key={turnstileKey} onToken={setTurnstileToken} />
+              </div>
+            )}
+            <Button className="w-full font-sans text-lg" type="submit" disabled={busy || !verified || (register && !consentChecked)}>
               {busy ? (register ? 'Creating account…' : 'Logging in…') : register ? 'Create account' : 'Login'}
             </Button>
           </form>

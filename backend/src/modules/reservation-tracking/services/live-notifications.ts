@@ -17,15 +17,40 @@ export function startLiveNotifications(server: HttpServer | HttpsServer) {
       if (!session) return next(new Error('Unauthorized'));
       const hash = tokenHash(session);
       const result = await pool.query(
-        `SELECT u.id FROM auth_sessions s JOIN users u ON u.id=s.user_id
+        `SELECT u.id,u.role FROM auth_sessions s JOIN users u ON u.id=s.user_id
          WHERE s.token_hash=$1 AND s.expires_at>now() AND u.is_active=true`, [hash],
       );
       if (!result.rows[0]) return next(new Error('Unauthorized'));
       socket.data.userId = result.rows[0].id;
+      socket.data.role = result.rows[0].role;
       socket.data.sessionHash = hash;
       next();
     } catch (error) { next(error as Error); }
   });
+  // Staff sockets share a room for sidebar badge refreshes. Customers never join it.
+  io.on('connection', (socket) => {
+    if (socket.data.role && socket.data.role !== 'customer') void socket.join('staff');
+  });
+
+  // Coalesce bursts (e.g. a batch of expired holds) into one refresh signal.
+  let countsTimer: ReturnType<typeof setTimeout> | undefined;
+  function staffCountsChanged() {
+    if (countsTimer) return;
+    countsTimer = setTimeout(() => {
+      countsTimer = undefined;
+      io.to('staff').emit('staff:counts-changed');
+    }, 300);
+  }
+
+  // Room availability is public, so every signed-in socket gets the refresh signal.
+  let availabilityTimer: ReturnType<typeof setTimeout> | undefined;
+  function hotelAvailabilityChanged() {
+    if (availabilityTimer) return;
+    availabilityTimer = setTimeout(() => {
+      availabilityTimer = undefined;
+      io.emit('hotel:availability-changed');
+    }, 300);
+  }
 
   let listener: PoolClient | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
@@ -36,6 +61,8 @@ export function startLiveNotifications(server: HttpServer | HttpsServer) {
       const client = await pool.connect();
       listener = client;
       client.on('notification', (event) => {
+        if (event.channel === 'staff_nav_counts') return staffCountsChanged();
+        if (event.channel === 'hotel_availability') return hotelAvailabilityChanged();
         if (event.channel !== 'reservation_notifications' || !event.payload) return;
         void publish(event.payload).catch(error => console.error('Notification delivery failed:', error));
       });
@@ -46,6 +73,8 @@ export function startLiveNotifications(server: HttpServer | HttpsServer) {
         if (!closed) retry = setTimeout(() => void listen(), 5000);
       });
       await client.query('LISTEN reservation_notifications');
+      await client.query('LISTEN staff_nav_counts');
+      await client.query('LISTEN hotel_availability');
     } catch (error) {
       listener?.release(true);
       listener = undefined;
@@ -72,10 +101,12 @@ export function startLiveNotifications(server: HttpServer | HttpsServer) {
   return () => {
     closed = true;
     if (retry) clearTimeout(retry);
+    if (countsTimer) clearTimeout(countsTimer);
+    if (availabilityTimer) clearTimeout(availabilityTimer);
     if (listener) {
       const client = listener;
       listener = undefined;
-      void client.query('UNLISTEN reservation_notifications').finally(() => client.release());
+      void client.query('UNLISTEN *').finally(() => client.release());
     }
     io.close();
   };

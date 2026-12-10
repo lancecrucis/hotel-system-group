@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Clock3, Loader2, RotateCw } from 'lucide-react';
 import { ErrorBox, Loading } from '../../../components/ui/common';
@@ -8,7 +9,9 @@ import { downloadPdf } from '../../../services/client';
 
 type PaymentResultData = {
   payment: {
-    status: 'pending' | 'paid' | 'failed' | 'expired';
+    status: 'pending' | 'paid' | 'failed' | 'expired' | 'needs_review';
+    state: 'paid' | 'pending_verification' | 'awaiting_payment' | 'expired' | 'failed';
+    payment_reference: string | null;
     amount: string;
     currency: string;
     channel: string;
@@ -31,16 +34,25 @@ type PaymentResultData = {
 export function PaymentResult() {
   const [params] = useSearchParams();
   const reference = (params.get('reference') ?? '').trim();
+  // Keep polling only while the outcome is open. The server decides every state from
+  // Xendit's verified status; this page never infers success from having been redirected.
+  const lastGood = useRef<PaymentResultData | null>(null);
+  const settled = ['paid', 'expired', 'failed'].includes(lastGood.current?.payment.state ?? '');
   const query = useQuery<PaymentResultData>(
     reference ? `/payments/sessions/${encodeURIComponent(reference)}` : '/payments/sessions/missing',
-    4000,
+    settled ? 0 : 4000,
   );
-  const payment = query.data?.payment;
-  const reservation = query.data?.reservation;
-  const returned = payment?.status === 'paid' && ['expired','cancelled','no_show'].includes(reservation?.status ?? '');
-  const paid = payment?.status === 'paid' && !returned;
-  const pending = payment?.status === 'pending' && reservation?.status==='pending';
-  const failed = !returned && !paid && !pending && Boolean(payment);
+  // A failed refresh (network blip, back navigation) keeps the last verified status
+  // instead of falling back to "not paid".
+  if (query.data) lastGood.current = query.data;
+  const data = query.data ?? lastGood.current;
+  const payment = data?.payment;
+  const reservation = data?.reservation;
+  const returned = payment?.state === 'paid' && ['expired','cancelled','no_show'].includes(reservation?.status ?? '');
+  const paid = payment?.state === 'paid' && !returned;
+  const verifying = payment?.state === 'pending_verification';
+  const pending = payment?.state === 'awaiting_payment';
+  const failed = payment?.state === 'expired' || payment?.state === 'failed';
 
   return (
     <div className="mx-auto flex max-w-5xl justify-center px-4 py-8 sm:py-12">
@@ -53,7 +65,7 @@ export function PaymentResult() {
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold m-0">Reservation payment</p>
             <h1 className="m-0 mt-2 font-sans text-[28px] font-semibold tracking-tight text-navy">
-              {returned ? 'Payment received after release' : paid ? 'Booking confirmed' : pending ? 'Confirming your payment' : failed ? 'Payment not completed' : 'Reservation payment'}
+              {returned ? 'Payment received after release' : paid ? 'Booking confirmed' : verifying ? 'Pending verification' : pending ? 'Waiting for your payment' : failed ? 'Payment not completed' : 'Reservation payment'}
             </h1>
             {reservation && (
               <p className="m-0 mt-1 text-sm text-muted">
@@ -70,11 +82,12 @@ export function PaymentResult() {
               <ErrorBox message="Missing reservation reference." />
               <Button asChild><Link to="/rooms">Back to rooms</Link></Button>
             </div>
-          ) : query.loading && !query.data ? (
+          ) : query.loading && !data ? (
             <Loading />
           ) : (
             <>
-              <ErrorBox message={query.error} />
+              <ErrorBox message={data ? '' : query.error} />
+              {data && query.error && <p className="m-0 mb-4 text-xs text-muted" role="status">Couldn’t refresh just now. Showing the last confirmed status.</p>}
 
               {paid && (
                 <div className="space-y-5" role="status">
@@ -102,6 +115,12 @@ export function PaymentResult() {
                         <dt className="text-muted">Booking reference</dt>
                         <dd className="m-0 font-semibold text-navy">{reservation.reference}</dd>
                       </div>
+                      {payment.payment_reference && (
+                        <div className="flex justify-between gap-3 py-3">
+                          <dt className="text-muted">Payment reference</dt>
+                          <dd className="m-0 break-all text-right font-semibold text-navy">{payment.payment_reference}</dd>
+                        </div>
+                      )}
                       <div className="flex justify-between gap-3 py-3">
                         <dt className="text-muted">Amount paid</dt>
                         <dd className="m-0 font-semibold text-navy">{money(payment.amount)}</dd>
@@ -121,16 +140,38 @@ export function PaymentResult() {
               )}
 
                {returned && <p role="status">Your stay is {reservation?.status}. <Link className="underline" to={'/reservations/'+reservation?.id}>Track the deposit return</Link></p>}
+              {verifying && (
+                <div className="flex flex-col items-center gap-3 text-center" role="status">
+                  <span className="grid h-16 w-16 place-items-center rounded-full bg-gold/15 text-gold">
+                    {query.loading ? <Loader2 size={30} className="animate-spin" /> : <Clock3 size={30} />}
+                  </span>
+                  <h2 className="m-0 font-sans text-xl font-semibold text-navy">We’re verifying your payment with Xendit</h2>
+                  <p className="m-0 text-sm leading-relaxed text-muted">
+                    Your room stays held while we confirm. If you completed payment, <strong className="text-navy">please don’t pay again</strong>; this page updates automatically, usually within a few minutes.
+                  </p>
+                  <p className="m-0 text-xs text-muted">
+                    {money(payment.amount)} · reference <span className="font-semibold text-navy">{reservation?.reference}</span>
+                  </p>
+                  <div className="mt-1 flex w-full flex-col gap-2.5">
+                    <Button variant="outline" onClick={() => query.reload()}>
+                      <RotateCw size={15} /> Check again
+                    </Button>
+                    {payment.payment_link_url && (
+                      <Button asChild variant="outline" className="w-full"><a href={payment.payment_link_url}>I didn’t finish paying: return to checkout</a></Button>
+                    )}
+                    <Button asChild variant="ghost" className="w-full"><Link to="/reservations">Go to my reservations</Link></Button>
+                  </div>
+                </div>
+              )}
+
               {pending && (
                 <div className="flex flex-col items-center gap-3 text-center" role="status">
                   <span className="grid h-16 w-16 place-items-center rounded-full bg-gold/15 text-gold">
                     {query.loading ? <Loader2 size={30} className="animate-spin" /> : <Clock3 size={30} />}
                   </span>
-                  <h2 className="m-0 font-sans text-xl font-semibold text-navy">Finishing your booking…</h2>
+                  <h2 className="m-0 font-sans text-xl font-semibold text-navy">Payment not received yet</h2>
                   <p className="m-0 text-sm leading-relaxed text-muted">
-                    {query.loading
-                      ? 'Checking your payment with Xendit…'
-                      : 'We haven’t received a payment confirmation yet. If you completed payment, this page will update automatically.'}
+                    Xendit hasn’t confirmed a payment for this booking. Complete payment to confirm your stay; this page updates automatically.
                   </p>
                   <p className="m-0 text-xs text-muted">
                     {money(payment.amount)} · reference <span className="font-semibold text-navy">{reservation?.reference}</span>

@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../app/providers/AuthContext';
+import { useStaffNavCounts, type StaffNavCountKey } from '../../hooks/useStaffNavCounts';
 import { NotificationBell } from '../../features/reservation-tracking/components/NotificationBell';
 import { ErrorBox } from '../ui/common';
 import { cn } from '@/lib/utils';
@@ -30,6 +31,8 @@ type NavItem = {
   label: string;
   icon: typeof LayoutDashboard;
   end?: boolean;
+  /** Which actionable count to show beside this link. */
+  count?: StaffNavCountKey;
 };
 
 type NavSection = { label: string; items: NavItem[] };
@@ -43,16 +46,16 @@ function navFor(role: string): NavSection[] {
         items: [
           { to: '/overview', label: 'Dashboard', icon: LayoutDashboard, end: true },
           { to: '/overview/all-rooms', label: 'All room operations', icon: Layers3 },
-          { to: '/overview/arrivals', label: 'Arrivals', icon: CalendarCheck2 },
+          { to: '/overview/arrivals', label: 'Arrivals', icon: CalendarCheck2, count: 'arrivals' },
           { to: '/overview/occupied', label: 'Occupied rooms', icon: Users },
-          { to: '/overview/departures', label: 'Departures', icon: Clock3 },
-          { to: '/overview/needs-cleaning', label: 'Room cleanup', icon: Brush },
+          { to: '/overview/departures', label: 'Departures', icon: Clock3, count: 'departures' },
+          { to: '/overview/needs-cleaning', label: 'Room cleanup', icon: Brush, count: 'needs_cleaning' },
         ],
       },
       {
         label: 'Reservations',
         items: [
-          { to: '/reservations', label: 'All reservations', icon: ClipboardList },
+          { to: '/reservations', label: 'All reservations', icon: ClipboardList, count: 'hotel_pending' },
           { to: '/walk-in', label: 'New walk-in', icon: BedDouble },
         ],
       },
@@ -60,7 +63,7 @@ function navFor(role: string): NavSection[] {
         label: 'Desk records',
         items: [
           { to: '/staff/transactions', label: 'Payments', icon: CreditCard },
-          { to: '/staff/refunds', label: 'Refunds', icon: Undo2 },
+          { to: '/staff/refunds', label: 'Refunds', icon: Undo2, count: 'hotel_refunds' },
           { to: '/staff/activity', label: 'Activity log', icon: History },
         ],
       },
@@ -72,10 +75,10 @@ function navFor(role: string): NavSection[] {
         label: 'Restaurant desk',
         items: [
           { to: '/overview', label: 'Dashboard', icon: LayoutDashboard, end: true },
-          { to: '/reservations', label: 'Reservations', icon: ClipboardList },
-          { to: '/restaurant/arrivals', label: 'Expected guests', icon: CalendarCheck2 },
-          { to: '/restaurant/seating', label: 'Ready to seat', icon: Users },
-          { to: '/restaurant/checkout', label: 'Checkout & payment', icon: CreditCard },
+          { to: '/reservations', label: 'Reservations', icon: ClipboardList, count: 'restaurant_pending' },
+          { to: '/restaurant/arrivals', label: 'Expected guests', icon: CalendarCheck2, count: 'restaurant_arrivals' },
+          { to: '/restaurant/seating', label: 'Ready to seat', icon: Users, count: 'restaurant_seating' },
+          { to: '/restaurant/checkout', label: 'Checkout & payment', icon: CreditCard, count: 'restaurant_checkout' },
           { to: '/restaurant/completed', label: 'Completed visits', icon: History },
           { to: '/staff/tables', label: 'Tables', icon: LayoutGrid },
           { to: '/walk-in', label: 'New reservation', icon: CalendarCheck2 },
@@ -85,7 +88,7 @@ function navFor(role: string): NavSection[] {
         label: 'Desk records',
         items: [
           { to: '/staff/transactions', label: 'Payments', icon: CreditCard },
-          { to: '/staff/refunds', label: 'Refunds', icon: Undo2 },
+          { to: '/staff/refunds', label: 'Refunds', icon: Undo2, count: 'restaurant_refunds' },
           { to: '/staff/activity', label: 'Activity log', icon: History },
         ],
       },
@@ -109,6 +112,7 @@ export function StaffLayout() {
   const [signOutOpen, setSignOutOpen] = useState(false);
   const role = user?.role ?? 'customer';
   const sections = navFor(role);
+  const counts = useStaffNavCounts();
 
   useEffect(() => {
     setOpen(false);
@@ -136,7 +140,9 @@ export function StaffLayout() {
                 {section.label}
               </p>
               <ul className="m-0 list-none space-y-1 p-0">
-                {section.items.map((item) => (
+                {section.items.map((item) => {
+                  const count = item.count ? counts[item.count] ?? 0 : 0;
+                  return (
                   <li key={item.to}>
                     <NavLink
                       to={item.to}
@@ -151,10 +157,22 @@ export function StaffLayout() {
                       }
                     >
                       <item.icon size={18} aria-hidden="true" />
-                      {item.label}
+                      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                      {count > 0 && (
+                        <>
+                          <span
+                            aria-hidden="true"
+                            className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-danger px-1.5 text-[10px] font-bold leading-none text-white"
+                          >
+                            {count > 99 ? '99+' : count}
+                          </span>
+                          <span className="sr-only">, {count} need attention</span>
+                        </>
+                      )}
                     </NavLink>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             </section>
           ))}

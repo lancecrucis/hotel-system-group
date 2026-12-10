@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg';
 import { pool } from '../../../config/database.js';
 import { transaction } from '../../../shared/utils/transaction.js';
-import { notifyGuest, notifyReservationTeam, recordStatus } from '../../reservation-tracking/repositories/reservations.js';
+import { notifyGuest, notifyReservationTeam, onlinePaymentStateSql, recordStatus } from '../../reservation-tracking/repositories/reservations.js';
 import { roomAvailable, roomTypeAvailable } from '../../hotel-reservations/repositories/rooms.js';
 import { createTerminalRefundTicket } from '../../reservation-tracking/services/refunds.js';
 
@@ -24,7 +24,7 @@ export type PaymentSessionRow = {
   payment_link_url: string;
   amount: string;
   currency: string;
-  status: 'pending' | 'paid' | 'failed' | 'expired';
+  status: 'pending' | 'paid' | 'failed' | 'expired' | 'needs_review';
   channel: string;
   created_at: Date;
   updated_at: Date;
@@ -55,13 +55,15 @@ async function lockReservation(client: PoolClient, reference: string) {
 }
 
 /**
- * Confirms a reservation after Xendit reports a completed session.
- * Idempotent: duplicate webhooks and webhook-vs-return-URL races are safe.
+ * Confirms a reservation after Xendit's API verified a completed session
+ * (see verification.ts; never call this from webhook payload fields alone).
+ * Idempotent: duplicate webhooks and webhook-vs-return-page races are safe.
  */
 export async function markPaymentSessionPaid(
   reference: string,
-  details: { paymentId?: string | null; channel?: string | null },
+  details: { paymentId: string; channel?: string | null },
 ) {
+  if (!details.paymentId) throw new Error('A verified Xendit payment id is required.');
   return transaction(async (c) => {
     const reservation = await lockReservation(c, reference);
     if (!reservation) return { handled: false as const };
@@ -75,12 +77,13 @@ export async function markPaymentSessionPaid(
 
     const channel = details.channel ?? session.channel ?? '';
     const paymentMethod = CHANNEL_PAYMENT_METHOD[channel.toUpperCase()] ?? 'online';
-    const transactionReference = details.paymentId || session.payment_id || `ps-${session.payment_session_id}`;
+    // The transaction reference is always Xendit's own payment id, never a made-up value.
+    const transactionReference = details.paymentId;
     await c.query(
       `UPDATE payment_sessions
-          SET status='paid', payment_id=coalesce($2,payment_id), channel=$3, paid_at=now(), updated_at=now()
+          SET status='paid', payment_id=$2, channel=$3, paid_at=now(), updated_at=now(), last_verification_error=''
         WHERE id=$1`,
-      [session.id, details.paymentId ?? null, channel],
+      [session.id, transactionReference, channel],
     );
 
     // Money is always recorded, even when the dates below turn out to be gone.
@@ -89,8 +92,13 @@ export async function markPaymentSessionPaid(
        VALUES($1,$2,$3,$4) ON CONFLICT (transaction_reference) DO NOTHING RETURNING id`,
       [reservation.id, session.amount, paymentMethod, transactionReference],
     );
-
-    if (!captured.rowCount) throw new Error("Payment reference already belongs to another posting.");
+    if (!captured.rowCount) {
+      // Same Xendit payment already posted: a duplicate delivery for this booking is a no-op,
+      // but a payment id that belongs to another booking must never be reused.
+      const owner = (await c.query('SELECT reservation_id FROM payments WHERE transaction_reference=$1', [transactionReference])).rows[0];
+      if (owner?.reservation_id === reservation.id) return { handled: true as const, alreadyPaid: true };
+      throw new Error('This Xendit payment id is already recorded for another reservation.');
+    }
     await c.query('INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason) VALUES($1,$2,$3,$4)',[reservation.id,reservation.status,'payment_received',`Online payment received: ${Number(session.amount).toFixed(2)} PHP.`]);
     const alreadyConfirmed = ['confirmed', 'checked_in', 'checked_out'].includes(reservation.status);
     if (!alreadyConfirmed) {
@@ -172,9 +180,10 @@ export async function markPaymentSessionUnpaid(reference: string, reason: string
       [reservation.id],
     );
     const session = sessions.rows[0] as PaymentSessionRow | undefined;
-    if (!session || session.status === 'paid') return { handled: true as const };
+    // Only an open session can expire; paid (and under-review) sessions are never reverted.
+    if (!session || session.status !== 'pending') return { handled: true as const };
 
-    await c.query(`UPDATE payment_sessions SET status='expired', updated_at=now() WHERE id=$1`, [session.id]);
+    await c.query(`UPDATE payment_sessions SET status='expired', updated_at=now() WHERE id=$1 AND status='pending'`, [session.id]);
     if (reservation.status === 'pending') {
       await c.query(
         `UPDATE reservations SET status='expired', hold_expires_at=NULL, updated_at=now() WHERE id=$1`,
@@ -186,9 +195,27 @@ export async function markPaymentSessionUnpaid(reference: string, reason: string
   });
 }
 
+/**
+ * Xendit reported completion but the details did not match what we charged. The booking
+ * is not confirmed automatically; reception reviews it (the hold is kept meanwhile).
+ */
+export async function markPaymentSessionNeedsReview(reference: string, problem: string) {
+  return transaction(async (c) => {
+    const reservation = await lockReservation(c, reference);
+    if (!reservation) return { handled: false as const };
+    const session = (await c.query('SELECT * FROM payment_sessions WHERE reservation_id=$1 FOR UPDATE', [reservation.id])).rows[0] as PaymentSessionRow | undefined;
+    if (!session || !['pending', 'expired'].includes(session.status)) return { handled: true as const };
+    await c.query("UPDATE payment_sessions SET status='needs_review',last_verification_error=$2,updated_at=now() WHERE id=$1", [session.id, problem.slice(0, 500)]);
+    await c.query('INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason) VALUES($1,$2,$3,$4)',
+      [reservation.id, reservation.status, 'payment_review_required', `Online payment needs review: ${problem}`]);
+    await notifyReservationTeam(c, reservation, 'Online payment needs review', problem);
+    return { handled: true as const };
+  });
+}
+
 export async function getPaymentStatusForReference(reference: string) {
   const result = await pool.query(
-    `SELECT ps.*, r.reservation_reference, r.status AS reservation_status, r.id AS reservation_uuid,
+    `SELECT ps.*, ${onlinePaymentStateSql} AS payment_state, r.reservation_reference, r.status AS reservation_status, r.id AS reservation_uuid,
             r.user_id, r.total_amount, h.check_in::text AS check_in, h.check_out::text AS check_out,
             h.guest_count, coalesce(rm.room_type, rt.name) AS room_type, rm.room_number
        FROM payment_sessions ps

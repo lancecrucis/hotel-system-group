@@ -40,7 +40,12 @@ export function NotificationBell() {
     if (!user) return;
     const seen = new Set<string>();
     const socket = io({ path: '/socket.io', transports: ['websocket'], withCredentials: true });
-    socket.on('connect', reload);
+    // Staff sidebar badges listen for this; also refetch after a reconnect in case pings were missed.
+    const staffCountsChanged = () => window.dispatchEvent(new Event('staff-counts-updated'));
+    socket.on('connect', () => { reload(); staffCountsChanged(); });
+    socket.on('staff:counts-changed', staffCountsChanged);
+    // Room availability calendars refetch on this.
+    socket.on('hotel:availability-changed', () => window.dispatchEvent(new Event('hotel-availability-updated')));
     socket.on('notification:new', (notice: Notice) => {
       reload();
       if (seen.has(notice.id)) return;

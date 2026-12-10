@@ -9,11 +9,9 @@ import { dateLabel, day, money, timestamp } from '../../../utils/format';
 import type { Room } from '../../../types/models';
 import { bookingLogin, ContactFields, PrivacyNotice } from './ContactFields';
 import { roomImage } from '../pages/Rooms';
-import { BlinkVerificationModal } from './BlinkVerificationModal';
-import { ArrowLeft, BedDouble, CalendarRange, Coffee, Loader2, Upload, UsersRound, Wifi } from 'lucide-react';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
-import { addDays, format } from 'date-fns';
+import { TurnstileVerificationModal } from './TurnstileVerification';
+import { ArrowLeft, BedDouble, Coffee, Loader2, Upload, UsersRound, Wifi } from 'lucide-react';
+import { RoomAvailabilityCalendar } from './RoomAvailabilityCalendar';
 
 async function prepareCardImage(file: File): Promise<string> {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10_000_000)
@@ -75,8 +73,6 @@ export function RoomCheckout() {
   const [accepted,setAccepted] = useState('');
   const [step,setStep] = useState<'details'|'booking'>('details');
   const [photo,setPhoto] = useState(0);
-  const [checkInOpen,setCheckInOpen] = useState(false);
-  const [checkOutOpen,setCheckOutOpen] = useState(false);
   const [cardImage,setCardImage] = useState('');
   const [cardName,setCardName] = useState('');
   const [cardBusy,setCardBusy] = useState(false);
@@ -86,7 +82,6 @@ export function RoomCheckout() {
   const photos = room ? roomPhotos(room) : [];
   const checkIn = params.get('check_in') || day(1);
   const checkOut = params.get('check_out') || day(2);
-  const calendarDate = (value: string) => new Date(`${value}T12:00:00`);
   function changeDates(nextCheckIn: string, nextCheckOut: string) {
     const next = new URLSearchParams(params);
     next.set('check_in', nextCheckIn);
@@ -146,23 +141,15 @@ export function RoomCheckout() {
           <p className="mt-2 text-sm text-muted">{params.get('guests')} guests · {money(room.price_per_night)} per night</p>
           <div className="mt-5 border-t border-border-soft pt-5">
             <h3 className="mb-3 text-sm font-semibold text-navy">Your stay dates</h3>
-            <div className="grid grid-cols-2 gap-2">
-              <Popover open={checkInOpen} onOpenChange={setCheckInOpen}>
-                <PopoverTrigger asChild><Button type="button" variant="outline" className="h-auto min-h-[68px] flex-col items-start gap-1 px-3 py-2 text-left">
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-muted"><CalendarRange size={13} aria-hidden="true" />Check-in</span>
-                  <span className="text-sm font-semibold text-navy">{format(calendarDate(checkIn), 'MMM d, yyyy')}</span>
-                </Button></PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={calendarDate(checkIn)} onSelect={value=>{if(!value)return;const next=format(value,'yyyy-MM-dd');const checkout=checkOut>next && (Date.parse(checkOut)-Date.parse(next))/86400000<=30?checkOut:format(addDays(value,1),'yyyy-MM-dd');changeDates(next,checkout);setCheckInOpen(false);}} disabled={value=>format(value,'yyyy-MM-dd')<day()} /></PopoverContent>
-              </Popover>
-              <Popover open={checkOutOpen} onOpenChange={setCheckOutOpen}>
-                <PopoverTrigger asChild><Button type="button" variant="outline" className="h-auto min-h-[68px] flex-col items-start gap-1 px-3 py-2 text-left">
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-muted"><CalendarRange size={13} aria-hidden="true" />Check-out</span>
-                  <span className="text-sm font-semibold text-navy">{format(calendarDate(checkOut), 'MMM d, yyyy')}</span>
-                </Button></PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={calendarDate(checkOut)} onSelect={value=>{if(!value)return;changeDates(checkIn,format(value,'yyyy-MM-dd'));setCheckOutOpen(false);}} disabled={value=>{const iso=format(value,'yyyy-MM-dd');return iso<=checkIn || (Date.parse(iso)-Date.parse(checkIn))/86400000>30;}} /></PopoverContent>
-              </Popover>
-            </div>
-            <p className="mb-0 mt-2 text-xs text-muted">Change either date to check this room’s availability and updated price.</p>
+            <RoomAvailabilityCalendar
+              roomTypeId={room.room_type_id ?? room.id}
+              guests={Number(params.get('guests')) || 1}
+              checkIn={checkIn}
+              checkOut={checkOut}
+              onChange={changeDates}
+              onAvailabilityChange={query.reload}
+            />
+            <p className="mb-0 mt-2 text-xs text-muted">Pick a green check-in date, then a check-out date. The price below updates for your dates.</p>
           </div>
           <p className="mt-5 text-sm leading-relaxed">{room.description}</p>
           <div className="mt-5 grid grid-cols-2 gap-3 border-y border-border-soft py-4 text-sm text-muted">
@@ -233,6 +220,6 @@ export function RoomCheckout() {
           {user && <><label className="my-4 flex flex-row items-start gap-3 rounded-lg border border-border-soft bg-surface p-3 text-sm leading-relaxed text-navy"><input className="!mt-0.5 !h-5 !min-h-0 !w-5 shrink-0 accent-navy" type="checkbox" required checked={accepted===quote.key} onChange={e=>setAccepted(e.target.checked?quote.key:'')}/><span>I accept the price, deposit, and cancellation terms shown here.</span></label><Button className="w-full" disabled={busy || cardBusy || (cardKind!=='' && !cardImage) || query.loading || accepted!==quote.key}>{busy?'Opening payment…':'Proceed to payment · '+money(quote.deposit)}</Button></>}
         </aside>
       </form>}
-    {verificationOpen && <BlinkVerificationModal onVerified={proceedAfterVerification} onCancel={closeVerification} />}
+    {verificationOpen && <TurnstileVerificationModal onVerified={proceedAfterVerification} onCancel={closeVerification} />}
   </div>;
 }

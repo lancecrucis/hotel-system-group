@@ -6,6 +6,7 @@ import { Eye, EyeOff, KeyRound, MailCheck, MailQuestion } from 'lucide-react';
 import { api, send } from '../../../services/client';
 import { ErrorBox, PageHeader } from '../../../components/ui/common';
 import { DemoPasswordResetEmail, DemoVerificationEmail } from '../components/DemoVerificationEmail';
+import { TurnstileWidget, turnstileReady } from '@/components/ui/turnstile';
 
 export function ForgotPassword() {
   const [email, setEmail] = useState('');
@@ -14,9 +15,16 @@ export function ForgotPassword() {
   const [resetLink, setResetLink] = useState('');
   const [demoEmail, setDemoEmail] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileKey, setTurnstileKey] = useState(0);
+  const verified = turnstileReady(turnstileToken);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!verified) {
+      setError('Complete the verification check before requesting a reset link.');
+      return;
+    }
     setBusy(true);
     setError('');
     setMessage('');
@@ -24,7 +32,7 @@ export function ForgotPassword() {
     try {
       const result = await api<{ message: string; reset_link?: string; email_delivery?: string }>(
         '/auth/forgot-password',
-        send('POST', { email }),
+        send('POST', { email, turnstile_token: turnstileToken }),
       );
       setMessage(result.message);
       if (result.reset_link) setResetLink(result.reset_link);
@@ -32,6 +40,9 @@ export function ForgotPassword() {
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
+      // Tokens are single-use: the next request needs a fresh check.
+      setTurnstileToken(null);
+      setTurnstileKey((key) => key + 1);
       setBusy(false);
     }
   }
@@ -50,7 +61,8 @@ export function ForgotPassword() {
             <label className="block text-sm font-medium text-[#1e2d4a]">Email address
               <input className="mt-1.5 !min-h-11 !w-full !rounded-lg !border !border-[#d4c4b0] !bg-white !px-3 !py-2 !text-sm focus:!border-[#1e2d4a] focus:!outline-none focus:!ring-2 focus:!ring-[#1e2d4a]/20" type="email" required autoComplete="email" placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} />
             </label>
-            <Button type="submit" className="w-full sm:w-auto" disabled={busy}>{busy ? 'Preparing link…' : 'Request reset link'}</Button>
+            <TurnstileWidget key={turnstileKey} onToken={setTurnstileToken} />
+            <Button type="submit" className="w-full sm:w-auto" disabled={busy || !verified}>{busy ? 'Preparing link…' : 'Request reset link'}</Button>
           </form>
         </> : <>
           <p role="status" className="text-sm leading-6 text-[#40506b]">{message}</p>

@@ -46,6 +46,20 @@ export async function createHotelReservation(
   const onlinePayment = Boolean(options.onlinePayment) && !staffWalkIn;
   if (!onlinePayment && !staffWalkIn) throw new HttpError(400, 'Online room bookings require a payment checkout.');
   if (staffWalkIn && !options.walkInPayment) throw new HttpError(400, 'Record a deposit or full payment before confirming a walk-in room.');
+  if (!staffWalkIn) {
+    // One guest cannot hold two overlapping stays. Lock per guest so two tabs cannot race.
+    // Check-out is exclusive, so a new stay may start on the day another ends.
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended('guest-stay:'||$1,0))", [actor.id]);
+    const overlap = (await client.query(
+      `SELECT r.reservation_reference FROM reservations r JOIN hotel_reservations h ON h.reservation_id=r.id
+       WHERE r.user_id=$1 AND r.reservation_type='hotel' AND h.check_in<$3::date AND h.check_out>$2::date
+         AND (r.status IN ('confirmed','checked_in') OR (r.status='pending' AND r.hold_expires_at>now()))
+       LIMIT 1`,
+      [actor.id, data.check_in, data.check_out],
+    )).rows[0];
+    if (overlap)
+      throw new HttpError(409, `You already have a stay on these dates (${overlap.reservation_reference}). Choose different dates, or cancel that booking first.`);
+  }
   const roomTypeId = await resolveRoomTypeId(client, data.room_type_id, data.room_id);
   await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [roomTypeId]);
   const type = (await client.query('SELECT * FROM room_types WHERE id=$1 AND is_active=true FOR UPDATE', [roomTypeId])).rows[0];
