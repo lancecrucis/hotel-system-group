@@ -4,7 +4,8 @@ import type { FormEvent } from 'react';
 import { useQuery } from '../../../hooks/useQuery';
 import { api, send } from '../../../services/client';
 import type { Room } from '../../../types/models';
-import { Badge, ErrorBox, Loading, Modal, Success } from '../../../components/ui/common';
+import { Badge, ErrorBox, Loading, Modal } from '../../../components/ui/common';
+import { notify } from '../../../lib/toast';
 import { PANEL, SECTION_LABEL } from '../../../lib/ui';
 import { dateLabel, day, money } from '../../../utils/format';
 
@@ -17,7 +18,6 @@ export function AdminRooms() {
   const [selected, setSelected] = useState<string | null>(null);
   const [form, setForm] = useState<RoomForm>(blank);
   const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [roomDialog, setRoomDialog] = useState(false);
   const [maintenanceDialog, setMaintenanceDialog] = useState(false);
@@ -39,32 +39,32 @@ export function AdminRooms() {
   }
   function reset() { setRoomDialog(false); setSelected(null); setForm(blank); setError(''); }
   async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setError(''); setMessage('');
+    event.preventDefault(); setBusy(true); setError('');
     const payload = { ...form, price_per_night: Number(form.price_per_night), capacity: Number(form.capacity), bed_count: Number(form.bed_count), images: rooms.find((room) => room.id === selected)?.images.map((image) => image.image_url) ?? [] };
     try {
       await api(`/hotel/rooms${selected ? `/${selected}` : ''}`, send(selected ? 'PATCH' : 'POST', payload));
-      setMessage(selected ? 'Room and its shared category details updated.' : 'Room created.'); reset(); query.reload();
+      notify.success(selected ? 'Room and its shared category details updated.' : 'Room created.'); reset(); query.reload();
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
   }
   async function remove(room: Room) {
     if (!window.confirm(`Permanently delete unused room ${room.room_number}? Rooms with reservation history must be archived by setting them inactive.`)) return;
-    setError(''); setMessage('');
-    try { await api(`/hotel/rooms/${room.id}`, send('DELETE')); reset(); setMessage(`Room ${room.room_number} deleted.`); query.reload(); }
+    setError('');
+    try { await api(`/hotel/rooms/${room.id}`, send('DELETE')); reset(); notify.success(`Room ${room.room_number} deleted.`); query.reload(); }
     catch (cause) { setError((cause as Error).message); }
   }
   const update = <K extends keyof RoomForm>(key: K, value: RoomForm[K]) => setForm((current) => ({ ...current, [key]: value }));
   function blockDates(room?: Room) { setMaintenanceRoom(room?.id ?? ''); setMaintenanceIssue(''); setMaintenanceStart(day()); setMaintenanceEnd(''); setError(''); setMaintenanceDialog(true); }
   function closeMaintenance() { setMaintenanceDialog(false); setMaintenanceRoom(''); setMaintenanceIssue(''); setMaintenanceEnd(''); setError(''); }
-  async function maintenance(event:FormEvent<HTMLFormElement>){event.preventDefault();setBusy(true);setError('');setMessage('');try{await api(`/hotel/rooms/${maintenanceRoom}/maintenance`,send('POST',{issue:maintenanceIssue.trim(),starts_on:maintenanceStart,ends_on:maintenanceEnd||undefined}));setMessage('Maintenance period recorded. The room is blocked for the selected dates.');closeMaintenance();maintenanceQuery.reload();query.reload();}catch(cause){setError((cause as Error).message);}finally{setBusy(false);}}
-  async function updateMaintenance(id:string,status:'in_progress'|'resolved'){try{await api(`/hotel/maintenance/${id}`,send('PATCH',{status}));setMessage(status==='resolved'?'Maintenance marked resolved. Housekeeping must clean and inspect the room before it is sold again.':'Maintenance work started.');maintenanceQuery.reload();query.reload();}catch(cause){setError((cause as Error).message);}}
+  async function maintenance(event:FormEvent<HTMLFormElement>){event.preventDefault();setBusy(true);setError('');try{await api(`/hotel/rooms/${maintenanceRoom}/maintenance`,send('POST',{issue:maintenanceIssue.trim(),starts_on:maintenanceStart,ends_on:maintenanceEnd||undefined}));notify.success('Maintenance period recorded. The room is blocked for the selected dates.');closeMaintenance();maintenanceQuery.reload();query.reload();}catch(cause){setError((cause as Error).message);}finally{setBusy(false);}}
+  async function updateMaintenance(id:string,status:'in_progress'|'resolved'){try{await api(`/hotel/maintenance/${id}`,send('PATCH',{status}));notify.success(status==='resolved'?'Maintenance marked resolved. Housekeeping must clean and inspect the room before it is sold again.':'Maintenance work started.');maintenanceQuery.reload();query.reload();}catch(cause){notify.error((cause as Error).message);}}
 
   return <div className="space-y-6">
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div><p className={SECTION_LABEL}>Inventory</p><h1 className="mb-1 mt-2 text-[32px] font-semibold tracking-tight text-navy">Room management</h1><p className="m-0 max-w-[580px] text-sm text-muted">Manage physical rooms, their shared category details, and maintenance closures.</p></div>
       <Button onClick={addRoom}>Add room</Button>
     </header>
-    <ErrorBox message={query.error || (!roomDialog && !maintenanceDialog ? error : '')} /><Success message={message} />
+    <ErrorBox message={query.error} />
     <section className={PANEL}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-soft px-5 py-4">
         <div><h2 className="m-0 text-lg font-semibold text-navy">Rooms <span className="font-normal text-muted">({rooms.length})</span></h2><p className="mb-0 mt-1 text-sm text-muted">Edit a room or schedule a maintenance closure from its row.</p></div>

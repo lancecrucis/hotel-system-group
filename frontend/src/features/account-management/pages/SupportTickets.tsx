@@ -6,7 +6,8 @@ import { useAuth } from '../../../app/providers/AuthContext';
 import { useQuery } from '../../../hooks/useQuery';
 import { api, send } from '../../../services/client';
 import type { Reservation, SupportTicket } from '../../../types/models';
-import { ErrorBox, Loading, Success } from '../../../components/ui/common';
+import { ErrorBox, Loading } from '../../../components/ui/common';
+import { notify } from '../../../lib/toast';
 import { label, timestamp } from '../../../utils/format';
 
 const fieldClass = 'mt-1.5 min-h-11 w-full rounded-lg border border-border bg-white px-3 py-2 text-sm font-normal text-navy outline-none focus:border-navy focus:ring-2 focus:ring-navy/15';
@@ -21,26 +22,23 @@ export function SupportTickets() {
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [reservationId, setReservationId] = useState('');
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
-    setError('');
-    setSuccess('');
+    notify.loading('Submitting your ticket…');
     try {
       const result = await api<{ ticket: SupportTicket }>('/support/tickets', send('POST', {
         kind, category, subject, message, reservation_id: reservationId || null,
       }));
-      setSuccess(`Ticket ${result.ticket.ticket_reference} received. You can track it below.`);
+      notify.success(`Ticket ${result.ticket.ticket_reference} received. You can track it below.`);
       setSubject('');
       setMessage('');
       setReservationId('');
       tickets.reload();
     } catch (cause) {
-      setError((cause as Error).message);
+      notify.error((cause as Error).message);
     } finally {
       setBusy(false);
     }
@@ -57,8 +55,6 @@ export function SupportTickets() {
     <section className="rounded-xl border border-border-soft bg-white p-5 sm:p-7" aria-labelledby="new-ticket-title">
       <h2 id="new-ticket-title" className="mb-1 text-xl font-semibold text-navy">Create a ticket</h2>
       <p className="mb-5 text-sm text-muted">We’ll associate this ticket with {user.email}.</p>
-      <ErrorBox message={error} />
-      <Success message={success} />
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         <label className="text-sm font-medium text-navy">Type
           <select className={fieldClass} value={kind} onChange={(event) => setKind(event.target.value as typeof kind)}>

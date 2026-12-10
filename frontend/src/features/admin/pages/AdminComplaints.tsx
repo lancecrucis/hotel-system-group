@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button';
 import { useQuery } from '../../../hooks/useQuery';
 import { api, send } from '../../../services/client';
 import type { SupportTicket } from '../../../types/models';
-import { ErrorBox, Loading, Success } from '../../../components/ui/common';
+import { ErrorBox, Loading } from '../../../components/ui/common';
+import { notify } from '../../../lib/toast';
 import { label, timestamp } from '../../../utils/format';
 
 const fieldClass = 'mt-1.5 min-h-11 w-full rounded-lg border border-border bg-white px-3 py-2 text-sm font-normal text-navy outline-none focus:border-navy focus:ring-2 focus:ring-navy/15';
@@ -18,8 +19,6 @@ export function AdminComplaints() {
   const [status, setStatus] = useState<SupportTicket['status']>('open');
   const [priority, setPriority] = useState<NonNullable<SupportTicket['priority']>>('normal');
   const [response, setResponse] = useState('');
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
   const [busy, setBusy] = useState(false);
 
   const all = query.data?.tickets ?? [];
@@ -35,23 +34,20 @@ export function AdminComplaints() {
     setStatus(ticket.status);
     setPriority(ticket.priority ?? 'normal');
     setResponse(ticket.resolution_note);
-    setError('');
-    setSuccess('');
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected) return;
     setBusy(true);
-    setError('');
-    setSuccess('');
+    notify.loading('Saving changes…');
     try {
       await api(`/admin/complaints/${selected.id}`, send('PATCH', { status, priority, resolution_note: response }));
-      setSuccess(`${selected.ticket_reference} updated.`);
+      notify.success(`${selected.ticket_reference} updated.`);
       if (statusFilter === 'active' && !['open', 'in_review'].includes(status)) setStatusFilter('all');
       query.reload();
     } catch (cause) {
-      setError((cause as Error).message);
+      notify.error((cause as Error).message);
     } finally {
       setBusy(false);
     }
@@ -69,8 +65,7 @@ export function AdminComplaints() {
         <input className={fieldClass} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Reference, subject, or guest" />
       </label>
     </div>
-    <ErrorBox message={query.error || error} />
-    <Success message={success} />
+    <ErrorBox message={query.error} />
     {query.loading && <Loading />}
     {!query.loading && <div className="grid gap-5 lg:grid-cols-[minmax(280px,350px)_minmax(0,1fr)]">
       <section aria-label="Ticket list" className="space-y-2">

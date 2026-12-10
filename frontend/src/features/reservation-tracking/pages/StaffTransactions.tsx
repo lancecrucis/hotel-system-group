@@ -121,8 +121,8 @@ function TransactionDetails({ transaction, onClose }: { transaction: Transaction
       </> : <p className="mt-2 text-sm text-muted">No internal statement is available for this reservation.</p>}
     </div>
     <div className="mt-5 flex flex-wrap gap-2">
-      <Button type="button" size="sm" variant="outline" onClick={() => void downloadPdf(`/payments/${transaction.id}/receipt.pdf`, `payment-${transaction.transaction_reference}.pdf`).catch(cause => setExportError((cause as Error).message))}>Download payment receipt</Button>
-      {invoice.data?.invoice && ['confirmed', 'checked_in', 'checked_out', 'arrived', 'seated', 'completed'].includes(transaction.status) && <Button type="button" size="sm" variant="outline" onClick={() => void downloadPdf(`/reservations/${transaction.reservation_id}/confirmation.pdf`, `confirmation-${transaction.reservation_reference}.pdf`).catch(cause => setExportError((cause as Error).message))}>Download confirmation</Button>}
+      <Button type="button" size="sm" variant="outline" onClick={() => void downloadPdf(`/payments/${transaction.id}/receipt.pdf`, `payment-${transaction.transaction_reference}.pdf`, { toast: false }).catch(cause => setExportError((cause as Error).message))}>Download payment receipt</Button>
+      {invoice.data?.invoice && ['confirmed', 'checked_in', 'checked_out', 'arrived', 'seated', 'completed'].includes(transaction.status) && <Button type="button" size="sm" variant="outline" onClick={() => void downloadPdf(`/reservations/${transaction.reservation_id}/confirmation.pdf`, `confirmation-${transaction.reservation_reference}.pdf`, { toast: false }).catch(cause => setExportError((cause as Error).message))}>Download confirmation</Button>}
       <Button asChild size="sm"><Link to={`/reservations/${transaction.reservation_id}`}>Open reservation</Link></Button>
     </div>
     <ErrorBox message={exportError} />
@@ -140,7 +140,6 @@ function StaffPayments() {
   const query = useQuery<{ transactions: TransactionRow[] }>('/transactions');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<TransactionRow | null>(null);
-  const [exportError, setExportError] = useState('');
 
   const rows = useMemo(() => {
     const list = query.data?.transactions ?? [];
@@ -181,11 +180,10 @@ function StaffPayments() {
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Search transactions"
           />
-        </label><Button type="button" variant="outline" onClick={() => void downloadPdf(`/transactions/pdf?search=${encodeURIComponent(search)}`, 'transaction-history.pdf').catch(cause => setExportError((cause as Error).message))}>Download PDF</Button></div>
+        </label><Button type="button" variant="outline" onClick={() => void downloadPdf(`/transactions/pdf?search=${encodeURIComponent(search)}`, 'transaction-history.pdf')}>Download PDF</Button></div>
       </header>
 
       <ErrorBox message={query.error} />
-      <ErrorBox message={exportError} />
 
       <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border-soft bg-white sm:grid-cols-3" aria-label="Transaction summary">
         {summary.map((item) => <div key={item.label} className="border-b border-border-soft px-5 py-4 last:border-b-0 sm:border-b-0 sm:border-r sm:last:border-r-0">

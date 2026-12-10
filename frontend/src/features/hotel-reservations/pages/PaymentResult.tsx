@@ -1,5 +1,4 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, Clock3, Loader2, RotateCw } from 'lucide-react';
 import { ErrorBox, Loading } from '../../../components/ui/common';
 import { useQuery } from '../../../hooks/useQuery';
@@ -30,7 +29,6 @@ type PaymentResultData = {
 
 /** Landing page after checkout; reconciles the payment session and reservation. */
 export function PaymentResult() {
-  const [downloadError, setDownloadError] = useState('');
   const [params] = useSearchParams();
   const reference = (params.get('reference') ?? '').trim();
   const query = useQuery<PaymentResultData>(
@@ -77,7 +75,6 @@ export function PaymentResult() {
           ) : (
             <>
               <ErrorBox message={query.error} />
-              <ErrorBox message={downloadError} />
 
               {paid && (
                 <div className="space-y-5" role="status">
@@ -117,7 +114,7 @@ export function PaymentResult() {
                   )}
                   <div className="flex flex-wrap gap-3 border-t border-border-soft pt-5">
                     <Button asChild><Link to={`/reservations/${reservation?.id ?? ''}`}>View my reservation</Link></Button>
-                    {reservation && <Button variant="outline" onClick={() => void downloadPdf(`/reservations/${reservation.id}/confirmation.pdf`, `confirmation-${reservation.reference}.pdf`).catch(cause => setDownloadError((cause as Error).message))}>Download confirmation</Button>}
+                    {reservation && <Button variant="outline" onClick={() => void downloadPdf(`/reservations/${reservation.id}/confirmation.pdf`, `confirmation-${reservation.reference}.pdf`)}>Download confirmation</Button>}
                     <Button asChild variant="outline"><Link to="/rooms">Back to rooms</Link></Button>
                   </div>
                 </div>

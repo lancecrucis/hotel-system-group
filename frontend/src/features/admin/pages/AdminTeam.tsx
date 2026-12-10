@@ -5,14 +5,14 @@ import { useQuery } from '../../../hooks/useQuery';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { api, send } from '../../../services/client';
 import type { User } from '../../../types/models';
-import { ErrorBox, Success, Loading, Badge, Modal } from '../../../components/ui/common';
+import { ErrorBox, Loading, Badge, Modal } from '../../../components/ui/common';
+import { notify } from '../../../lib/toast';
 import { SECTION_LABEL, PANEL } from '../../../lib/ui';
 
 export function AdminTeam() {
   const query = useQuery<{ users: User[] }>('/users');
   const { user } = useAuth();
   const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
   const [busy, setBusy] = useState('');
   const [inviteOpen, setInviteOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -37,13 +37,12 @@ export function AdminTeam() {
 
   async function change(id: string, role: string) {
     setBusy(id);
-    setError('');
     try {
       await api(`/users/${id}/role`, send('PATCH', { role }));
-      setMessage('Role updated. The user must sign in again for the new access level.');
+      notify.success('Role updated. The user must sign in again for the new access level.');
       query.reload();
     } catch (e) {
-      setError((e as Error).message);
+      notify.error((e as Error).message);
     } finally {
       setBusy('');
     }
@@ -55,9 +54,9 @@ export function AdminTeam() {
     setError('');
     try {
       await api('/users/invitations', send('POST', invite));
-      setMessage(`Invitation queued for ${invite.email}. They can set their password from the email link.`);
       setInvite({ first_name: '', last_name: '', email: '', phone_number: '+63 ', role: 'hotel_staff' });
       setInviteOpen(false);
+      notify.success(`Invitation queued for ${invite.email}. They can set their password from the email link.`);
       query.reload();
     } catch (e) {
       setError((e as Error).message);
@@ -68,13 +67,12 @@ export function AdminTeam() {
 
   async function setActive(id: string, is_active: boolean) {
     setBusy(id);
-    setError('');
     try {
       await api(`/users/${id}/active`, send('PATCH', { is_active }));
-      setMessage(is_active ? 'Account reactivated.' : 'Account deactivated; active sessions were revoked.');
+      notify.success(is_active ? 'Account reactivated.' : 'Account deactivated; active sessions were revoked.');
       query.reload();
     } catch (e) {
-      setError((e as Error).message);
+      notify.error((e as Error).message);
     } finally {
       setBusy('');
     }
@@ -95,7 +93,6 @@ export function AdminTeam() {
       </header>
 
       <ErrorBox message={query.error || (!inviteOpen ? error : '')} />
-      <Success message={message} />
 
       <section className={PANEL} aria-label="Active accounts by role">
         <div className="grid grid-cols-3 divide-x divide-border-soft">
@@ -119,7 +116,7 @@ export function AdminTeam() {
             <label className="text-xs font-semibold text-navy">Find a team member
               <input className="min-h-10 w-full min-w-[210px] rounded-lg border border-border bg-white px-3 text-sm font-normal text-navy focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, email, or role" />
             </label>
-            <Button type="button" size="sm" variant="outline" onClick={() => { query.reload(); setMessage(''); }}>Refresh</Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => { query.reload(); }}>Refresh</Button>
           </div>
         </div>
         {query.loading && !query.data ? <div className="px-5 py-6"><Loading /></div> : visibleStaff.length ? (

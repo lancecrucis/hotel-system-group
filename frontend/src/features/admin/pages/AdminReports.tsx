@@ -43,7 +43,6 @@ function isoDaysAgo(days: number) {
 }
 
 export function AdminReports() {
-  const [exportError, setExportError] = useState('');
   const [exporting, setExporting] = useState(false);
   const [from, setFrom] = useState(isoDaysAgo(30));
   const [to, setTo] = useState(new Date().toISOString().slice(0, 10));
@@ -101,9 +100,8 @@ export function AdminReports() {
           Apply range
         </Button>
         <Button type="button" variant="outline" disabled={!data || query.loading || exporting} onClick={async () => {
-          setExportError(''); setExporting(true);
+          setExporting(true);
           try { await downloadPdf(`/admin/reports/pdf?from=${applied.from}&to=${applied.to}`, `revenue-report-${applied.from}-to-${applied.to}.pdf`); }
-          catch (cause) { setExportError((cause as Error).message); }
           finally { setExporting(false); }
         }}>
           {exporting ? 'Preparing PDF…' : 'Download PDF report'}
@@ -132,7 +130,6 @@ export function AdminReports() {
       </form>
 
       <ErrorBox message={query.error} />
-      <ErrorBox message={exportError} />
       {query.loading && !data ? <Loading /> : null}
 
       {data && (

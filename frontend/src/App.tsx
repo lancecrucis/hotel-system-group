@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { Toaster } from 'react-hot-toast';
 import { Button } from '@/components/ui/button';
 import { RoomCheckout } from './features/hotel-reservations/components/RoomDetailsModal';
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, Link } from 'react-router-dom';
@@ -192,6 +193,17 @@ function AppShell() {
           <AppRoutes />
         </AuthProvider>
       </div>
+      {/* Single global toast host — branded to match the inline Success/ErrorBox banners. */}
+      <Toaster
+        position="bottom-right"
+        toastOptions={{
+          className:
+            'font-sans text-sm !rounded-xl !border !border-border !bg-white !px-4 !py-3 !text-navy !shadow-[0_16px_40px_rgba(30,45,74,0.18)]',
+          success: { iconTheme: { primary: '#2f6b4f', secondary: '#e8f5ee' } },
+          error: { iconTheme: { primary: '#a4372c', secondary: '#fbeceb' } },
+          loading: { iconTheme: { primary: '#b08d57', secondary: '#f4f1ec' } },
+        }}
+      />
     </MotionConfig>
   );
 }

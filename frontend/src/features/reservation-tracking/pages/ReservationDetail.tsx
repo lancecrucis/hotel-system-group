@@ -9,7 +9,8 @@ import { api, send, downloadPdf } from '../../../services/client';
 import type { Detail, HotelSettings, Invoice } from '../../../types/models';
 import type { Room } from '../../../types/models';
 import { tableDisplayLabel } from '../../../types/models';
-import { PageHeader, Badge, ErrorBox, Success, Loading, Modal } from '../../../components/ui/common';
+import { PageHeader, Badge, ErrorBox, Loading, Modal } from '../../../components/ui/common';
+import { notify } from '../../../lib/toast';
 import { money, dateLabel, timestamp, label, day } from '../../../utils/format';
 import { printReceipt } from '../../../utils/print';
 import { actionLabels } from '../lib/actions';
@@ -44,7 +45,6 @@ export function ReservationDetail() {
     roomsQuery = useQuery<{ rooms: Room[] }>('/hotel/rooms?include_unavailable=true', 30000),
     diningTablesQuery = useQuery<{tables:Array<{id:string;name:string;table_number:string;capacity:number;location_category:string;active:boolean}>}>(user?.role==='customer'?'/restaurant/settings':'/restaurant/tables',30000),
     [error, setError] = useState(''),
-    [success, setSuccess] = useState(''),
     [busy, setBusy] = useState(false),
     [action, setAction] = useState<string | null>(null),
     [rescheduling, setRescheduling] = useState(false),
@@ -73,13 +73,12 @@ export function ReservationDetail() {
   async function mutate(path: string, method: string, data: unknown, message: string) {
     setBusy(true);
     setError('');
-    setSuccess('');
     try {
       await api(path, send(method, data));
       setAction(null);
       setFinancial(false);
       setRefundForm(null);
-      setSuccess(message);
+      notify.success(message);
       query.reload();
       invoiceQuery.reload();
       roomsQuery.reload();
@@ -213,12 +212,11 @@ export function ReservationDetail() {
     const data = Object.fromEntries(new FormData(e.currentTarget));
     setBusy(true);
     setError('');
-    setSuccess('');
     try {
       await api(`/reservations/${id}/schedule`, send('PATCH', data));
       setRescheduling(false);
       setScheduleAccepted(false);
-      setSuccess('Reservation rescheduled.');
+      notify.success('Reservation rescheduled.');
       query.reload();
       invoiceQuery.reload();
     } catch (e) {
@@ -243,7 +241,6 @@ export function ReservationDetail() {
         : undefined}
       />
       <ErrorBox message={query.error || error} />
-      <Success message={success} />
       {r.status === 'pending' && (
         <div className="mb-5 flex items-start gap-2.5 border border-dashed border-[#b08d57] bg-[#f4f1ec] px-[15px] py-[13px] text-[13px] text-[#1e2d4a]">
           <Clock size={20} />
@@ -599,7 +596,7 @@ export function ReservationDetail() {
                     <small className="text-xs text-[#5a6578]">Booking record only. Ask the property for its authorized tax invoice.</small>
                   </div>
                   {['confirmed', 'checked_in', 'checked_out', 'arrived', 'seated', 'completed'].includes(r.status) &&
-                    <Button size="sm" variant="outline" className="print:hidden" onClick={() => void downloadPdf(`/reservations/${r.id}/confirmation.pdf`, `confirmation-${r.reservation_reference}.pdf`).catch(cause => setError((cause as Error).message))}>Download confirmation</Button>}
+                    <Button size="sm" variant="outline" className="print:hidden" onClick={() => void downloadPdf(`/reservations/${r.id}/confirmation.pdf`, `confirmation-${r.reservation_reference}.pdf`)}>Download confirmation</Button>}
                 </div>
               </div>
             )}
@@ -630,7 +627,7 @@ export function ReservationDetail() {
                 {payments.map((p) => (
                   <div key={p.id} className="flex flex-wrap items-center justify-between gap-2">
                     <div><strong className="block">{money(p.amount)} · {label(p.payment_method)}</strong><small>{p.transaction_reference} · {timestamp(p.paid_at)}</small><Badge status={p.payment_status} /></div>
-                    <Button size="sm" variant="outline" className="print:hidden" onClick={() => void downloadPdf(`/payments/${p.id}/receipt.pdf`, `payment-${p.transaction_reference}.pdf`).catch(cause => setError((cause as Error).message))}>Download payment receipt</Button>
+                    <Button size="sm" variant="outline" className="print:hidden" onClick={() => void downloadPdf(`/payments/${p.id}/receipt.pdf`, `payment-${p.transaction_reference}.pdf`)}>Download payment receipt</Button>
                   </div>
                 ))}
                 {refunds.map((f) => (

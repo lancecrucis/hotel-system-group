@@ -5,6 +5,7 @@ import { useAuth } from '../../../app/providers/AuthContext';
 import { api, send } from '../../../services/client';
 import type { Reservation } from '../../../types/models';
 import { ErrorBox, Modal } from '../../../components/ui/common';
+import { notify } from '../../../lib/toast';
 import { label } from '../../../utils/format';
 import { actionLabels, primaryAction } from '../lib/actions';
 
@@ -36,6 +37,7 @@ export function QuickStatusAction({
       );
       setOpen(false);
       onDone();
+      notify.success('Reservation updated.');
     } catch (err) {
       const message = (err as Error).message;
       setError(message);

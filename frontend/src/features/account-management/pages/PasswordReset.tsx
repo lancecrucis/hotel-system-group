@@ -55,7 +55,6 @@ export function ForgotPassword() {
         </> : <>
           <p role="status" className="text-sm leading-6 text-[#40506b]">{message}</p>
           {resetLink && demoEmail && <DemoPasswordResetEmail recipient={email} link={resetLink} />}
-          {resetLink && !demoEmail && <p className="mt-4 text-sm"><a className="underline underline-offset-2" href={resetLink}>Open the local reset link</a></p>}
           <Button type="button" variant="outline" className="mt-5" onClick={() => { setMessage(''); setResetLink(''); }}>Use another email</Button>
         </>}
         <div className="mt-7 border-t border-[#e8ded1] pt-5 text-sm"><Link className="text-[#1e2d4a] underline underline-offset-2" to="/login">Back to login</Link></div>

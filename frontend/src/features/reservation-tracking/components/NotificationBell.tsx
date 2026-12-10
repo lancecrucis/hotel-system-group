@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { io } from 'socket.io-client';
+import { toast } from 'react-hot-toast';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useQuery } from '../../../hooks/useQuery';
 import { api, send } from '../../../services/client';
@@ -21,7 +22,6 @@ export function NotificationBell() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
-  const [toast, setToast] = useState<Notice | null>(null);
   const navigate = useNavigate();
   const query = useQuery<{ notifications: Notice[] }>('/notifications', 30000);
   const reload = query.reload;
@@ -45,16 +45,22 @@ export function NotificationBell() {
       reload();
       if (seen.has(notice.id)) return;
       seen.add(notice.id);
-      setToast(notice);
+      // Per-notice id keeps a live list of distinct updates without stacking duplicates.
+      toast.custom(
+        (t) => (
+          <div
+            role="status"
+            className="w-[min(440px,calc(100vw-2rem))] rounded-xl border border-border bg-white p-5 text-navy shadow-[0_16px_40px_rgba(30,45,74,0.18)]"
+          >
+            <div className="flex items-start justify-between gap-3"><strong className="text-base leading-snug">{notice.title}</strong><button type="button" className="text-base text-muted hover:text-navy" aria-label="Dismiss notification" onClick={() => toast.dismiss(t.id)}>×</button></div>
+            <p className="mb-0 mt-2 text-sm leading-relaxed text-muted">{notice.message}</p>
+          </div>
+        ),
+        { id: `notice-${notice.id}`, duration: 5000 },
+      );
     });
     return () => { socket.disconnect(); };
   }, [user?.id, reload]);
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 5000);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   useEffect(() => {
     if (open) reload();
@@ -173,10 +179,6 @@ export function NotificationBell() {
           </ul>
         )}
       </PopoverContent>
-    </Popover>
-    {toast && <div role="status" className="fixed bottom-4 right-4 z-[100] w-[min(440px,calc(100vw-2rem))] rounded-xl border border-border bg-white p-5 text-navy shadow-[0_16px_40px_rgba(30,45,74,0.18)]">
-      <div className="flex items-start justify-between gap-3"><strong className="text-base leading-snug">{toast.title}</strong><button type="button" className="text-base text-muted hover:text-navy" aria-label="Dismiss notification" onClick={() => setToast(null)}>×</button></div>
-      <p className="mb-0 mt-2 text-sm leading-relaxed text-muted">{toast.message}</p>
-    </div>}</>
+    </Popover></>
   );
 }

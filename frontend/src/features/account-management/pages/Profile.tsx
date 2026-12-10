@@ -6,7 +6,8 @@ import { Camera, KeyRound, Mail, Save, Trash2, User } from 'lucide-react';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { api, send } from '../../../services/client';
 import type { User as UserModel } from '../../../types/models';
-import { ErrorBox, Success, PageHeader } from '../../../components/ui/common';
+import { PageHeader } from '../../../components/ui/common';
+import { notify } from '../../../lib/toast';
 import { SECTION_LABEL } from '../../../lib/ui';
 import { day } from '../../../utils/format';
 
@@ -23,8 +24,6 @@ function roleLabel(role: string) {
 
 export function Profile() {
   const { user, setUser } = useAuth();
-  const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -32,31 +31,28 @@ export function Profile() {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(e.currentTarget));
     setBusy(true);
-    setError('');
-    setMessage('');
+    notify.loading('Saving profile…');
     try {
       const result = await api<{ user: UserModel }>(
         '/auth/profile',
         send('PATCH', { ...d, date_of_birth: user?.role === 'customer' ? d.date_of_birth || null : user?.date_of_birth ?? null }),
       );
       setUser(result.user);
-      setMessage('Profile saved.');
+      notify.success('Profile saved.');
     } catch (e) {
-      setError((e as Error).message);
+      notify.error((e as Error).message);
     } finally {
       setBusy(false);
     }
   }
 
   async function updatePhoto(file: File | null) {
-    setError('');
-    setMessage('');
     if (file && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setError('Choose a JPG, PNG, or WebP image.');
+      notify.error('Choose a JPG, PNG, or WebP image.');
       return;
     }
     if (file && file.size > 12 * 1024 * 1024) {
-      setError('Choose an image smaller than 12 MB.');
+      notify.error('Choose an image smaller than 12 MB.');
       return;
     }
     setPhotoBusy(true);
@@ -98,9 +94,9 @@ export function Profile() {
       }
       const result = await api<{ user: UserModel }>('/auth/profile/photo', send('PATCH', { profile_image }));
       setUser(result.user);
-      setMessage(file ? 'Profile picture updated.' : 'Profile picture removed.');
+      notify.success(file ? 'Profile picture updated.' : 'Profile picture removed.');
     } catch (e) {
-      setError((e as Error).message);
+      notify.error((e as Error).message);
     } finally {
       setPhotoBusy(false);
       if (photoInput.current) photoInput.current.value = '';
@@ -117,8 +113,6 @@ export function Profile() {
     <>
       <PageHeader title={isStaff ? 'Staff profile' : 'Profile'} />
       <div className="mx-auto flex max-w-[860px] flex-col gap-6">
-        <ErrorBox message={error} />
-        <Success message={message} />
 
         {/* Account card */}
         <section className="overflow-hidden rounded-2xl border border-border-soft bg-white shadow-[0_10px_28px_rgba(30,45,74,0.06)]">

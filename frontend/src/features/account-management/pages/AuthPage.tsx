@@ -5,8 +5,9 @@ import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Eye, EyeOff, Mail, LockKeyhole, CircleHelp } from 'lucide-react';
 import { api, send, resetSessionTo } from '../../../services/client';
+import { notify } from '../../../lib/toast';
 import type { User } from '../../../types/models';
-import { ErrorBox, Modal, Success } from '../../../components/ui/common';
+import { ErrorBox, Modal } from '../../../components/ui/common';
 import { DemoVerificationEmail } from '../components/DemoVerificationEmail';
 
 const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -113,11 +114,14 @@ export function AuthPage({ register = false }: { register?: boolean }) {
       const submittedEmail = String(fields.email ?? email);
       const submittedPassword = String(fields.password ?? password);
       const submittedConfirm = String(fields.confirm_password ?? confirm);
-      const submittedPhone = register ? String(fields.phone_number ?? '').trim() : undefined;
+      const submittedPhone = register
+        ? `+63${String(fields.phone_number ?? '').replace(/\s/g, '').replace(/^0/, '')}`
+        : undefined;
       if (register && submittedPassword !== submittedConfirm) {
         setError('Passwords do not match.');
         return;
       }
+      notify.loading(register ? 'Creating account…' : 'Signing in…', 'auth');
       const result = await api<{ user?: User; message?: string; verify_link?: string; email_delivery?: string }>(
         `/auth/${register ? 'register' : 'login'}`,
         send('POST', {
@@ -132,13 +136,20 @@ export function AuthPage({ register = false }: { register?: boolean }) {
         setSuccess(result.message ?? 'Account created. Check your email to verify it.');
         setVerificationLink(result.verify_link ?? '');
         setDemoEmail(result.email_delivery === 'console');
+        notify.success(result.message ?? 'Account created. Check your email to verify it.', 'auth');
       } else if (result.user) {
+        notify.dismiss('auth');
         // Full reload: drop any prior session state before the new role's UI mounts.
         localStorage.removeItem('booking-return');
         resetSessionTo(result.user.role === 'admin' ? '/admin' : result.user.role === 'customer' ? '/rooms' : '/overview');
       }
     } catch (e) {
-      setError((e as Error).message);
+      if (register) {
+        notify.dismiss('auth');
+        setError((e as Error).message);
+      } else {
+        notify.error((e as Error).message, 'auth');
+      }
     } finally {
       setBusy(false);
     }
@@ -179,7 +190,6 @@ export function AuthPage({ register = false }: { register?: boolean }) {
       </>
       <div>
         <ErrorBox message={error} />
-        {success && <Success message={success} />}
         {register && success && demoEmail && verificationLink && <DemoVerificationEmail recipient={email} link={verificationLink} />}
         {register && success && !demoEmail && <p className="mt-2 text-center text-sm text-[#1e2d4a]">Didn’t receive the email? <Link className="underline underline-offset-2" to="/verify-email">Resend verification</Link></p>}
         {register && success && !demoEmail && verificationLink && <p className="text-center text-sm"><a className="underline" href={verificationLink}>Open the local verification link</a></p>}
@@ -203,11 +213,11 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                     type="tel"
                     required
 
-                    placeholder="+63 917 123 4567"
-                    pattern="\+[1-9][0-9 ]{6,18}"
-                    title="Include the country calling code"
-                    minLength={8}
-                    maxLength={20}
+                    placeholder="0917 123 4567"
+                    pattern="0[0-9 ]{9,14}"
+                    title="Start with 0, e.g. 0917 123 4567"
+                    minLength={11}
+                    maxLength={15}
                     autoComplete="tel"
                   /></div>
                 </label>

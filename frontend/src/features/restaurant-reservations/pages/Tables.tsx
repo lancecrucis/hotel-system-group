@@ -6,7 +6,8 @@ import { useQuery } from '../../../hooks/useQuery';
 import { api, send } from '../../../services/client';
 import type { DiningTable, LocationCategory } from '../../../types/models';
 import { LOCATION_LABELS } from '../../../types/models';
-import { ErrorBox, Success, Loading } from '../../../components/ui/common';
+import { ErrorBox, Loading } from '../../../components/ui/common';
+import { notify } from '../../../lib/toast';
 import { Badge } from '@/components/ui/badge';
 
 type TableDraft = {
@@ -36,8 +37,6 @@ function tableLabel(table: DiningTable) {
 
 export function Tables({ embedded = false }: { embedded?: boolean }) {
   const query = useQuery<{ tables: DiningTable[] }>('/restaurant/tables');
-  const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<'all' | LocationCategory>('all');
   const [search, setSearch] = useState('');
@@ -70,8 +69,7 @@ export function Tables({ embedded = false }: { embedded?: boolean }) {
     event.preventDefault();
     if (!draft) return;
     setBusy(true);
-    setError('');
-    setMessage('');
+    notify.loading('Saving table…');
     const payload = {
       name: draft.name.trim(),
       table_number: draft.table_number.trim() || draft.name.trim(),
@@ -82,15 +80,15 @@ export function Tables({ embedded = false }: { embedded?: boolean }) {
     try {
       if (draft.id) {
         await api(`/restaurant/tables/${draft.id}`, send('PATCH', payload));
-        setMessage(`${payload.name} updated.`);
+        notify.success(`${payload.name} updated.`);
       } else {
         await api('/restaurant/tables', send('POST', payload));
-        setMessage(`${payload.name} added to ${LOCATION_LABELS[payload.location_category]}.`);
+        notify.success(`${payload.name} added to ${LOCATION_LABELS[payload.location_category]}.`);
       }
       setDraft(null);
       query.reload();
     } catch (cause) {
-      setError((cause as Error).message);
+      notify.error((cause as Error).message);
     } finally {
       setBusy(false);
     }
@@ -98,8 +96,7 @@ export function Tables({ embedded = false }: { embedded?: boolean }) {
 
   async function toggleActive(table: DiningTable) {
     setBusy(true);
-    setError('');
-    setMessage('');
+    notify.loading('Updating table…');
     try {
       await api(`/restaurant/tables/${table.id}`, send('PATCH', {
         name: table.name,
@@ -108,10 +105,10 @@ export function Tables({ embedded = false }: { embedded?: boolean }) {
         capacity: table.capacity,
         active: !table.active,
       }));
-      setMessage(`${tableLabel(table)} ${table.active ? 'taken offline' : 'brought online'}.`);
+      notify.success(`${tableLabel(table)} ${table.active ? 'taken offline' : 'brought online'}.`);
       query.reload();
     } catch (cause) {
-      setError((cause as Error).message);
+      notify.error((cause as Error).message);
     } finally {
       setBusy(false);
     }
@@ -135,15 +132,14 @@ export function Tables({ embedded = false }: { embedded?: boolean }) {
             type="button"
             size="sm"
             disabled={busy}
-            onClick={() => { setDraft({ ...EMPTY_DRAFT }); setError(''); setMessage(''); }}
+            onClick={() => { setDraft({ ...EMPTY_DRAFT }); }}
           >
             <Plus size={16} /> Add table
           </Button>
         </div>
       </header>
 
-      <ErrorBox message={query.error || error} />
-      <Success message={message} />
+      <ErrorBox message={query.error} />
 
       <section className="rounded-xl border border-border-soft bg-white p-4" aria-label="Table filters">
         <div className="flex flex-wrap items-center gap-3">
@@ -341,8 +337,6 @@ export function Tables({ embedded = false }: { embedded?: boolean }) {
                             capacity: table.capacity,
                             active: table.active,
                           });
-                          setError('');
-                          setMessage('');
                         }}
                       >
                         <Pencil size={13} /> Edit

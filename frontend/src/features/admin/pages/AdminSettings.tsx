@@ -4,7 +4,8 @@ import type { FormEvent } from 'react';
 import { useQuery } from '../../../hooks/useQuery';
 import { api, send } from '../../../services/client';
 import type { HotelSettings, Settings } from '../../../types/models';
-import { ErrorBox, Success, Loading } from '../../../components/ui/common';
+import { ErrorBox, Loading } from '../../../components/ui/common';
+import { notify } from '../../../lib/toast';
 import { SECTION_LABEL, PANEL } from '../../../lib/ui';
 
 function toTime(value: string | number | undefined) {
@@ -16,16 +17,13 @@ function toTime(value: string | number | undefined) {
 export function AdminSettings() {
   const hotel = useQuery<{ settings: HotelSettings }>('/hotel/settings');
   const restaurant = useQuery<{ settings: Settings }>('/restaurant/settings');
-  const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
   const [busy, setBusy] = useState<'hotel' | 'restaurant' | ''>('');
 
   async function saveHotel(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(e.currentTarget));
     setBusy('hotel');
-    setError('');
-    setMessage('');
+    notify.loading('Saving hotel settings…');
     try {
       await api(
         '/hotel/settings',
@@ -41,10 +39,10 @@ export function AdminSettings() {
           arrival_reminder_hours: Number(d.arrival_reminder_hours),
         }),
       );
-      setMessage('Hotel policies saved.');
+      notify.success('Hotel policies saved.');
       hotel.reload();
     } catch (err) {
-      setError((err as Error).message);
+      notify.error((err as Error).message);
     } finally {
       setBusy('');
     }
@@ -54,8 +52,7 @@ export function AdminSettings() {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(e.currentTarget));
     setBusy('restaurant');
-    setError('');
-    setMessage('');
+    notify.loading('Saving restaurant settings…');
     try {
       await api(
         '/restaurant/settings',
@@ -70,10 +67,10 @@ export function AdminSettings() {
           dining_reminder_hours: Number(d.dining_reminder_hours),
         }),
       );
-      setMessage('Restaurant settings saved.');
+      notify.success('Restaurant settings saved.');
       restaurant.reload();
     } catch (err) {
-      setError((err as Error).message);
+      notify.error((err as Error).message);
     } finally {
       setBusy('');
     }
@@ -95,8 +92,7 @@ export function AdminSettings() {
         </p>
       </header>
 
-      <ErrorBox message={hotel.error || restaurant.error || error} />
-      <Success message={message} />
+      <ErrorBox message={hotel.error || restaurant.error} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <form className={`${PANEL} p-5`} onSubmit={saveHotel}>

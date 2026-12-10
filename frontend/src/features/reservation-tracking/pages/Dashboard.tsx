@@ -9,7 +9,8 @@ import {
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useQuery } from '../../../hooks/useQuery';
 import type { HotelOperations, Reservation } from '../../../types/models';
-import { ErrorBox, Loading, Empty, Success } from '../../../components/ui/common';
+import { ErrorBox, Loading, Empty } from '../../../components/ui/common';
+import { notify } from '../../../lib/toast';
 import { ReservationTable } from '../components/ReservationTable';
 import { SECTION_LABEL, PANEL } from '../../../lib/ui';
 import { dateLabel } from '../../../utils/format';
@@ -104,8 +105,6 @@ function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: 
     return () => window.clearInterval(timer);
   }, [queue]);
   const [busyRoom, setBusyRoom] = useState('');
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
   const [issueRoom, setIssueRoom] = useState<string | null>(null);
   const [cleanupFilter, setCleanupFilter] = useState('all');
   const data = operations.data;
@@ -120,20 +119,18 @@ function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: 
     const transition = next[status];
     if (!transition) return;
     setBusyRoom(roomId);
-    setError('');
-    setSuccess('');
     try {
       await api(`/hotel/rooms/${roomId}/housekeeping`, send('PATCH', { housekeeping_status: transition.status }));
-      setSuccess(transition.status === 'inspected' ? `Room ${roomNumber} passed inspection and is ready.` : `Room ${roomNumber}: ${transition.label.toLowerCase()}.`);
+      notify.success(transition.status === 'inspected' ? `Room ${roomNumber} passed inspection and is ready.` : `Room ${roomNumber}: ${transition.label.toLowerCase()}.`);
       operations.reload();
       onDone();
     } catch (cause) {
-      setError((cause as Error).message);
+      notify.error((cause as Error).message);
     } finally {
       setBusyRoom('');
     }
   }
-  async function changeMaintenance(id:string,status:'in_progress'|'resolved'){setBusyRoom(id);setError('');try{await api(`/hotel/maintenance/${id}`,send('PATCH',{status}));setSuccess(status==='resolved'?'Maintenance resolved; housekeeping must clean and inspect the room.':'Maintenance work started.');operations.reload();onDone();}catch(cause){setError((cause as Error).message);}finally{setBusyRoom('');}}
+  async function changeMaintenance(id:string,status:'in_progress'|'resolved'){setBusyRoom(id);try{await api(`/hotel/maintenance/${id}`,send('PATCH',{status}));notify.success(status==='resolved'?'Maintenance resolved; housekeeping must clean and inspect the room.':'Maintenance work started.');operations.reload();onDone();}catch(cause){notify.error((cause as Error).message);}finally{setBusyRoom('');}}
 
   const queueRooms: Record<HotelQueue, HotelOperations['arrivals']> = {
     assignment_queue:data?.assignment_queue??[],
@@ -199,8 +196,7 @@ function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: 
 
   return (
     <div className="space-y-4">
-      <ErrorBox message={operations.error || error} />
-      <Success message={success} />
+      <ErrorBox message={operations.error} />
       {queue === 'all' && (
         <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-border-soft bg-white md:grid-cols-4" aria-label="Room status summary">
           {cards.map(({ label, count }) => (
