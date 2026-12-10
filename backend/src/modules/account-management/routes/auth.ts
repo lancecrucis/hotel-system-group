@@ -43,6 +43,14 @@ const strictLimit = rateLimit({
   message: { error: 'Too many attempts. Please try again in 15 minutes.' },
 });
 
+const resendLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many attempts. Please try again in 15 minutes.' },
+});
+
 async function session(userId: string, res: import('express').Response, remember = false) {
   const token = randomBytes(32).toString('hex');
   const duration = remember ? 30 : 1;
@@ -99,7 +107,7 @@ authRouter.post(
         [data.first_name, data.last_name, data.email, await hashPassword(data.password), data.phone_number, data.date_of_birth ?? null],
       );
       await c.query(
-        "INSERT INTO email_verification_tokens(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '1 hour')",
+        "INSERT INTO email_verification_tokens(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '30 minutes')",
         [tokenHash(token), inserted.rows[0].id],
       );
       await enqueueEmail(c, verificationEmail(data.email, token));
@@ -109,7 +117,7 @@ authRouter.post(
       message: env.EMAIL_PROVIDER === 'console'
         ? 'Account created. Open the demo email below to verify your account.'
         : 'Account created. Check your email for a verification link before making a reservation.',
-      ...(env.NODE_ENV !== 'production' ? { verify_link: `${env.CLIENT_ORIGIN}/verify-email?token=${token}` } : {}),
+      ...(env.NODE_ENV !== 'production' && env.EMAIL_PROVIDER === 'console' ? { verify_link: `${env.CLIENT_ORIGIN}/verify-email?token=${token}` } : {}),
       ...(env.NODE_ENV !== 'production' ? { email_delivery: env.EMAIL_PROVIDER } : {}),
     });
   }),
@@ -154,7 +162,7 @@ authRouter.get(
   '/verify-email',
   strictLimit,
   route(async (req, res) => {
-    const token = z.string().min(1).parse(req.query.token);
+    const token = z.string().regex(/^[a-f0-9]{64}$/).parse(req.query.token);
     const hash = tokenHash(token);
 
     await transaction(async (c) => {
@@ -176,7 +184,7 @@ authRouter.get(
 // -- POST /resend-verification --
 authRouter.post(
   '/resend-verification',
-  strictLimit,
+  resendLimit,
   route(async (req, res) => {
     const { email } = z
       .object({ email: z.string().email().max(254).transform((v) => v.toLowerCase()) })
@@ -201,11 +209,18 @@ authRouter.post(
     if (Number(recent.rows[0].cnt) >= 3)
       throw new HttpError(429, 'Too many verification requests. Please try again later.');
 
+    const latest = await pool.query(
+      'SELECT created_at FROM email_verification_tokens WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1',
+      [user.id],
+    );
+    if (latest.rows[0] && Date.now() - new Date(latest.rows[0].created_at).getTime() < 60_000)
+      throw new HttpError(429, 'Please wait 1 minute before requesting another verification email.');
+
     const verifyToken = randomBytes(32).toString('hex');
     await transaction(async (c) => {
       await c.query('UPDATE email_verification_tokens SET used_at=now() WHERE user_id=$1 AND used_at IS NULL', [user.id]);
       await c.query(
-        "INSERT INTO email_verification_tokens(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '1 hour')",
+        "INSERT INTO email_verification_tokens(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '30 minutes')",
         [tokenHash(verifyToken), user.id],
       );
       await enqueueEmail(c, verificationEmail(user.email, verifyToken));
@@ -215,7 +230,7 @@ authRouter.post(
       message: env.EMAIL_PROVIDER === 'console'
         ? 'If this account is unverified, its demo verification email is shown below.'
         : 'If this email is registered and unverified, a new link has been sent.',
-      ...(env.NODE_ENV !== 'production' ? { verify_link: `${env.CLIENT_ORIGIN}/verify-email?token=${verifyToken}` } : {}),
+      ...(env.NODE_ENV !== 'production' && env.EMAIL_PROVIDER === 'console' ? { verify_link: `${env.CLIENT_ORIGIN}/verify-email?token=${verifyToken}` } : {}),
       ...(env.NODE_ENV !== 'production' ? { email_delivery: env.EMAIL_PROVIDER } : {}),
     });
   }),
@@ -307,8 +322,39 @@ authRouter.post(
 );
 
 
-// -- POST /logout --
+// -- POST /turnstile/verify --
 
+authRouter.post(
+  '/turnstile/verify',
+  requireUser,
+  strictLimit,
+  route(async (req, res) => {
+    const { token } = z.object({ token: z.string().min(1).max(2048) }).parse(req.body);
+    if (!env.TURNSTILE_SECRET_KEY)
+      throw new HttpError(503, 'Alternative verification is not configured. Please use face verification.');
+
+    let result: { success?: boolean; hostname?: string };
+    try {
+      const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ secret: env.TURNSTILE_SECRET_KEY, response: token }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) throw new Error('Siteverify unavailable');
+      result = await response.json() as typeof result;
+    } catch {
+      throw new HttpError(502, 'Verification is temporarily unavailable. Please retry or use your camera.');
+    }
+    const expectedHost = new URL(env.CLIENT_ORIGIN).hostname;
+    const testKey = env.TURNSTILE_SECRET_KEY === '1x0000000000000000000000000000000AA';
+    if (!result.success || (!testKey && result.hostname !== expectedHost))
+      throw new HttpError(400, 'Verification did not pass. Please try again.');
+    res.json({ verified: true });
+  }),
+);
+
+// -- POST /logout --
 authRouter.post(
   '/logout',
   route(async (req, res) => {

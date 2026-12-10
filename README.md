@@ -95,6 +95,27 @@ MIXROUTE_MODEL=deepseek-v4-flash
 
 The API key stays on the backend. If it is not configured, the rest of the reservation system still runs and assistant requests return a controlled configuration error. The assistant uses migration `015_assistant_confirmation_intents.sql` for short-lived, one-time confirmation requests.
 
+### Gmail verification emails
+
+Registration creates an unverified account and emails a single-use link that expires after 30 minutes. Resend is available after a one-minute cooldown, with an hourly limit. For Gmail delivery, enable two-step verification on the sending Google account and create a [Google App Password](https://nodemailer.com/guides/using-gmail/#app-password-requires-2-step-verification). Put these values in `backend/.env` and restart the backend:
+
+```text
+EMAIL_PROVIDER=smtp
+EMAIL_FROM=youraddress@gmail.com
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_USER=youraddress@gmail.com
+SMTP_PASSWORD=your-16-character-app-password
+```
+
+Use the Gmail address for both `EMAIL_FROM` and `SMTP_USER`; `SMTP_PASSWORD` is the App Password, not your normal Google password. The console provider remains available for local testing when Gmail credentials are not configured.
+
+### Alternative verification before hotel payment
+
+Guests can choose camera blink verification or Cloudflare Turnstile in the payment verification modal. To enable Turnstile, create a widget in the [Cloudflare Turnstile dashboard](https://developers.cloudflare.com/turnstile/get-started/) for the site's hostname. Set its **site key** in `frontend/.env` as `VITE_TURNSTILE_SITE_KEY=...` and its **secret key** in `backend/.env` as `TURNSTILE_SECRET_KEY=...`, then restart `npm run dev`. Keep the secret key on the backend only.
+
+For local testing, Cloudflare provides a visible test site key `1x00000000000000000000AA` and matching test secret `1x0000000000000000000000000000000AA`. These always pass and must be replaced with real widget keys for actual human verification. Camera verification remains available without Turnstile keys.
+
 ### If `npm` does not work in PowerShell
 
 Windows blocks `npm.ps1` on some machines. Use `npm.cmd` instead:

@@ -193,6 +193,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                 </label>
                 <label className="flex flex-col gap-[7px] font-sans text-sm font-normal text-[#1e2d4a]">
                   Last name
+                  <input className="!min-h-[44px] !rounded-lg !border !border-[#d4c4b0] !bg-white !px-3 !py-1 !font-sans !font-normal !text-[#1e2d4a]" name="last_name" required maxLength={80} autoComplete="family-name" placeholder="Last name" />
                 </label>
                 <label className="col-span-full flex flex-col gap-[7px] font-sans text-sm font-normal text-[#1e2d4a] max-[500px]:col-span-auto">
                   Phone number
@@ -258,7 +259,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                   value={password}
                   onChange={(e) => updatePassword(e.target.value)}
                   autoComplete={register ? 'new-password' : 'current-password'}
-                  placeholder={register ? undefined : 'Password'}
+                  placeholder={register ? 'Create a password' : 'Password'}
                   className={`!min-h-0 !w-full !border-0 !bg-transparent !p-[10px_42px_10px_14px] !font-sans !font-normal !text-[#1e2d4a] focus:!outline-none ${register ? '' : '!pl-[44px]'} [&:-webkit-autofill]:!bg-white [&:-webkit-autofill]:!text-[#1e2d4a] [&:-webkit-autofill]:[box-shadow:0_0_0_1000px_#ffffff_inset]`}
                 />
                 <Button
@@ -290,6 +291,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                       value={confirm}
                       onChange={(e) => setConfirm(e.target.value)}
                       autoComplete="new-password"
+                      placeholder="Confirm password"
                     />
                     <Button
                       type="button"

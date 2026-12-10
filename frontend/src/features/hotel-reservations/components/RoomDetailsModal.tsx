@@ -9,6 +9,7 @@ import { dateLabel, day, money, timestamp } from '../../../utils/format';
 import type { Room } from '../../../types/models';
 import { bookingLogin, ContactFields, PrivacyNotice } from './ContactFields';
 import { roomImage } from '../pages/Rooms';
+import { BlinkVerificationModal } from './BlinkVerificationModal';
 import { ArrowLeft, BedDouble, CalendarRange, Coffee, Loader2, Upload, UsersRound, Wifi } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
@@ -68,6 +69,8 @@ export function RoomCheckout() {
   const quote = room?.quote;
   const { user } = useAuth();
   const [busy,setBusy] = useState(false);
+  const [verificationOpen,setVerificationOpen] = useState(false);
+  const pendingFields = useRef<Record<string, FormDataEntryValue> | null>(null);
   const [error,setError] = useState('');
   const [accepted,setAccepted] = useState('');
   const [step,setStep] = useState<'details'|'booking'>('details');
@@ -94,14 +97,13 @@ export function RoomCheckout() {
     navigate(`${location.pathname}?${next}`, { replace: true });
   }
 
-  async function reserve(event:FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!room || !room.available || !quote || accepted!==quote.key || busy || cardBusy || (cardKind && !cardImage) || query.loading) return;
+  async function startPayment(fields: Record<string, FormDataEntryValue>) {
+    if (!room || !quote) return;
     setBusy(true);
     setError('');
     try {
       const result = await api<{payment:{payment_link_url:string}}>('/hotel/reservations',send('POST',{
-        ...Object.fromEntries(new FormData(event.currentTarget)), room_type_id:room.id,
+        ...fields, room_type_id:room.id,
         check_in:params.get('check_in'),check_out:params.get('check_out'),guest_count:Number(params.get('guests')),
         payment_method:'online',quote_key:quote.key,
         ...(cardKind ? { benefit_card: { kind: cardKind, image_data: cardImage } } : {}),
@@ -113,6 +115,22 @@ export function RoomCheckout() {
       query.reload();
       setBusy(false);
     }
+  }
+  function reserve(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!room || !room.available || !quote || accepted!==quote.key || busy || cardBusy || (cardKind && !cardImage) || query.loading) return;
+    pendingFields.current = Object.fromEntries(new FormData(event.currentTarget));
+    setVerificationOpen(true);
+  }
+  function closeVerification() {
+    pendingFields.current = null;
+    setVerificationOpen(false);
+  }
+  function proceedAfterVerification() {
+    const fields = pendingFields.current;
+    pendingFields.current = null;
+    setVerificationOpen(false);
+    if (fields) void startPayment(fields);
   }
   return <div className="mx-auto max-w-5xl">
     <Button asChild variant="outline" size="sm" className="mb-6 bg-white"><Link to={'/rooms'+location.search}><ArrowLeft size={16} aria-hidden="true" />Back to available rooms</Link></Button>
@@ -212,8 +230,9 @@ export function RoomCheckout() {
           <div className="border-t border-border-soft pt-4"><div className="flex items-baseline justify-between gap-3"><span className="text-sm font-semibold text-navy">Grand total</span><strong className="text-2xl font-semibold tabular-nums text-navy">{money(quote.total)}</strong></div><div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-gold/35 bg-gold/10 px-4 py-3"><span className="text-sm font-semibold text-navy">Due now</span><strong className="text-xl font-semibold tabular-nums text-navy">{money(quote.deposit)}</strong></div><p className="mb-0 mt-2 text-xs text-muted">{money(quote.total-quote.deposit)} due at the hotel</p><p className="sr-only" role="status">Booking price: {money(quote.total)} total; {money(quote.deposit)} deposit due now.</p></div>
           <p className="border-t border-border-soft pt-4 text-sm">Cancel by {timestamp(quote.cutoff)} (Manila) for a full return. After that, or for a no-show, the property retains up to one night’s room rate.</p>
           <p className="mt-3 rounded-lg bg-surface p-3 text-sm">{cardKind==='senior'?'The senior discount is included in this price for one eligible guest. Reception will review the uploaded card.':'For a PWD benefit, ask reception for an assisted quote before paying. A PWD card upload alone does not change this price.'}</p>
-          {user && <><label className="my-4 flex flex-row items-start gap-3 rounded-lg border border-border-soft bg-surface p-3 text-sm leading-relaxed text-navy"><input className="!mt-0.5 !h-5 !min-h-0 !w-5 shrink-0 accent-navy" type="checkbox" required checked={accepted===quote.key} onChange={e=>setAccepted(e.target.checked?quote.key:'')}/><span>I accept the price, deposit, and cancellation terms shown here.</span></label><Button className="w-full" disabled={busy || cardBusy || (cardKind!=='' && !cardImage) || query.loading || accepted!==quote.key}>{busy?'Opening payment…':'Pay '+money(quote.deposit)+' deposit'}</Button></>}
+          {user && <><label className="my-4 flex flex-row items-start gap-3 rounded-lg border border-border-soft bg-surface p-3 text-sm leading-relaxed text-navy"><input className="!mt-0.5 !h-5 !min-h-0 !w-5 shrink-0 accent-navy" type="checkbox" required checked={accepted===quote.key} onChange={e=>setAccepted(e.target.checked?quote.key:'')}/><span>I accept the price, deposit, and cancellation terms shown here.</span></label><Button className="w-full" disabled={busy || cardBusy || (cardKind!=='' && !cardImage) || query.loading || accepted!==quote.key}>{busy?'Opening payment…':'Proceed to payment · '+money(quote.deposit)}</Button></>}
         </aside>
       </form>}
+    {verificationOpen && <BlinkVerificationModal onVerified={proceedAfterVerification} onCancel={closeVerification} />}
   </div>;
 }

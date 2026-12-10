@@ -61,10 +61,16 @@ test('auth: full flow — register, login, reset, revoke', async (context) => {
   assert.equal(reg.body.email_delivery, 'console');
   assert.equal(reg.cookie, '');
 
-  const uid = (await pool.query('SELECT id,privacy_consented_at FROM users WHERE email=$1', [user.email])).rows[0];
+  const uid = (await pool.query('SELECT id,privacy_consented_at,email_verified_at FROM users WHERE email=$1', [user.email])).rows[0];
   assert.ok(uid);
   assert.ok(uid.privacy_consented_at);
+  assert.equal(uid.email_verified_at, null);
   userIds.push(uid.id);
+  const savedToken = (await pool.query(
+    'SELECT token_hash,expires_at,created_at FROM email_verification_tokens WHERE user_id=$1', [uid.id],
+  )).rows[0];
+  assert.notEqual(savedToken.token_hash, new URL(reg.body.verify_link).searchParams.get('token'));
+  assert.ok(Math.abs(new Date(savedToken.expires_at).getTime() - new Date(savedToken.created_at).getTime() - 30 * 60_000) < 5000);
 
   // Direct API calls must also include explicit consent.
   assert.equal((await req('/auth/register', 'POST', { ...user, email: `no-consent-${suffix}@example.com`, privacy_agreement: false })).status, 400);
@@ -84,6 +90,7 @@ test('auth: full flow — register, login, reset, revoke', async (context) => {
   assert.equal(login.status, 403);
   const verificationToken = new URL(reg.body.verify_link!).searchParams.get('token')!;
   assert.equal((await req(`/auth/verify-email?token=${encodeURIComponent(verificationToken)}`)).status, 200);
+  assert.equal((await req(`/auth/verify-email?token=${encodeURIComponent(verificationToken)}`)).status, 400, 'verification token is single-use');
 
   // -- LOGIN SUCCESS --
   const verifiedLogin = await req('/auth/login', 'POST', { email: user.email, password: user.password });
@@ -138,10 +145,17 @@ test('auth: full flow — register, login, reset, revoke', async (context) => {
     await pool.query('UPDATE users SET email_verified_at=NULL WHERE id=$1', [rateUid.id]);
   }
 
-  for (let i = 0; i < 2; i++) {
-      assert.equal((await req('/auth/resend-verification', 'POST', { email: rateEmail })).status, 200, `resend ${i}`);
-    }
-    assert.equal((await req('/auth/resend-verification', 'POST', { email: rateEmail })).status, 429, 'third resend should be rate-limited after initial signup link');
+  assert.equal((await req('/auth/resend-verification', 'POST', { email: rateEmail })).status, 429, 'registration starts the cooldown');
+  await pool.query("UPDATE email_verification_tokens SET created_at=now()-interval '61 seconds' WHERE user_id=$1", [rateUid.id]);
+  assert.equal((await req('/auth/resend-verification', 'POST', { email: rateEmail })).status, 200);
+  assert.equal((await req('/auth/resend-verification', 'POST', { email: rateEmail })).status, 429, 'resend starts a new cooldown');
+  await pool.query("UPDATE email_verification_tokens SET created_at=now()-interval '61 seconds' WHERE user_id=$1", [rateUid.id]);
+  const secondResend = await req('/auth/resend-verification', 'POST', { email: rateEmail });
+  assert.equal(secondResend.status, 200);
+  assert.equal((await req('/auth/resend-verification', 'POST', { email: rateEmail })).status, 429, 'hourly resend limit applies');
+  const expiredToken = new URL(secondResend.body.verify_link).searchParams.get('token')!;
+  await pool.query("UPDATE email_verification_tokens SET expires_at=now()-interval '1 second' WHERE user_id=$1", [rateUid.id]);
+  assert.equal((await req(`/auth/verify-email?token=${encodeURIComponent(expiredToken)}`)).status, 400, 'expired link is rejected');
 });
 
 test('auth: resend for verified email is harmless', async (context) => {

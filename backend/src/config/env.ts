@@ -32,13 +32,12 @@ const schema = z.object({
   XENDIT_SECRET_KEY: z.string().min(1).optional(),
   XENDIT_CALLBACK_TOKEN: z.string().min(1).optional(),
   XENDIT_PAYMENT_CHANNELS: z.string().min(1).optional(),
+  TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
 }).superRefine((value, ctx) => {
   if (value.EMAIL_PROVIDER === 'smtp') {
-    for (const key of ['EMAIL_FROM', 'SMTP_HOST', 'SMTP_PORT'] as const) {
+    for (const key of ['EMAIL_FROM', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASSWORD'] as const) {
       if (!value[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'Required when EMAIL_PROVIDER=smtp.' });
     }
-    if (!!value.SMTP_USER !== !!value.SMTP_PASSWORD)
-      ctx.addIssue({ code: 'custom', path: ['SMTP_PASSWORD'], message: 'Set both SMTP_USER and SMTP_PASSWORD, or neither.' });
   }
   if (value.NODE_ENV === 'production') {
     if (value.EMAIL_PROVIDER !== 'smtp')

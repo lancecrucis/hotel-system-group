@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff, KeyRound, MailCheck, MailQuestion } from 'lucide-react';
 import { api, send } from '../../../services/client';
 import { ErrorBox, PageHeader } from '../../../components/ui/common';
@@ -155,6 +155,7 @@ export function ResetPassword() {
 }
 
 export function VerifyEmail() {
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const token = params.get('token');
   const requestedToken = useRef<string | null>(null);
@@ -174,6 +175,12 @@ export function VerifyEmail() {
       .catch((e) => setError(e.message))
       .finally(() => setBusy(false));
   }, [token]);
+
+  useEffect(() => {
+    if (!message) return;
+    const timer = window.setTimeout(() => navigate('/login', { replace: true }), 2000);
+    return () => window.clearTimeout(timer);
+  }, [message, navigate]);
 
   async function resend(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -207,7 +214,7 @@ export function VerifyEmail() {
         {busy && <p role="status" className="text-sm text-[#40506b]">Checking your verification link…</p>}
         {message && <div className="space-y-5">
           <p role="status" className="text-base leading-relaxed">{message}</p>
-          <p className="text-sm leading-relaxed text-[#40506b]">Your account is ready. Sign in to book and manage reservations.</p>
+          <p className="text-sm leading-relaxed text-[#40506b]">Your account is ready. Redirecting to login…</p>
           <Button asChild><Link to="/login">Continue to login</Link></Button>
         </div>}
         {!message && !busy && <>
