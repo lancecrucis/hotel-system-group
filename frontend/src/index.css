@@ -61,11 +61,6 @@
     outline-color: var(--color-cream);
   }
 
-  form label:focus-within {
-    outline: 2px solid var(--color-navy);
-    outline-offset: 3px;
-  }
-
   .skip-link {
     position: fixed;
     z-index: 100;
