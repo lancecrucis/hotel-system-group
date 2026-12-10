@@ -10,6 +10,7 @@ import {
   expireHolds,
   lockedReservation,
   notifyGuest,
+  notifyReservationTeam,
   recordStatus,
   audit,
 } from '../repositories/reservations.js';
@@ -593,6 +594,7 @@ trackingRouter.patch(
         const message = `Your hotel stay was moved to ${data.check_in}–${data.check_out}. Updated total: ${totals.total.toFixed(2)} PHP.`;
         if (!customer) await audit(c, req.user!.id, 'reschedule', 'reservation', id, `${r.reservation_reference}: ${message}`);
         await notifyGuest(c, r, 'Stay dates changed', message);
+        await notifyReservationTeam(c, r, 'Stay dates changed', message);
       } else {
         const data = z.object({ reservation_date: date, start_time: time }).parse(req.body);
         const currentReservation = (
@@ -652,6 +654,7 @@ trackingRouter.patch(
         const message = `Your dining visit was moved to ${data.reservation_date} at ${data.start_time}.`;
         if (!customer) await audit(c, req.user!.id, 'reschedule', 'reservation', id, `${r.reservation_reference}: ${message}`);
         await notifyGuest(c, r, 'Table booking changed', message);
+        await notifyReservationTeam(c, r, 'Table booking changed', message);
       }
     });
     res.json({ ok: true });
@@ -719,7 +722,7 @@ trackingRouter.patch(
           await c.query('INSERT INTO hotel_room_assignments(reservation_id,room_id,assigned_by,reason) VALUES($1,$2,$3,$4)',[id,room.id,req.user!.id,'Staff edited room assignment']);
           assignmentNotice = {
             title: 'Room assignment updated',
-            body: `${r.reservation_reference}: Room ${room.room_number} is now assigned to your booking.`,
+            body: `Room ${room.room_number} is now assigned to your booking.`,
           };
         }
       } else {
@@ -755,17 +758,13 @@ trackingRouter.patch(
         if (table.id !== current.table_id)
           assignmentNotice = {
             title: 'Table assignment updated',
-            body: `${r.reservation_reference}: ${table.name} is now assigned to your booking.`,
+            body: `${table.name} is now assigned to your booking.`,
           };
       }
       await audit(c, req.user!.id, 'edit_reservation', 'reservation', id, `${r.reservation_reference}: reservation details updated.`);
-      if (assignmentNotice && r.user_id)
-        await c.query('INSERT INTO notifications(user_id,reservation_id,title,message) VALUES($1,$2,$3,$4)', [
-          r.user_id,
-          id,
-          assignmentNotice.title,
-          assignmentNotice.body,
-        ]);
+      await notifyGuest(c, r, assignmentNotice?.title ?? 'Reservation updated',
+        assignmentNotice?.body ?? 'Your booking details were updated by staff.');
+      await notifyReservationTeam(c, r, 'Reservation updated', 'Booking details were updated.');
     });
     res.json({ ok: true });
   }),
@@ -924,6 +923,8 @@ trackingRouter.post(
         [id, data.amount, data.payment_method, data.transaction_reference],
       );
       await c.query('INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason,changed_by) VALUES($1,$2,$3,$4,$5)',[id,r.status,'payment_recorded',`${data.amount.toFixed(2)} PHP received via ${data.payment_method.replaceAll('_',' ')}.`,req.user!.id]);
+      await notifyGuest(c, r, 'Payment received', `${data.amount.toFixed(2)} PHP was recorded for your booking.`);
+      await notifyReservationTeam(c, r, 'Payment recorded', `${data.amount.toFixed(2)} PHP was received.`);
       if (r.reservation_type === 'restaurant') {
         const updatedPaid = paidNet + data.amount;
         if (Math.round(updatedPaid * 100) >= Math.round(Number(r.total_amount) * 100))

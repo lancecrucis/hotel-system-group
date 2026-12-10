@@ -110,6 +110,10 @@ SMTP_PASSWORD=your-16-character-app-password
 
 Use the Gmail address for both `EMAIL_FROM` and `SMTP_USER`; `SMTP_PASSWORD` is the App Password, not your normal Google password. The console provider remains available for local testing when Gmail credentials are not configured.
 
+### Live booking notifications
+
+The notification bell receives booking, schedule, cancellation, and payment notices over Socket.IO. Notices are stored in PostgreSQL, so signing in or reconnecting reloads missed items. The socket uses the same login session as the API; no separate key is needed. The database migration for live notices runs with the normal setup process. Booking and payment emails continue through the existing email outbox and configured SMTP provider.
+
 ### Alternative verification before hotel payment
 
 Guests can choose camera blink verification or Cloudflare Turnstile in the payment verification modal. To enable Turnstile, create a widget in the [Cloudflare Turnstile dashboard](https://developers.cloudflare.com/turnstile/get-started/) for the site's hostname. Set its **site key** in `frontend/.env` as `VITE_TURNSTILE_SITE_KEY=...` and its **secret key** in `backend/.env` as `TURNSTILE_SECRET_KEY=...`, then restart `npm run dev`. Keep the secret key on the backend only.

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { HttpError, date, text, uuid } from '../../../shared/utils/http.js';
-import { expireHolds, recordStatus } from '../../reservation-tracking/repositories/reservations.js';
+import { expireHolds, notifyReservationTeam, recordStatus } from '../../reservation-tracking/repositories/reservations.js';
 import { findInventoryRoom, resolveRoomTypeId, validateStay } from '../repositories/rooms.js';
 import { stayQuote } from './billing.js';
 
@@ -168,5 +168,6 @@ export async function createHotelReservation(
     // Guests only need the confirmation notice, not a "pending" notification.
     !onlinePayment,
   );
+  if (onlinePayment) await notifyReservationTeam(client, reservation, 'New reservation', 'A room booking was created and is awaiting payment.');
   return reservation;
 }

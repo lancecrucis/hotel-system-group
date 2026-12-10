@@ -89,6 +89,20 @@ export async function notifyGuest(
     await enqueueEmail(client, bookingUpdateEmail(guest.rows[0].email, reservation.reservation_reference, title, message));
 }
 
+export async function notifyReservationTeam(
+  client: QueryClient,
+  reservation: { id: string; reservation_reference: string; reservation_type: string },
+  title: string,
+  message: string,
+) {
+  const deskRole = reservation.reservation_type === 'hotel' ? 'hotel_staff' : 'restaurant_staff';
+  await client.query(
+    `INSERT INTO notifications(user_id,reservation_id,title,message)
+     SELECT id,$1,$2,$3 FROM users WHERE is_active=true AND role IN ($4,'admin')`,
+    [reservation.id, title, `${reservation.reservation_reference}: ${message}`, deskRole],
+  );
+}
+
 function statusMessageTitle(status: string) {
   const map: Record<string, string> = {
     confirmed: 'Booking confirmed',

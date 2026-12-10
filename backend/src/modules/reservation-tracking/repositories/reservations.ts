@@ -1,8 +1,8 @@
 import type { PoolClient } from 'pg';
 import { pool } from '../../../config/database.js';
 import { HttpError } from '../../../shared/utils/http.js';
-import { createReservationStatusSubject } from '../services/status-observer.js';
-export { notifyGuest } from '../services/status-observer.js';
+import { createReservationStatusSubject, notifyReservationTeam } from '../services/status-observer.js';
+export { notifyGuest, notifyReservationTeam } from '../services/status-observer.js';
 
 export const reservationSelect = `SELECT r.*,
   (SELECT row_to_json(h) FROM (SELECT h.*,((h.check_in+coalesce(h.quoted_check_in_time,hs.check_in_time)-make_interval(hours=>coalesce(h.quoted_notice_hours,hs.cancellation_notice_hours))) AT TIME ZONE 'Asia/Manila') AS cancellation_cutoff,rm.room_number,coalesce(rm.room_type,rt.name) AS room_type,coalesce(nullif(rt.image_url,''),nullif(rm.image_url,''),'') AS image_url,rm.housekeeping_status,
@@ -50,6 +50,12 @@ export async function recordStatus(
     actor,
     notifyGuest: notify,
   });
+  if (['confirmed', 'cancelled', 'checked_in', 'checked_out', 'arrived', 'seated', 'completed', 'no_show'].includes(status)) {
+    const type = (await client.query('SELECT reservation_type FROM reservations WHERE id=$1', [r.id])).rows[0]?.reservation_type;
+    if (type) await notifyReservationTeam(client, { ...r, reservation_type: type },
+      status === 'cancelled' ? 'Booking cancelled' : reason.startsWith('Online payment received') ? 'Payment confirmed'
+        : r.status === '' ? 'New reservation' : 'Reservation updated', reason);
+  }
 }
 export async function audit(
   client: Pick<PoolClient, 'query'>,

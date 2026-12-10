@@ -23,6 +23,10 @@ export default defineConfig(({ mode }) => {
           target: `http://127.0.0.1:${process.env.PORT || backendEnv.PORT || '3000'}`,
           changeOrigin: true,
         },
+        '/socket.io': {
+          target: `http://127.0.0.1:${process.env.PORT || backendEnv.PORT || '3000'}`,
+          ws: true,
+        },
       },
     },
   }

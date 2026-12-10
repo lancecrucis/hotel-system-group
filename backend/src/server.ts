@@ -4,6 +4,7 @@ import { env } from './config/env.js';
 import { expireHolds } from './modules/reservation-tracking/repositories/reservations.js';
 import { processEmailOutboxBatch } from './modules/account-management/services/email.js';
 import { enqueueDueReservationReminders } from './modules/reservation-tracking/services/reminders.js';
+import { startLiveNotifications } from './modules/reservation-tracking/services/live-notifications.js';
 
 const expiryTimer = setInterval(() => {
   void expireHolds().catch((error) => console.error('Hold expiry failed:', error.message));
@@ -31,6 +32,7 @@ emailTimer.unref();
 const server = createApp().listen(env.PORT, () => {
   console.log(`API running at http://localhost:${env.PORT}`);
 });
+const stopLiveNotifications = startLiveNotifications(server);
 
 server.on('error', (error) => {
   console.error('API failed to start:', error.message);
@@ -38,6 +40,7 @@ server.on('error', (error) => {
 });
 
 function shutdown() {
+  stopLiveNotifications();
   clearInterval(expiryTimer);
   clearInterval(reminderTimer);
   clearInterval(emailTimer);

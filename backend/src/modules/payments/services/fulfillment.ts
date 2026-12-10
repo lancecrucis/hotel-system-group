@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg';
 import { pool } from '../../../config/database.js';
 import { transaction } from '../../../shared/utils/transaction.js';
-import { recordStatus } from '../../reservation-tracking/repositories/reservations.js';
+import { notifyGuest, notifyReservationTeam, recordStatus } from '../../reservation-tracking/repositories/reservations.js';
 import { roomAvailable, roomTypeAvailable } from '../../hotel-reservations/repositories/rooms.js';
 import { createTerminalRefundTicket } from '../../reservation-tracking/services/refunds.js';
 
@@ -123,6 +123,9 @@ export async function markPaymentSessionPaid(
         'confirmed',
         'Online payment received. Your reservation is confirmed.',
       );
+    } else {
+      await notifyGuest(c, reservation, 'Payment received', `Online payment of ${Number(session.amount).toFixed(2)} PHP was confirmed.`);
+      await notifyReservationTeam(c, reservation, 'Payment confirmed', `${Number(session.amount).toFixed(2)} PHP was received.`);
     }
 
     const invoice = await c.query('SELECT id,status FROM invoices WHERE reservation_id=$1 FOR UPDATE', [

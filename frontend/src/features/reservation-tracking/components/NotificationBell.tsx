@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell } from 'lucide-react';
+import { io } from 'socket.io-client';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useQuery } from '../../../hooks/useQuery';
 import { api, send } from '../../../services/client';
@@ -16,32 +17,16 @@ function ageLabel(value: string) {
   return `${Math.floor(minutes / 1440)}d`;
 }
 
-/** Room/table booking actions only — matches what the backend writes. */
-const ACTION_TITLES = new Set([
-  'Booking confirmed',
-  'Booking cancelled',
-  'Room check-in',
-  'Room checkout',
-  'Table arrival recorded',
-  'Party seated',
-  'Dining visit completed',
-  'Marked no-show',
-  'Booking hold expired',
-  'Stay dates changed',
-  'Table booking changed',
-  'Room assignment updated',
-  'Table assignment updated',
-]);
-
 export function NotificationBell() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
+  const [toast, setToast] = useState<Notice | null>(null);
   const navigate = useNavigate();
   const query = useQuery<{ notifications: Notice[] }>('/notifications', 30000);
   const reload = query.reload;
   const all = useMemo(() => query.data?.notifications ?? [], [query.data]);
-  const notifications = useMemo(() => all.filter((n) => ACTION_TITLES.has(n.title)), [all]);
+  const notifications = all;
   const unreadCount = notifications.filter((n) => !n.is_read).length;
   const sending = useMemo(() => new Set<string>(), []);
 
@@ -50,6 +35,26 @@ export function NotificationBell() {
     window.addEventListener('notifications-updated', refresh);
     return () => window.removeEventListener('notifications-updated', refresh);
   }, [reload]);
+
+  useEffect(() => {
+    if (!user) return;
+    const seen = new Set<string>();
+    const socket = io({ path: '/socket.io', transports: ['websocket'], withCredentials: true });
+    socket.on('connect', reload);
+    socket.on('notification:new', (notice: Notice) => {
+      reload();
+      if (seen.has(notice.id)) return;
+      seen.add(notice.id);
+      setToast(notice);
+    });
+    return () => { socket.disconnect(); };
+  }, [user?.id, reload]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   useEffect(() => {
     if (open) reload();
@@ -81,7 +86,7 @@ export function NotificationBell() {
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <><Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -105,7 +110,7 @@ export function NotificationBell() {
         className="w-[360px] min-w-0 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-border bg-white p-0 shadow-[0_16px_40px_rgba(30,45,74,0.18)]"
       >
         <div className="flex items-center justify-between border-b border-border-soft bg-surface px-4 py-3">
-          <p className="m-0 text-sm font-semibold text-navy">Booking updates</p>
+          <p className="m-0 text-sm font-semibold text-navy">Notifications</p>
           {notifications.length > 0 && (
             <Button
               type="button"
@@ -129,7 +134,7 @@ export function NotificationBell() {
           </div>
         ) : notifications.length === 0 ? (
           <div className="px-4 py-8 text-center text-sm text-muted">
-            No booking updates yet. Confirmations and room or table changes will show here.
+            No notifications yet. Booking and payment updates will appear here.
           </div>
         ) : (
           <ul className="m-0 max-h-[360px] list-none overflow-y-auto p-0">
@@ -169,5 +174,9 @@ export function NotificationBell() {
         )}
       </PopoverContent>
     </Popover>
+    {toast && <div role="status" className="fixed bottom-4 right-4 z-[100] w-[min(360px,calc(100vw-2rem))] rounded-xl border border-border bg-white p-4 text-navy shadow-[0_16px_40px_rgba(30,45,74,0.18)]">
+      <div className="flex items-start justify-between gap-3"><strong className="text-sm">{toast.title}</strong><button type="button" className="text-sm text-muted hover:text-navy" aria-label="Dismiss notification" onClick={() => setToast(null)}>×</button></div>
+      <p className="mb-0 mt-1 text-sm text-muted">{toast.message}</p>
+    </div>}</>
   );
 }
