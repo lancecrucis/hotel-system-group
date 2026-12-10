@@ -7,7 +7,7 @@ import { Eye, EyeOff, Mail, LockKeyhole, CircleHelp } from 'lucide-react';
 import { api, send, resetSessionTo } from '../../../services/client';
 import { notify } from '../../../lib/toast';
 import type { User } from '../../../types/models';
-import { ErrorBox } from '../../../components/ui/common';
+import { ErrorBox, Modal } from '../../../components/ui/common';
 import { DemoVerificationEmail } from '../components/DemoVerificationEmail';
 import { TurnstileWidget, turnstileReady } from '@/components/ui/turnstile';
 
@@ -66,6 +66,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
     [remember, setRemember] = useState(true),
     [demoOpen, setDemoOpen] = useState(false),
     [consentChecked, setConsentChecked] = useState(false),
+    [agreementOpen, setAgreementOpen] = useState(false),
     [birthMonth, setBirthMonth] = useState(''),
     [birthDay, setBirthDay] = useState(''),
     [birthYear, setBirthYear] = useState(''),
@@ -340,21 +341,20 @@ export function AuthPage({ register = false }: { register?: boolean }) {
               </div>
             )}
             {register && (
-              <section aria-labelledby="account-agreement-title" className="mt-1.5 rounded-lg border border-[#d4c4b0] bg-white">
-                <h2 id="account-agreement-title" className="m-0 border-b border-[#e8ded1] px-3 py-2 font-sans text-sm font-semibold text-[#1e2d4a]">Account agreement</h2>
-                <div className="max-h-40 overflow-y-auto px-3 py-2 font-sans text-xs leading-5 text-[#40506b] [&_a]:text-[#1e2d4a] [&_h3]:hidden [&_section]:space-y-2 [&_section]:border-0 [&_section]:p-0 [&_p]:m-0" tabIndex={0} aria-label="Agreement details">
-                  <ul className="m-0 mb-2 list-disc space-y-1 pl-4">
-                    <li>The details I enter are accurate and belong to me.</li>
-                    <li>I will verify my email before making a reservation and keep my password private.</li>
-                    <li>Bookings follow the hotel's deposit, cancellation and check-in policies shown at checkout.</li>
-                  </ul>
-                  <PrivacyNotice consent />
-                </div>
-                <label className={`!m-0 !flex !flex-row !items-start !gap-3 cursor-pointer border-t px-3 py-2.5 font-sans text-sm leading-5 text-[#1e2d4a] focus-within:ring-2 focus-within:ring-[#1e2d4a]/25 ${consentChecked ? 'border-[#1e2d4a] bg-[#f4f1ec]' : 'border-[#e8ded1]'}`}>
-                  <input type="checkbox" checked={consentChecked} onChange={(event) => { setConsentChecked(event.target.checked); if (error) setError(''); }} className="!m-0 mt-0.5 !h-5 !min-h-0 !w-5 shrink-0 accent-[#1e2d4a]" />
-                  <span>I have read and agree to the account agreement and privacy notice above.</span>
-                </label>
-              </section>
+              <label className={`!m-0 !flex !flex-row !items-start !gap-3 mt-1.5 cursor-pointer rounded-lg border px-3 py-2.5 font-sans text-sm leading-5 text-[#1e2d4a] focus-within:ring-2 focus-within:ring-[#1e2d4a]/25 ${consentChecked ? 'border-[#1e2d4a] bg-[#f4f1ec]' : 'border-[#d4c4b0] bg-white'}`}>
+                <input type="checkbox" checked={consentChecked} onChange={(event) => { setConsentChecked(event.target.checked); if (error) setError(''); }} className="!m-0 mt-0.5 !h-5 !min-h-0 !w-5 shrink-0 accent-[#1e2d4a]" />
+                <span>
+                  I have read and agree to the{' '}
+                  <button
+                    type="button"
+                    className="font-medium underline underline-offset-2 text-[#1e2d4a] hover:text-[#b08d57]"
+                    onClick={() => setAgreementOpen(true)}
+                  >
+                    account agreement and privacy notice
+                  </button>
+                  .
+                </span>
+              </label>
             )}
             {register && (
               <div className="mt-1.5">
@@ -365,6 +365,18 @@ export function AuthPage({ register = false }: { register?: boolean }) {
               {busy ? (register ? 'Creating account…' : 'Logging in…') : register ? 'Create account' : 'Login'}
             </Button>
           </form>
+        )}
+        {register && agreementOpen && (
+          <Modal title="Account agreement" onClose={() => setAgreementOpen(false)}>
+            <div className="space-y-4 font-sans text-sm leading-6 text-[#40506b] [&_a]:text-[#1e2d4a]">
+              <ul className="m-0 list-disc space-y-1 pl-4">
+                <li>The details I enter are accurate and belong to me.</li>
+                <li>I will verify my email before making a reservation and keep my password private.</li>
+                <li>Bookings follow the hotel's deposit, cancellation and check-in policies shown at checkout.</li>
+              </ul>
+              <PrivacyNotice consent />
+            </div>
+          </Modal>
         )}
         {!register && !success && (
           <div className="fixed bottom-4 right-4 z-10 font-sans max-[600px]:bottom-3 max-[600px]:right-3">
