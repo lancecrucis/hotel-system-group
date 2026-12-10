@@ -16,6 +16,7 @@ import { printReceipt } from '../../../utils/print';
 import { actionLabels } from '../lib/actions';
 import { OperationsActions } from '../components/OperationsActions';
 import { ChatWidget } from '../../landing/components/ChatWidget';
+import { PaymentCountdown } from '../../hotel-reservations/components/PaymentCountdown';
 function timeLabel(value: string) {
   const [hourText, minute] = value.slice(0, 5).split(':');
   const hour = Number(hourText);
@@ -241,7 +242,13 @@ export function ReservationDetail() {
         : undefined}
       />
       <ErrorBox message={query.error || error} />
-      {r.status === 'pending' && (
+      {r.status === 'pending' && r.payment_deadline_at && (
+        <div className="mb-5">
+          <PaymentCountdown deadline={r.payment_deadline_at} graceUntil={r.payment_grace_until}
+            paymentLink={staff ? null : r.online_payment_link} onElapsed={() => query.reload()} />
+        </div>
+      )}
+      {r.status === 'pending' && !r.payment_deadline_at && (
         <div className="mb-5 flex items-start gap-2.5 border border-dashed border-[#b08d57] bg-[#f4f1ec] px-[15px] py-[13px] text-[13px] text-[#1e2d4a]">
           <Clock size={20} />
           <div>

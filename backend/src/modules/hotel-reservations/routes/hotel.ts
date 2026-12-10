@@ -5,7 +5,10 @@ import { pool } from '../../../config/database.js';
 import { requireUser, requireVerifiedCustomer, requireHotelStaff, isHotelDesk } from '../../../middleware/auth.js';
 import { transaction } from '../../../shared/utils/transaction.js';
 import { route, uuid, text, date, time, money, HttpError } from '../../../shared/utils/http.js';
-import { roomAvailable, roomTypeAvailable, validateStay } from '../repositories/rooms.js';
+import { nightlyRates, roomAvailable, roomTypeAvailable, stayCapacity, validateStay } from '../repositories/rooms.js';
+import {
+  cancelScheduledChange, listScheduledChanges, scheduleRoomChange, scheduledChangeInput, updateScheduledChange, upcomingCategoryChanges,
+} from '../services/room-schedule.js';
 import { audit, expireHolds, reservationSelect } from '../../reservation-tracking/repositories/reservations.js';
 import { createHotelReservation, hotelReservationInput } from '../services/reservations.js';
 import { xenditConfigured } from '../../payments/services/xendit.js';
@@ -253,21 +256,30 @@ hotelRouter.get(
           COALESCE((SELECT json_agg(i ORDER BY i.display_order) FROM room_images i JOIN rooms rm ON rm.id=i.room_id WHERE rm.room_type_id=rt.id),'[]') AS images,
           0::float AS rating,0::int AS rating_count
          FROM room_types rt
-         WHERE rt.is_active AND rt.name NOT ILIKE 'Assistant Suite%' AND rt.capacity >= $1 AND ($2::text='' OR rt.name=$2)
+         WHERE rt.is_active AND rt.name NOT ILIKE 'Assistant Suite%' AND ($2::text='' OR rt.name=$2)
+           AND ($3::boolean OR rt.capacity >= $1 OR EXISTS (SELECT 1 FROM room_scheduled_changes s WHERE s.room_type_id=rt.id
+             AND s.status='pending' AND (s.changes->>'capacity')::int >= $1))
            AND ($3::boolean OR NOT rt.rate_review_required)
          ORDER BY rt.public_rate,rt.name`,
         [filter.guests, filter.room_type, filter.include_unavailable],
       );
       const settings = (await pool.query("SELECT * FROM hotel_settings WHERE id=1")).rows[0];
       const rooms = [];
+      const upcoming = await upcomingCategoryChanges();
       for (const type of catalog.rows) {
-        const available = !type.rate_review_required &&
+        // With dates, rate and capacity follow any scheduled room update night by night.
+        const capacity = filter.check_in ? await stayCapacity(pool, type.id, filter.check_in, filter.check_out!) : Number(type.capacity);
+        const fits = capacity >= filter.guests;
+        const available = !type.rate_review_required && fits &&
           (filter.check_in
             ? await roomTypeAvailable(pool, type.id, filter.check_in, filter.check_out!, filter.guests)
             : Number(type.inventory_count)>0);
-        if (available || filter.include_unavailable) rooms.push({
-          ...type,quote:filter.check_in ? stayQuote(Number(type.public_rate), (Date.parse(filter.check_out!)-Date.parse(filter.check_in))/86400000, settings, filter.check_in, filter.benefit_kind==='senior'?1:0, filter.guests) : undefined,id:type.id,room_number:'',room_type:type.name,price_per_night:type.public_rate,
-          available,availability_reason:available?null:(type.rate_review_required?'rate_review':'fully_booked'),
+        if (!filter.include_unavailable && !available) continue;
+        const rates = filter.check_in ? await nightlyRates(pool, type.id, filter.check_in, filter.check_out!) : null;
+        rooms.push({
+          ...type,quote:rates ? stayQuote(rates, rates.length, settings, filter.check_in!, filter.benefit_kind==='senior'?1:0, filter.guests) : undefined,id:type.id,room_number:'',room_type:type.name,price_per_night:type.public_rate,
+          capacity,upcoming_changes:upcoming.get(type.id) ?? [],
+          available,availability_reason:available?null:(type.rate_review_required?'rate_review':!fits?'capacity':'fully_booked'),
         });
       }
       res.json({rooms,room_types:catalog.rows.map((row)=>row.name)});
@@ -300,7 +312,7 @@ hotelRouter.get(
       if (available || filter.include_unavailable) {
         rooms.push({
           ...room,
-          quote: filter.check_in ? stayQuote(Number(room.public_rate), (Date.parse(filter.check_out!)-Date.parse(filter.check_in))/86400000, settings, filter.check_in, 0, filter.guests) : undefined,
+          quote: filter.check_in ? stayQuote(await nightlyRates(pool, room.room_type_id, filter.check_in, filter.check_out!), (Date.parse(filter.check_out!)-Date.parse(filter.check_in))/86400000, settings, filter.check_in, 0, filter.guests) : undefined,
           available,
           availability_reason: available ? null : room.status !== 'available' || (!filter.check_in && room.front_desk_status !== 'available') ? 'unavailable' : 'fully_booked',
         });
@@ -336,8 +348,8 @@ hotelRouter.get(
     const result = await pool.query(
       `WITH days AS (SELECT d::date AS day FROM generate_series($2::date,$3::date-1,interval '1 day') d),
        usable AS (
-         SELECT d.day,rm.id FROM days d JOIN rooms rm ON rm.room_type_id=$1 AND rm.capacity>=$4
-           AND (rm.status='available' OR (rm.status='needs_preparation' AND d.day>CURRENT_DATE))
+         SELECT d.day,rm.id FROM days d JOIN rooms rm ON rm.room_type_id=$1 AND room_capacity_on(rm.id,d.day)>=$4
+           AND (room_status_on(rm.id,d.day)='available' OR (room_status_on(rm.id,d.day)='needs_preparation' AND d.day>CURRENT_DATE))
            AND NOT EXISTS (SELECT 1 FROM room_maintenance m WHERE m.room_id=rm.id AND m.status<>'resolved'
              AND m.starts_on<=d.day AND (m.ends_on IS NULL OR m.ends_on>d.day))
        ),
@@ -473,6 +485,40 @@ hotelRouter.patch(
   requireHotelStaff,
   route(async (req, res) => {
     res.json({ room: await saveRoom(uuid.parse(req.params.id), roomSchema.parse(req.body), req.user!.id) });
+  }),
+);
+// Scheduled room updates: rate, capacity, amenities (whole category) and status (this room).
+hotelRouter.get(
+  '/scheduled-changes',
+  requireUser,
+  requireHotelStaff,
+  route(async (_req, res) => {
+    res.json({ changes: await listScheduledChanges() });
+  }),
+);
+hotelRouter.post(
+  '/rooms/:id/scheduled-changes',
+  requireUser,
+  requireHotelStaff,
+  route(async (req, res) => {
+    const change = await scheduleRoomChange(uuid.parse(req.params.id), scheduledChangeInput.parse(req.body), req.user!.id);
+    res.status(201).json({ change });
+  }),
+);
+hotelRouter.patch(
+  '/scheduled-changes/:id',
+  requireUser,
+  requireHotelStaff,
+  route(async (req, res) => {
+    res.json({ change: await updateScheduledChange(uuid.parse(req.params.id), scheduledChangeInput.parse(req.body), req.user!.id) });
+  }),
+);
+hotelRouter.delete(
+  '/scheduled-changes/:id',
+  requireUser,
+  requireHotelStaff,
+  route(async (req, res) => {
+    res.json(await cancelScheduledChange(uuid.parse(req.params.id), req.user!.id));
   }),
 );
 hotelRouter.delete(

@@ -4,12 +4,13 @@ import { env } from '../../../config/env.js';
 import { requireUser } from '../../../middleware/auth.js';
 import { route, HttpError } from '../../../shared/utils/http.js';
 import { getPaymentStatusForReference } from '../services/fulfillment.js';
-import { checkReturnedPayment, validCallbackToken, verifyAndApplyXenditSession } from '../services/verification.js';
+import { checkReturnedPayment, recordPaymentAttempt, validCallbackToken, verifyAndApplyXenditSession } from '../services/verification.js';
 
 export const paymentsRouter = Router();
 
 const webhookSchema = z.object({
   event: z.string(),
+  created: z.string().optional(),
   data: z
     .object({
       reference_id: z.string().optional(),
@@ -23,6 +24,9 @@ const webhookSchema = z.object({
 // Events that can change a payment session's outcome. Others (for example payment.failure:
 // the guest may retry within the same session) are acknowledged without changes.
 const SETTLING_EVENTS = new Set(['payment_session.completed', 'payment_session.expired', 'payment.capture']);
+// Any other payment event (authorization, pending, requires action...) means the guest started
+// paying. It is the only evidence accepted for the one-time grace; failures and expiry are not.
+const NOT_AN_ATTEMPT = new Set(['payment_session.expired', 'payment.failure']);
 
 // Xendit authenticates every callback with the x-callback-token from Dashboard → Settings → Webhooks.
 // The payload only says which session to look at: its status, amount and currency are
@@ -40,6 +44,13 @@ paymentsRouter.post(
       throw new HttpError(401, 'Invalid webhook token.');
 
     const payload = webhookSchema.parse(req.body);
+    const lookup = { paymentSessionId: payload.data.payment_session_id ?? null, reference: payload.data.reference_id ?? null };
+    if (!NOT_AN_ATTEMPT.has(payload.event)) {
+      // When the attempt happened: Xendit's event time, or receipt time if absent/implausible.
+      const created = payload.created ? new Date(payload.created) : null;
+      const attemptedAt = created && !Number.isNaN(created.getTime()) && created.getTime() <= Date.now() + 60_000 ? created : new Date();
+      await recordPaymentAttempt(lookup, payload.event, attemptedAt);
+    }
     if (!SETTLING_EVENTS.has(payload.event)) {
       res.json({ received: true, outcome: 'ignored' });
       return;
@@ -47,8 +58,7 @@ paymentsRouter.post(
     let outcome;
     try {
       outcome = await verifyAndApplyXenditSession({
-        paymentSessionId: payload.data.payment_session_id ?? null,
-        reference: payload.data.reference_id ?? null,
+        ...lookup,
         webhookPaymentId: payload.data.payment_id ?? null,
         channel: payload.data.channel ?? null,
       });
@@ -70,7 +80,12 @@ function publicStatus(row: Awaited<ReturnType<typeof getPaymentStatusForReferenc
       channel: row.channel,
       // A reference is shown only for a verified payment.
       payment_reference: row.status === 'paid' ? row.payment_id : null,
-      payment_link_url: row.status === 'pending' ? row.payment_link_url : '',
+      // Continue Payment only until the fixed deadline; the timer never restarts.
+      payment_link_url: row.status === 'pending' && row.reservation_status === 'pending'
+        && row.payment_deadline_at && new Date(row.payment_deadline_at).getTime() > Date.now() ? row.payment_link_url : '',
+      payment_deadline_at: row.payment_deadline_at,
+      grace_until: row.grace_until,
+      server_time: new Date().toISOString(),
     },
     reservation: {
       id: row.reservation_uuid,

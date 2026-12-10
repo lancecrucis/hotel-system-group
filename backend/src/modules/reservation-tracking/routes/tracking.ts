@@ -565,7 +565,7 @@ trackingRouter.patch(
         const data = z.object({ check_in: date, check_out: date }).parse(req.body);
         const current = (
           await c.query(
-            'SELECT room_id,room_type_id,guest_count,check_in::text AS check_in,check_out::text AS check_out,price_per_night,quoted_tax_rate,quoted_service_rate FROM hotel_reservations WHERE reservation_id=$1 FOR UPDATE',
+            'SELECT room_id,room_type_id,guest_count,check_in::text AS check_in,check_out::text AS check_out,price_per_night,nightly_rates,quoted_tax_rate,quoted_service_rate FROM hotel_reservations WHERE reservation_id=$1 FOR UPDATE',
             [id],
           )
         ).rows[0];
@@ -583,13 +583,18 @@ trackingRouter.patch(
             throw new HttpError(409, 'That room is not available for the new dates. Choose another date range.');
         }
         const billing = (await c.query('SELECT tax_rate,service_fee_rate FROM hotel_settings WHERE id=1 FOR UPDATE')).rows[0];
-        const totals = calculateHotelTotals(Number(current.price_per_night) * stayNights, Number(current.quoted_tax_rate ?? billing.tax_rate), Number(current.quoted_service_rate ?? billing.service_fee_rate));
+        // Keep the booked rates: the same number of nights costs the same; otherwise the booked average nightly rate.
+        const booked: number[] | null = Array.isArray(current.nightly_rates) ? current.nightly_rates.map(Number) : null;
+        const roomCharges = booked && booked.length === stayNights
+          ? booked.reduce((sum, value) => sum + Math.round(value * 100), 0) / 100
+          : Number(current.price_per_night) * stayNights;
+        const totals = calculateHotelTotals(roomCharges, Number(current.quoted_tax_rate ?? billing.tax_rate), Number(current.quoted_service_rate ?? billing.service_fee_rate));
         const captured = (await c.query(
           `SELECT coalesce((SELECT sum(amount) FROM payments WHERE reservation_id=$1),0)-coalesce((SELECT sum(f.refund_amount) FROM refunds f JOIN payments p ON p.id=f.payment_id WHERE p.reservation_id=$1),0) AS amount`, [id],
         )).rows[0];
         if (Number(captured.amount) > totals.total)
           throw new HttpError(409, 'The new total is below the amount already collected. Contact the front desk to arrange the difference or refund.');
-        await c.query('UPDATE hotel_reservations SET check_in=$1,check_out=$2,inventory_room_id=$4 WHERE reservation_id=$3', [data.check_in, data.check_out, id, inventoryRoomId]);
+        await c.query('UPDATE hotel_reservations SET check_in=$1,check_out=$2,inventory_room_id=$4,nightly_rates=CASE WHEN $5 THEN nightly_rates END WHERE reservation_id=$3', [data.check_in, data.check_out, id, inventoryRoomId, Boolean(booked && booked.length === stayNights)]);
         const deposit = Math.min(totals.total, Number(current.price_per_night));
         await c.query('UPDATE reservations SET subtotal_amount=$1,tax_amount=$2,service_fee_amount=$3,total_amount=$4,deposit_amount=$5,updated_at=now() WHERE id=$6', [totals.subtotal, totals.tax, totals.serviceFee, totals.total, deposit, id]);
         await c.query(
@@ -718,7 +723,12 @@ trackingRouter.patch(
         const nights = await validateStay(c, current.check_in, current.check_out);
         const totals = r.status === 'checked_in'
           ? { subtotal: Number(r.subtotal_amount), tax: Number(r.tax_amount), serviceFee: Number(r.service_fee_amount), total: Number(r.total_amount) }
-          : calculateHotelTotals(Number(current.price_per_night) * Number(nights ?? 1), Number(current.quoted_tax_rate ?? billing.tax_rate), Number(current.quoted_service_rate ?? billing.service_fee_rate));
+          : calculateHotelTotals(
+              // Booked nightly rates when recorded, so a stay that spans a rate change keeps its exact price.
+              Array.isArray(current.nightly_rates) && current.nightly_rates.length === Number(nights ?? 1)
+                ? current.nightly_rates.reduce((sum: number, value: unknown) => sum + Math.round(Number(value) * 100), 0) / 100
+                : Number(current.price_per_night) * Number(nights ?? 1),
+              Number(current.quoted_tax_rate ?? billing.tax_rate), Number(current.quoted_service_rate ?? billing.service_fee_rate));
         await c.query(
           'UPDATE reservations SET contact_name=$1,contact_email=$2,contact_phone=$3,subtotal_amount=$4,tax_amount=$5,service_fee_amount=$6,total_amount=$7,updated_at=now() WHERE id=$8',
           [data.contact_name, data.contact_email, data.contact_phone, totals.subtotal, totals.tax, totals.serviceFee, totals.total, id],

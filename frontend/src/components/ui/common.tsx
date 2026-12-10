@@ -5,11 +5,11 @@ import { X, AlertCircle, CheckCircle2, Inbox } from 'lucide-react';
 import { label } from '../../utils/format';
 export function Badge({ status }: { status: string }) {
   // Green = active/done, amber = waiting, red = closed — matches staff status groups.
-  const tone = ['confirmed', 'completed', 'checked_in', 'checked_out', 'seated', 'paid', 'arrived', 'occupied'].includes(status)
+  const tone = ['confirmed', 'completed', 'checked_in', 'checked_out', 'seated', 'paid', 'arrived', 'occupied', 'applied'].includes(status)
     ? 'border-success/35 bg-success-bg text-success'
     : ['pending', 'requested', 'processing', 'needs_preparation', 'reserved', 'refunded', 'partially_refunded'].includes(status)
       ? 'border-gold/40 bg-gold/10 text-navy'
-      : ['cancelled', 'no_show', 'maintenance', 'inactive', 'declined', 'expired'].includes(status)
+      : ['cancelled', 'no_show', 'maintenance', 'inactive', 'declined', 'expired', 'failed'].includes(status)
         ? 'border-danger/30 bg-danger-bg text-danger'
         : status === 'admin' || status === 'hotel_staff' || status === 'restaurant_staff' || status === 'customer'
           ? 'border-border bg-white text-navy'

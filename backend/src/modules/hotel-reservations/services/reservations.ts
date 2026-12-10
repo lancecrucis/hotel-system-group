@@ -3,7 +3,7 @@ import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { HttpError, date, text, uuid } from '../../../shared/utils/http.js';
 import { expireHolds, notifyReservationTeam, recordStatus } from '../../reservation-tracking/repositories/reservations.js';
-import { findInventoryRoom, resolveRoomTypeId, validateStay } from '../repositories/rooms.js';
+import { findInventoryRoom, nightlyRates, resolveRoomTypeId, stayCapacity, validateStay } from '../repositories/rooms.js';
 import { stayQuote } from './billing.js';
 
 export const hotelReservationInput = z.object({
@@ -29,6 +29,9 @@ export const hotelReservationInput = z.object({
 }).refine((value) => Boolean(value.room_type_id || value.room_id), 'Choose a room category.');
 
 export type HotelReservationInput = z.infer<typeof hotelReservationInput>;
+
+/** Unpaid online bookings hold the room for this long before payment must be completed. */
+export const PAYMENT_HOLD_MINUTES = 20;
 
 type ReservationActor = {
   id: string;
@@ -63,8 +66,12 @@ export async function createHotelReservation(
   const roomTypeId = await resolveRoomTypeId(client, data.room_type_id, data.room_id);
   await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [roomTypeId]);
   const type = (await client.query('SELECT * FROM room_types WHERE id=$1 AND is_active=true FOR UPDATE', [roomTypeId])).rows[0];
-  if (!type || type.capacity < data.guest_count || type.rate_review_required)
-    throw new HttpError(409, type?.rate_review_required ? 'This room category needs a rate review before it can be booked.' : 'This room category cannot accommodate your party.');
+  // Capacity for these nights, including any scheduled capacity change (see services/room-schedule.ts).
+  const capacity = type ? await stayCapacity(client, roomTypeId, data.check_in, data.check_out) : 0;
+  if (!type || capacity < data.guest_count || type.rate_review_required)
+    throw new HttpError(409, type?.rate_review_required ? 'This room category needs a rate review before it can be booked.'
+      : type ? `This room fits up to ${capacity} ${capacity === 1 ? 'guest' : 'guests'}${capacity !== Number(type.capacity) ? ' on these dates' : ''}. Reduce the number of guests or choose a larger room.`
+      : 'This room category cannot accommodate your party.');
   const room = data.room_id
     ? (await client.query('SELECT * FROM rooms WHERE id=$1 AND room_type_id=$2 FOR UPDATE', [data.room_id, roomTypeId])).rows[0]
     : null;
@@ -82,7 +89,9 @@ export async function createHotelReservation(
   const reference = `HTL-${randomBytes(5).toString('hex').toUpperCase()}`;
   const billing = (await client.query('SELECT * FROM hotel_settings WHERE id=1 FOR UPDATE')).rows[0];
   const uploadedSenior = !staffWalkIn && data.benefit_card?.kind === 'senior';
-  const totals = stayQuote(Number(type.public_rate), nights, billing, data.check_in, uploadedSenior ? 1 : 0, data.guest_count);
+  // Each night is priced at the rate in force that night, so a scheduled rate change applies from its date.
+  const rates = await nightlyRates(client, roomTypeId, data.check_in, data.check_out);
+  const totals = stayQuote(rates, nights, billing, data.check_in, uploadedSenior ? 1 : 0, data.guest_count);
   if(data.benefit && !staffWalkIn) throw new HttpError(403,'A benefit quote requires front desk verification before payment.');
   if(data.benefit && (data.benefit.eligible_count>data.guest_count ||
     Math.round(data.benefit.discount_amount*100)>Math.round(totals.subtotal*20) ||
@@ -117,9 +126,9 @@ export async function createHotelReservation(
       data.contact_email,
       data.contact_phone,
       reference,
-      // 35-minute hold vs the 30-minute Xendit session: the payment window always
-      // closes first, so dates can never be released while payment is still possible.
-      onlinePayment ? new Date(Date.now() + 35 * 60 * 1000) : null,
+      // 20-minute payment deadline. The Xendit session closes at the same moment, and the
+      // hold is released only after Xendit confirms nonpayment (see payments/verification.ts).
+      onlinePayment ? new Date(Date.now() + PAYMENT_HOLD_MINUTES * 60 * 1000) : null,
       initialStatus,
     ],
   );
@@ -130,9 +139,12 @@ export async function createHotelReservation(
       source:'uploaded_card',
     })]);
   await client.query(
-    `INSERT INTO hotel_reservations(reservation_id,room_id,room_type_id,check_in,check_out,guest_count,price_per_night,special_requests)
-     VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
-    [reservation.id, room?.id ?? null, roomTypeId, data.check_in, data.check_out, data.guest_count, type.public_rate, data.special_requests],
+    `INSERT INTO hotel_reservations(reservation_id,room_id,room_type_id,check_in,check_out,guest_count,price_per_night,special_requests,nightly_rates)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+    // price_per_night is the booked average nightly rate (the single rate when all nights match);
+    // nightly_rates records each night's booked rate. Later rate changes never touch either.
+    [reservation.id, room?.id ?? null, roomTypeId, data.check_in, data.check_out, data.guest_count,
+     Math.round((totals.subtotal / nights) * 100) / 100, data.special_requests, JSON.stringify(rates)],
   );
   if (data.benefit_card) {
     const encoded = data.benefit_card.image_data.slice('data:image/jpeg;base64,'.length);

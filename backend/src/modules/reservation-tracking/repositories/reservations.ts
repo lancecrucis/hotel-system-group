@@ -12,11 +12,16 @@ export const onlinePaymentStateSql = `CASE
   WHEN ps.status='paid' THEN 'paid'
   WHEN ps.status='needs_review' THEN 'pending_verification'
   WHEN ps.status IN ('expired','failed') THEN ps.status
-  WHEN ps.customer_returned_at IS NOT NULL OR ps.last_verification_error<>'' OR r.hold_expires_at<=now() THEN 'pending_verification'
+  WHEN ps.grace_granted_at IS NOT NULL OR ps.payment_deadline_at<=now() OR ps.customer_returned_at IS NOT NULL
+    OR ps.last_verification_error<>'' OR r.hold_expires_at<=now() THEN 'pending_verification'
   ELSE 'awaiting_payment' END`;
 
 export const reservationSelect = `SELECT r.*,
   (SELECT ${onlinePaymentStateSql} FROM payment_sessions ps WHERE ps.reservation_id=r.id) AS online_payment_state,
+  (SELECT ps.payment_deadline_at FROM payment_sessions ps WHERE ps.reservation_id=r.id) AS payment_deadline_at,
+  (SELECT ps.grace_until FROM payment_sessions ps WHERE ps.reservation_id=r.id) AS payment_grace_until,
+  (SELECT ps.payment_link_url FROM payment_sessions ps WHERE ps.reservation_id=r.id AND ps.status='pending'
+     AND r.status='pending' AND ps.payment_deadline_at>now()) AS online_payment_link,
   (SELECT row_to_json(h) FROM (SELECT h.*,((h.check_in+coalesce(h.quoted_check_in_time,hs.check_in_time)-make_interval(hours=>coalesce(h.quoted_notice_hours,hs.cancellation_notice_hours))) AT TIME ZONE 'Asia/Manila') AS cancellation_cutoff,rm.room_number,coalesce(rm.room_type,rt.name) AS room_type,coalesce(nullif(rt.image_url,''),nullif(rm.image_url,''),'') AS image_url,rm.housekeeping_status,
     CASE WHEN rm.status <> 'available' THEN rm.status WHEN r.status='checked_in' THEN 'occupied'
       WHEN r.status IN ('pending','confirmed') THEN 'reserved' ELSE 'available' END AS room_status
@@ -30,7 +35,12 @@ export const reservationSelect = `SELECT r.*,
 export async function expireHolds(client: Pick<PoolClient, 'query'> = pool) {
   // Silent: hold expiry is not a guest-facing room/table action notice.
   await client.query(`WITH expired AS (
-    UPDATE reservations SET status='expired',updated_at=now() WHERE status='pending' AND hold_expires_at<=now() RETURNING *
+    UPDATE reservations SET status='expired',updated_at=now() WHERE status='pending' AND hold_expires_at<=now()
+      -- Online payment holds are released by the payment reconciler once Xendit confirms
+      -- nonpayment; this only catches them if that never happened (safety net after the cap).
+      AND NOT EXISTS (SELECT 1 FROM payment_sessions ps WHERE ps.reservation_id=reservations.id
+        AND ps.status='pending' AND ps.payment_deadline_at > now()-interval '65 minutes')
+    RETURNING *
   ) INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason)
     SELECT id,'pending','expired','The payment hold expired.' FROM expired`);
   await client.query("UPDATE hotel_room_assignments a SET released_at=now() FROM reservations r WHERE r.id=a.reservation_id AND r.status='expired' AND a.released_at IS NULL");

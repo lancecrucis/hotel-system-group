@@ -29,7 +29,13 @@ export type PaymentSessionRow = {
   created_at: Date;
   updated_at: Date;
   paid_at: Date | null;
+  payment_deadline_at: Date | null;
+  grace_granted_at: Date | null;
+  grace_until: Date | null;
 };
+
+/** Length of the one-time payment-processing grace after the deadline. */
+export const PAYMENT_GRACE_MINUTES = 5;
 
 export async function createPaymentSessionRecord(
   client: Pick<PoolClient, 'query'>,
@@ -38,12 +44,13 @@ export async function createPaymentSessionRecord(
     amount: number;
     paymentSessionId: string;
     paymentLinkUrl: string;
+    paymentDeadlineAt: Date;
   },
 ) {
   await client.query(
-    `INSERT INTO payment_sessions(reservation_id,payment_session_id,payment_link_url,amount)
-     VALUES($1,$2,$3,$4)`,
-    [input.reservationId, input.paymentSessionId, input.paymentLinkUrl, input.amount],
+    `INSERT INTO payment_sessions(reservation_id,payment_session_id,payment_link_url,amount,payment_deadline_at)
+     VALUES($1,$2,$3,$4,$5)`,
+    [input.reservationId, input.paymentSessionId, input.paymentLinkUrl, input.amount, input.paymentDeadlineAt],
   );
 }
 
@@ -101,9 +108,12 @@ export async function markPaymentSessionPaid(
     }
     await c.query('INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason) VALUES($1,$2,$3,$4)',[reservation.id,reservation.status,'payment_received',`Online payment received: ${Number(session.amount).toFixed(2)} PHP.`]);
     const alreadyConfirmed = ['confirmed', 'checked_in', 'checked_out'].includes(reservation.status);
+    // A verified payment can still confirm a hold that ran out (delayed webhook, last-second
+    // payment) as long as nobody else has taken the dates. Customer cancellations stay refunds.
+    const lateConfirmation = reservation.status === 'expired';
     if (!alreadyConfirmed) {
       const stay = (await c.query('SELECT room_id,room_type_id,guest_count,check_in::text,check_out::text FROM hotel_reservations WHERE reservation_id=$1',[reservation.id])).rows[0];
-      let confirmable = reservation.status === 'pending' && new Date(reservation.hold_expires_at).getTime() > Date.now();
+      let confirmable = reservation.status === 'pending' || lateConfirmation;
       if (confirmable && stay) {
         await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[stay.room_type_id]);
         confirmable = await roomTypeAvailable(c,stay.room_type_id,stay.check_in,stay.check_out,stay.guest_count,reservation.id)
@@ -129,7 +139,9 @@ export async function markPaymentSessionPaid(
         c,
         reservation,
         'confirmed',
-        'Online payment received. Your reservation is confirmed.',
+        lateConfirmation
+          ? 'Online payment received after the payment window closed. Your dates were still available, so your reservation is confirmed.'
+          : 'Online payment received. Your reservation is confirmed.',
       );
     } else {
       await notifyGuest(c, reservation, 'Payment received', `Online payment of ${Number(session.amount).toFixed(2)} PHP was confirmed.`);
@@ -192,6 +204,32 @@ export async function markPaymentSessionUnpaid(reference: string, reason: string
       await recordStatus(c, reservation, 'expired', reason);
     }
     return { handled: true as const };
+  });
+}
+
+/**
+ * One-time 5-minute payment-processing grace. Called only with verified evidence (an
+ * authenticated Xendit webhook) that the guest started paying before the deadline;
+ * a click on the website never extends the hold. Keeps the room reserved meanwhile.
+ */
+export async function grantPaymentGrace(reference: string, evidence: string, attemptedAt: Date) {
+  return transaction(async (c) => {
+    const reservation = await lockReservation(c, reference);
+    if (!reservation || reservation.status !== 'pending') return { granted: false as const };
+    const session = (await c.query('SELECT * FROM payment_sessions WHERE reservation_id=$1 FOR UPDATE', [reservation.id])).rows[0] as PaymentSessionRow | undefined;
+    if (!session || session.status !== 'pending' || session.grace_granted_at || !session.payment_deadline_at) return { granted: false as const };
+    if (attemptedAt.getTime() > new Date(session.payment_deadline_at).getTime()) return { granted: false as const };
+    const graceUntil = new Date(new Date(session.payment_deadline_at).getTime() + PAYMENT_GRACE_MINUTES * 60_000);
+    await c.query('UPDATE payment_sessions SET grace_granted_at=now(),grace_until=$2,grace_evidence=$3,updated_at=now() WHERE id=$1',
+      [session.id, graceUntil, evidence.slice(0, 200)]);
+    await c.query('UPDATE reservations SET hold_expires_at=greatest(hold_expires_at,$2),updated_at=now() WHERE id=$1', [reservation.id, graceUntil]);
+    await c.query('INSERT INTO reservation_status_history(reservation_id,previous_status,new_status,reason) VALUES($1,$2,$3,$4)',
+      [reservation.id, reservation.status, 'payment_processing', `Payment started before the deadline (${evidence}). Room held for up to ${PAYMENT_GRACE_MINUTES} more minutes while Xendit confirms.`]);
+    // In-app (live socket) notice only; the email goes out with the final outcome.
+    if (reservation.user_id)
+      await c.query('INSERT INTO notifications(user_id,reservation_id,title,message) VALUES($1,$2,$3,$4)',
+        [reservation.user_id, reservation.id, 'Payment processing', `${reservation.reservation_reference}: we're confirming your payment. Your room stays reserved for up to ${PAYMENT_GRACE_MINUTES} more minutes.`]);
+    return { granted: true as const, graceUntil };
   });
 }
 

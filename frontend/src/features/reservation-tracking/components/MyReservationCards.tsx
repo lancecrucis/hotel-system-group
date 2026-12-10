@@ -18,6 +18,7 @@ import { api, send } from '../../../services/client';
 import { dateLabel, money } from '../../../utils/format';
 import type { HistoryStageId } from './ReservationStatusHistory';
 import { roomImage } from '../../hotel-reservations/pages/Rooms';
+import { PaymentCountdown } from '../../hotel-reservations/components/PaymentCountdown';
 
 const cancellationReasons = [
   'Guest changed travel plans',
@@ -280,6 +281,12 @@ export function MyReservationCards({
                 </span>
               </div>
 
+              {reservation.status === 'pending' && reservation.payment_deadline_at && (
+                <div className="border-t border-border-soft px-5 py-3.5 max-[500px]:px-4">
+                  <PaymentCountdown deadline={reservation.payment_deadline_at} graceUntil={reservation.payment_grace_until}
+                    paymentLink={reservation.online_payment_link} onElapsed={onCancelled} compact />
+                </div>
+              )}
               <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border-soft px-5 py-4 max-[500px]:px-4">
                 {cancellable && (
                   <Button

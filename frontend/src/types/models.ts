@@ -51,9 +51,36 @@ export interface Room {
   rating: number;
   rating_count: number;
   available: boolean;
-  quote?: { subtotal:number; tax:number; serviceFee:number; discount:number; vatExempt:number; total:number; deposit:number; cutoff:string; policyVersion:string; key:string };
-  availability_reason?: 'unavailable' | 'fully_booked' | 'rate_review' | null;
+  quote?: { subtotal:number; tax:number; serviceFee:number; discount:number; vatExempt:number; total:number; deposit:number; cutoff:string; policyVersion:string; key:string; nightlyRates?: number[] };
+  /** Scheduled category changes in the next 90 days (customer room pages). */
+  upcoming_changes?: UpcomingRoomChange[];
+  availability_reason?: 'unavailable' | 'fully_booked' | 'rate_review' | 'capacity' | null;
   images: { image_url: string }[];
+}
+export interface UpcomingRoomChange {
+  effective_date: string;
+  price_per_night?: number;
+  capacity?: number;
+  special_amenities?: string;
+  has_wifi?: boolean;
+  breakfast_included?: boolean;
+}
+export type ScheduledRoomValues = { price_per_night?: number; capacity?: number; special_amenities?: string; has_wifi?: boolean; breakfast_included?: boolean; status?: 'available' | 'maintenance' | 'inactive' };
+export interface ScheduledRoomChange {
+  id: string;
+  room_id: string;
+  room_type_id: string;
+  room_number: string;
+  room_type: string;
+  effective_date: string;
+  changes: ScheduledRoomValues;
+  previous_values: Record<string, unknown>;
+  current_values: Record<string, unknown>;
+  status: 'pending' | 'applied' | 'cancelled' | 'failed';
+  failure_reason: string | null;
+  scheduled_by: string;
+  created_at: string;
+  applied_at: string | null;
 }
 export interface Reservation {
   id: string;
@@ -78,6 +105,11 @@ export interface Reservation {
   schedule?: { expected_check_in: string; expected_check_out: string } | null;
   /** Verified online payment state (null when the booking has no online payment). */
   online_payment_state?: 'paid' | 'pending_verification' | 'awaiting_payment' | 'expired' | 'failed' | null;
+  /** Fixed 20-minute payment deadline and one-time grace, from the server. */
+  payment_deadline_at?: string | null;
+  payment_grace_until?: string | null;
+  /** Xendit checkout link, present only while the booking can still be paid. */
+  online_payment_link?: string | null;
   paid_amount: string;
   dining_check_status?: string | null;
   refunded_amount: string;

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { pool } from '../../../config/database.js';
 import { HttpError, date, text, uuid } from '../../../shared/utils/http.js';
 import { transaction } from '../../../shared/utils/transaction.js';
-import { roomTypeAvailable, validateStay } from '../../hotel-reservations/repositories/rooms.js';
+import { nightlyRates, roomTypeAvailable, stayCapacity, validateStay } from '../../hotel-reservations/repositories/rooms.js';
 import { stayQuote } from '../../hotel-reservations/services/billing.js';
 import { createHotelReservation, hotelReservationInput } from '../../hotel-reservations/services/reservations.js';
 import { reservationSelect } from '../../reservation-tracking/repositories/reservations.js';
@@ -84,14 +84,14 @@ async function prepareRoomReservation(args: unknown, user: AssistantUser) {
       [data.room_type_id],
     )
   ).rows[0];
-  if (!room || room.capacity < data.guest_count)
+  if (!room || (await stayCapacity(pool, data.room_type_id, data.check_in, data.check_out)) < data.guest_count)
     throw new HttpError(409, 'This room is not available for your party.');
   if (!(await roomTypeAvailable(pool,data.room_type_id,data.check_in,data.check_out,data.guest_count)))
     throw new HttpError(409, 'This room category is no longer available for those dates.');
   if (!account.phone_number || !/^\+[1-9][0-9 ]{6,18}$/.test(account.phone_number))
     throw new HttpError(400, 'Add an international phone number to your profile before booking with the assistant.');
   const billing = (await pool.query('SELECT * FROM hotel_settings WHERE id=1')).rows[0];
-  const totals = stayQuote(Number(room.price_per_night), nights, billing, data.check_in);
+  const totals = stayQuote(await nightlyRates(pool, data.room_type_id, data.check_in, data.check_out), nights, billing, data.check_in);
   const payload = hotelReservationInput.parse({
     room_type_id: data.room_type_id,
     quote_key: totals.key,

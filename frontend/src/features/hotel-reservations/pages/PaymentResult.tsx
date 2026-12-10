@@ -6,12 +6,16 @@ import { useQuery } from '../../../hooks/useQuery';
 import { Button } from '@/components/ui/button';
 import { dateLabel, money } from '../../../utils/format';
 import { downloadPdf } from '../../../services/client';
+import { PaymentCountdown } from '../components/PaymentCountdown';
 
 type PaymentResultData = {
   payment: {
     status: 'pending' | 'paid' | 'failed' | 'expired' | 'needs_review';
     state: 'paid' | 'pending_verification' | 'awaiting_payment' | 'expired' | 'failed';
     payment_reference: string | null;
+    payment_deadline_at: string | null;
+    grace_until: string | null;
+    server_time: string;
     amount: string;
     currency: string;
     channel: string;
@@ -152,13 +156,16 @@ export function PaymentResult() {
                   <p className="m-0 text-xs text-muted">
                     {money(payment.amount)} · reference <span className="font-semibold text-navy">{reservation?.reference}</span>
                   </p>
+                  {payment.payment_deadline_at && reservation?.status === 'pending' && (
+                    <div className="w-full text-left">
+                      <PaymentCountdown deadline={payment.payment_deadline_at} graceUntil={payment.grace_until} serverTime={payment.server_time}
+                        paymentLink={payment.payment_link_url} onElapsed={() => query.reload()} />
+                    </div>
+                  )}
                   <div className="mt-1 flex w-full flex-col gap-2.5">
                     <Button variant="outline" onClick={() => query.reload()}>
                       <RotateCw size={15} /> Check again
                     </Button>
-                    {payment.payment_link_url && (
-                      <Button asChild variant="outline" className="w-full"><a href={payment.payment_link_url}>I didn’t finish paying: return to checkout</a></Button>
-                    )}
                     <Button asChild variant="ghost" className="w-full"><Link to="/reservations">Go to my reservations</Link></Button>
                   </div>
                 </div>
@@ -176,10 +183,13 @@ export function PaymentResult() {
                   <p className="m-0 text-xs text-muted">
                     {money(payment.amount)} · reference <span className="font-semibold text-navy">{reservation?.reference}</span>
                   </p>
+                  {payment.payment_deadline_at && (
+                    <div className="w-full text-left">
+                      <PaymentCountdown deadline={payment.payment_deadline_at} graceUntil={payment.grace_until} serverTime={payment.server_time}
+                        paymentLink={payment.payment_link_url} onElapsed={() => query.reload()} />
+                    </div>
+                  )}
                   <div className="mt-1 flex w-full flex-col gap-2.5">
-                    {payment.payment_link_url && (
-                      <Button asChild className="w-full"><a href={payment.payment_link_url}>Complete payment</a></Button>
-                    )}
                     <Button variant="outline" onClick={() => query.reload()}>
                       <RotateCw size={15} /> Check payment status
                     </Button>

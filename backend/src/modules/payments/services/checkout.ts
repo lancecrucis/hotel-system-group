@@ -14,19 +14,21 @@ export type CheckoutContact = { name: string; email: string; phone: string };
  * hold is cancelled so the room is not blocked without a payment path.
  */
 export async function createOnlineCheckout(
-  reservation: { id: string; reservation_reference: string; total_amount: string | number; deposit_amount?: string | number },
+  reservation: { id: string; reservation_reference: string; total_amount: string | number; deposit_amount?: string | number; hold_expires_at: string | Date },
   contact: CheckoutContact,
   gateway: PaymentGateway,
 ) {
   const base = (env.APP_BASE_URL ?? env.CLIENT_ORIGIN).replace(/\/+$/, '');
+  // The payment deadline is the booking hold, fixed at creation. Reopening Xendit or
+  // refreshing never moves it.
+  const deadline = new Date(reservation.hold_expires_at);
   try {
     const session = await gateway.createSession({
       reference: reservation.reservation_reference,
       amount: Number(reservation.deposit_amount ?? reservation.total_amount),
       description: `Reservation ${reservation.reservation_reference} — La Illustrada Hotel`,
-      // Session dies before the booking hold (35 min) so payment can never complete
-      // for dates that were already released to another guest.
-      expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+      // Xendit stops accepting new payments at the same deadline as the room hold.
+      expiresAt: deadline,
       customer: contact,
       returnUrl: `${base}/payment/result?reference=${encodeURIComponent(reservation.reservation_reference)}`,
     });
@@ -37,11 +39,13 @@ export async function createOnlineCheckout(
       amount: Number(reservation.deposit_amount ?? reservation.total_amount),
       paymentSessionId: session.payment_session_id,
       paymentLinkUrl: session.payment_link_url,
+      paymentDeadlineAt: deadline,
     });
     return {
       status: 'pending' as const,
       payment_session_id: session.payment_session_id,
       payment_link_url: session.payment_link_url,
+      payment_deadline_at: deadline.toISOString(),
     };
   } catch (error) {
     await transaction(async (c) => {

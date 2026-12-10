@@ -2,10 +2,14 @@ import { timingSafeEqual } from 'node:crypto';
 import { pool } from '../../../config/database.js';
 import { getXenditSession, xenditConfigured, type XenditSession } from './xendit.js';
 import {
+  grantPaymentGrace,
   markPaymentSessionNeedsReview,
   markPaymentSessionPaid,
   markPaymentSessionUnpaid,
 } from './fulfillment.js';
+
+/** Longest a room stays held past the deadline while Xendit cannot confirm the outcome. */
+const UNCERTAIN_HOLD_CAP_MINUTES = 60;
 
 /** Constant-time check of Xendit's x-callback-token header. */
 export function validCallbackToken(received: unknown, expected: string) {
@@ -22,6 +26,8 @@ type LocalSession = {
   currency: string;
   status: 'pending' | 'paid' | 'failed' | 'expired' | 'needs_review';
   reservation_reference: string;
+  payment_deadline_at: Date | null;
+  grace_until: Date | null;
 };
 
 export type VerificationOutcome =
@@ -29,13 +35,14 @@ export type VerificationOutcome =
   | 'already_paid'
   | 'expired'
   | 'still_open'
+  | 'grace'
   | 'needs_review'
   | 'unknown_session';
 
 async function findLocalSession(lookup: { paymentSessionId?: string | null; reference?: string | null }) {
   // Prefer the provider's session id; fall back to our booking reference.
   const result = await pool.query(
-    `SELECT ps.id,ps.payment_session_id,ps.amount,ps.currency,ps.status,r.reservation_reference
+    `SELECT ps.id,ps.payment_session_id,ps.amount,ps.currency,ps.status,ps.payment_deadline_at,ps.grace_until,r.reservation_reference
        FROM payment_sessions ps JOIN reservations r ON r.id=ps.reservation_id
       WHERE ($1::text IS NOT NULL AND ps.payment_session_id=$1)
          OR ($1::text IS NULL AND $2::text IS NOT NULL AND r.reservation_reference=$2)
@@ -97,14 +104,61 @@ export async function verifyAndApplyXenditSession(lookup: {
     return 'alreadyPaid' in result && result.alreadyPaid ? 'already_paid' : 'paid';
   }
   if (remote.status === 'EXPIRED' || remote.status === 'CANCELED') {
+    // A verified in-flight payment keeps its one-time grace: wait for Xendit's final answer.
+    if (remote.status === 'EXPIRED' && local.grace_until && new Date(local.grace_until).getTime() > Date.now()) {
+      await keepHoldWhileUncertain(local);
+      return 'grace';
+    }
     await markPaymentSessionUnpaid(
       local.reservation_reference,
       remote.status === 'CANCELED' ? 'The payment was cancelled before it was completed.' : 'The payment session expired before payment was completed.',
     );
     return 'expired';
   }
-  // ACTIVE: not paid yet (abandoned, failed attempt, or still in progress). Keep the hold as is.
+  // ACTIVE: not paid yet (abandoned, failed attempt, or still in progress). Close to or after the
+  // deadline, nonpayment is not confirmed yet, so keep the room reserved in short steps; Xendit's
+  // EXPIRED answer then releases it immediately (above). This leaves no gap at the deadline.
+  if (local.payment_deadline_at && new Date(local.payment_deadline_at).getTime() <= Date.now() + 2 * 60_000) {
+    if (Date.now() < new Date(local.payment_deadline_at).getTime() + UNCERTAIN_HOLD_CAP_MINUTES * 60_000) await keepHoldWhileUncertain(local);
+    else await releaseAtCap(local.reservation_reference);
+  }
   return 'still_open';
+}
+
+/**
+ * Outcome uncertain after the deadline (Xendit still settling or unreachable): keep the room
+ * reserved in short steps, never beyond the cap, so a hold can't last indefinitely.
+ */
+async function keepHoldWhileUncertain(local: Pick<LocalSession, 'reservation_reference' | 'payment_deadline_at'>) {
+  if (!local.payment_deadline_at) return;
+  await pool.query(
+    `UPDATE reservations SET hold_expires_at=least(now()+interval '2 minutes',$2::timestamptz+($3::int*interval '1 minute')),updated_at=now()
+      WHERE reservation_reference=$1 AND status='pending' AND hold_expires_at < now()+interval '2 minutes'
+        AND now() < $2::timestamptz+($3::int*interval '1 minute')`,
+    [local.reservation_reference, local.payment_deadline_at, UNCERTAIN_HOLD_CAP_MINUTES],
+  );
+}
+
+/** Hold cap reached without Xendit confirming either way: release, but keep checking for a late success. */
+async function releaseAtCap(reference: string) {
+  await markPaymentSessionUnpaid(reference,
+    'We could not confirm a payment before the hold limit, so the dates were released. If you were charged, the payment will be confirmed or refunded automatically.');
+  await pool.query(`UPDATE payment_sessions ps SET last_verification_error='unverified: released at hold cap'
+    FROM reservations r WHERE r.id=ps.reservation_id AND r.reservation_reference=$1 AND ps.status='expired'`, [reference]);
+}
+
+/**
+ * Authenticated Xendit webhook for a payment attempt on this session. Used only as evidence
+ * for the one-time grace: the attempt must have started before the payment deadline.
+ */
+export async function recordPaymentAttempt(
+  lookup: { paymentSessionId?: string | null; reference?: string | null },
+  event: string,
+  attemptedAt: Date,
+) {
+  const local = await findLocalSession(lookup);
+  if (!local || local.status !== 'pending') return false;
+  return (await grantPaymentGrace(local.reservation_reference, `Xendit ${event}`, attemptedAt)).granted;
 }
 
 /**
@@ -115,16 +169,16 @@ export async function verifyAndApplyXenditSession(lookup: {
 export async function reconcileOnlinePayments(limit = 20) {
   if (!xenditConfigured()) return 0;
   const due = await pool.query(
-    `SELECT ps.payment_session_id,r.reservation_reference,r.hold_expires_at,r.created_at,r.status
+    `SELECT ps.payment_session_id,ps.status,ps.payment_deadline_at,r.reservation_reference
        FROM payment_sessions ps JOIN reservations r ON r.id=ps.reservation_id
-      WHERE ps.status='pending' AND ps.payment_session_id IS NOT NULL
-        AND ps.created_at > now()-interval '24 hours'
-        AND (ps.last_checked_at IS NULL OR ps.last_checked_at < now()-interval '45 seconds')
-        AND (ps.customer_returned_at IS NOT NULL
-             OR r.status<>'pending'
-             OR r.hold_expires_at IS NULL
-             OR r.hold_expires_at < now()+interval '5 minutes')
-      ORDER BY r.hold_expires_at NULLS FIRST
+      WHERE ps.payment_session_id IS NOT NULL AND ps.created_at > now()-interval '24 hours'
+        AND (ps.last_checked_at IS NULL OR ps.last_checked_at < now()-interval '25 seconds')
+        AND (
+          (ps.status='pending' AND (ps.customer_returned_at IS NOT NULL OR r.status<>'pending' OR r.hold_expires_at IS NULL
+             OR r.hold_expires_at < now()+interval '5 minutes' OR ps.payment_deadline_at <= now()))
+          -- Released without Xendit's answer (cap reached): keep checking for a late success.
+          OR (ps.status='expired' AND ps.last_verification_error LIKE 'unverified:%'))
+      ORDER BY ps.payment_deadline_at NULLS FIRST
       LIMIT $1`,
     [limit],
   );
@@ -133,14 +187,14 @@ export async function reconcileOnlinePayments(limit = 20) {
     try {
       await verifyAndApplyXenditSession({ paymentSessionId: row.payment_session_id });
     } catch {
-      // Xendit unreachable: keep the room held (Pending verification) for up to 3 hours
-      // rather than releasing a booking that may already be paid.
-      await pool.query(
-        `UPDATE reservations SET hold_expires_at=now()+interval '10 minutes',updated_at=now()
-          WHERE reservation_reference=$1 AND status='pending' AND hold_expires_at < now()+interval '2 minutes'
-            AND created_at > now()-interval '3 hours'`,
-        [row.reservation_reference],
-      );
+      if (row.status !== 'pending') continue;
+      // Xendit unreachable: keep the room reserved (Pending verification) up to the cap,
+      // then release it. A payment that turns out successful later is still confirmed if the
+      // dates are free, or refunded (see markPaymentSessionPaid).
+      const deadline = row.payment_deadline_at ? new Date(row.payment_deadline_at) : null;
+      if (deadline && Date.now() < deadline.getTime() + UNCERTAIN_HOLD_CAP_MINUTES * 60_000)
+        await keepHoldWhileUncertain({ reservation_reference: row.reservation_reference, payment_deadline_at: deadline });
+      else await releaseAtCap(row.reservation_reference);
     }
     processed += 1;
   }

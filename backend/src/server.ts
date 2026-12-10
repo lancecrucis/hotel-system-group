@@ -6,6 +6,7 @@ import { processEmailOutboxBatch } from './modules/account-management/services/e
 import { enqueueDueReservationReminders } from './modules/reservation-tracking/services/reminders.js';
 import { startLiveNotifications } from './modules/reservation-tracking/services/live-notifications.js';
 import { reconcileOnlinePayments } from './modules/payments/services/verification.js';
+import { applyDueRoomChanges } from './modules/hotel-reservations/services/room-schedule.js';
 
 const expiryTimer = setInterval(() => {
   void expireHolds().catch((error) => console.error('Hold expiry failed:', error.message));
@@ -29,8 +30,21 @@ const paymentTimer = setInterval(() => {
   reconcilingPayments = true;
   void reconcileOnlinePayments().catch((error) => console.error('Payment reconciliation failed:', error.message))
     .finally(() => { reconcilingPayments = false; });
-}, 60000);
+}, 30000); // Every 30 s: unpaid 20-minute holds are released promptly once Xendit confirms nonpayment.
 paymentTimer.unref();
+
+// Applies scheduled room updates (rate, capacity, amenities, status) once their effective date
+// arrives in Manila time. Runs at startup and every minute; database triggers then ping open pages.
+let applyingRoomChanges = false;
+function runRoomChanges() {
+  if (applyingRoomChanges) return;
+  applyingRoomChanges = true;
+  void applyDueRoomChanges().catch((error) => console.error('Scheduled room updates failed:', error.message))
+    .finally(() => { applyingRoomChanges = false; });
+}
+const roomChangeTimer = setInterval(runRoomChanges, 60000);
+roomChangeTimer.unref();
+runRoomChanges();
 
 let processingEmails = false;
 const emailTimer = setInterval(() => {
@@ -57,6 +71,7 @@ function shutdown() {
   clearInterval(reminderTimer);
   clearInterval(emailTimer);
   clearInterval(paymentTimer);
+  clearInterval(roomChangeTimer);
   server.close(() => {
     void pool.end().then(() => process.exit(0));
   });
