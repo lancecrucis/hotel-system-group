@@ -23,9 +23,14 @@ export const reservationSelect = `SELECT r.*,
   (SELECT ps.payment_link_url FROM payment_sessions ps WHERE ps.reservation_id=r.id AND ps.status='pending'
      AND r.status='pending' AND ps.payment_deadline_at>now()) AS online_payment_link,
   (SELECT row_to_json(h) FROM (SELECT h.*,((h.check_in+coalesce(h.quoted_check_in_time,hs.check_in_time)-make_interval(hours=>coalesce(h.quoted_notice_hours,hs.cancellation_notice_hours))) AT TIME ZONE 'Asia/Manila') AS cancellation_cutoff,rm.room_number,coalesce(rm.room_type,rt.name) AS room_type,coalesce(nullif(rt.image_url,''),nullif(rm.image_url,''),'') AS image_url,rm.housekeeping_status,
-    CASE WHEN rm.status <> 'available' THEN rm.status WHEN r.status='checked_in' THEN 'occupied'
+    CASE WHEN rm.status <> 'available' THEN rm.status
+      -- Another guest is checked in to this room right now: check-in would be refused, so the
+      -- desk needs the reassignment control (the guest's own stay never matches this).
+      WHEN EXISTS (SELECT 1 FROM hotel_reservations h2 JOIN reservations r2 ON r2.id=h2.reservation_id
+        WHERE coalesce(h2.room_id,h2.inventory_room_id)=rm.id AND r2.status='checked_in' AND r2.id<>r.id) THEN 'occupied'
+      WHEN r.status='checked_in' THEN 'occupied'
       WHEN r.status IN ('pending','confirmed') THEN 'reserved' ELSE 'available' END AS room_status
-    FROM hotel_reservations h CROSS JOIN hotel_settings hs JOIN room_types rt ON rt.id=h.room_type_id LEFT JOIN rooms rm ON rm.id=h.room_id WHERE h.reservation_id=r.id) h) AS hotel,
+    FROM hotel_reservations h CROSS JOIN hotel_settings hs JOIN room_types rt ON rt.id=h.room_type_id LEFT JOIN rooms rm ON rm.id=coalesce(h.room_id,h.inventory_room_id) WHERE h.reservation_id=r.id) h) AS hotel,
   (SELECT row_to_json(d) FROM (SELECT d.*,CASE WHEN d.table_assignment_status='confirmed' THEN t.name END AS table_name,t.shape AS table_shape,CASE WHEN d.table_assignment_status='confirmed' THEN t.table_number END AS table_number,t.location_category FROM restaurant_reservations d LEFT JOIN dining_tables t ON t.id=d.table_id WHERE d.reservation_id=r.id) d) AS restaurant,
   COALESCE((SELECT sum(amount) FROM payments p WHERE p.reservation_id=r.id),0)::text AS paid_amount,
   (SELECT i.status FROM invoices i WHERE i.reservation_id=r.id) AS dining_check_status,

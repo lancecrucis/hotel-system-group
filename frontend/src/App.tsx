@@ -18,6 +18,7 @@ import { Rooms } from './features/hotel-reservations/pages/Rooms';
 import { PaymentResult } from './features/hotel-reservations/pages/PaymentResult';
 import { Dining } from './features/restaurant-reservations/pages/Dining';
 import { Reservations } from './features/reservation-tracking/pages/Reservations';
+import { AllReservations } from './features/reservation-tracking/pages/AllReservations';
 import { ReservationDetail } from './features/reservation-tracking/pages/ReservationDetail';
 import { Dashboard } from './features/reservation-tracking/pages/Dashboard';
 import { StaffTables } from './features/reservation-tracking/pages/StaffTables';
@@ -136,6 +137,7 @@ function AppRoutes() {
         {/* Staff day-to-day operations (admin may open for override) */}
         <Route element={<Guard staff />}>
           <Route path="overview" element={<Dashboard />} />
+          <Route path="overview/all-reservations" element={<AllReservations />} />
           <Route path="overview/:board" element={<Dashboard />} />
           <Route path="walk-in" element={<WalkInReservation />} />
           <Route path="staff/rooms" element={<Navigate to="/reservations" replace />} />

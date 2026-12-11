@@ -163,6 +163,7 @@ export interface HotelOperations {
     room_number: string;
     room_type: string;
     housekeeping_status: 'clean' | 'inspected' | 'dirty' | 'cleaning' | 'out_of_order';
+    reservation_id: string | null;
     contact_name: string | null;
     reservation_reference: string | null;
     checked_out_at: string | null;

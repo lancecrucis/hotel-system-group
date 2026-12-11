@@ -6,7 +6,7 @@ import { Badge, ErrorBox, Loading, Modal } from '../../../components/ui/common';
 import { api, send } from '../../../services/client';
 import { notify } from '../../../lib/toast';
 import { dateLabel, label, money } from '../../../utils/format';
-import type { Reservation, Room } from '../../../types/models';
+import type { HotelSettings, Reservation, Room } from '../../../types/models';
 
 /* ---------- time helpers (all hotel times are Asia/Manila) ---------- */
 
@@ -202,38 +202,66 @@ function GuestSummary({ r, children }: { r: Reservation; children?: ReactNode })
 
 const fieldClass = 'mt-1 block w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-navy';
 
+/** The room a booking already holds, and whether it can take the guest right now. */
+type HeldRoom = { number: string; blocked: string | null; ready: boolean };
+
 export function CheckInDialog({ reservation: r, today, onClose, onDone }: { reservation: Reservation; today: string; onClose: () => void; onDone: () => void }) {
   const stay = r.hotel!;
-  const needsRoom = !stay.room_id;
-  const [rooms, setRooms] = useState<Room[] | null>(needsRoom ? null : []);
+  // Every booking already holds a specific room: `inventory_room_id` when the guest booked a
+  // category, `room_id` once the desk confirmed one. Staff only pick a room when nothing usable
+  // is held — the held room's condition is unknown until we load it, or it is dirty, in
+  // maintenance, or out of service.
+  const heldRoomId = stay.room_id ?? stay.inventory_room_id ?? null;
+  // `occupied` here always means another guest: this dialog only ever runs for a stay that is
+  // not yet in-house.
+  const heldConfirmed = Boolean(stay.room_id) && !['maintenance', 'inactive', 'needs_preparation', 'occupied'].includes(String(stay.room_status));
+  const needsList = !heldConfirmed;
+  const [rooms, setRooms] = useState<Room[] | null>(needsList ? null : []);
   const [roomId, setRoomId] = useState('');
+  const [heldRoom, setHeldRoom] = useState<HeldRoom | null>(
+    heldConfirmed ? { number: stay.room_number ?? '', blocked: null, ready: true } : null,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!needsRoom) return;
+    if (!needsList) return;
     const from = stay.check_in < today ? today : stay.check_in;
-    if (stay.check_out <= from) { setRooms([]); return; }
-    const query = new URLSearchParams({ check_in: from, check_out: stay.check_out, guests: String(stay.guest_count), include_unavailable: 'true' });
+    if (stay.check_out <= from) { setRooms([]); setHeldRoom(null); return; }
+    const query = new URLSearchParams({ check_in: from, check_out: stay.check_out, guests: String(stay.guest_count), include_unavailable: 'true', reservation_id: r.id });
     api<{ rooms: Room[] }>(`/hotel/rooms?${query}`)
       .then(({ rooms: list }) => {
-        // Ready rooms in the booked category. The stay's own held room shows as booked by itself, so include it.
+        // Ready rooms in the booked category. The stay's own hold drops out of `available`,
+        // so the held room is only offered when nothing else blocks it.
         const ready = list.filter((room) => room.room_type_id === stay.room_type_id && room.status === 'available'
-          && ['clean', 'inspected'].includes(room.housekeeping_status ?? '') && (room.available || room.id === stay.inventory_room_id));
+          && ['clean', 'inspected'].includes(room.housekeeping_status ?? '') && room.available);
         setRooms(ready);
-        setRoomId(ready.find((room) => room.id === stay.inventory_room_id)?.id ?? ready[0]?.id ?? '');
+        const held = heldRoomId ? list.find((room) => room.id === heldRoomId) : undefined;
+        const usable = Boolean(held && held.status === 'available' && ['clean', 'inspected'].includes(held.housekeeping_status ?? '') && held.available);
+        setHeldRoom(held ? {
+          number: held.room_number,
+          blocked: usable ? null
+            : held.status === 'needs_preparation' ? label(held.housekeeping_status ?? 'needs preparation')
+              : held.status !== 'available' ? label(held.status)
+                : 'booked by another guest',
+          ready: usable,
+        } : null);
+        if (!usable) setRoomId(ready.find((room) => room.id === stay.inventory_room_id)?.id ?? ready[0]?.id ?? '');
       })
-      .catch((cause) => { setRooms([]); setError((cause as Error).message); });
-  }, [needsRoom, stay.check_in, stay.check_out, stay.guest_count, stay.room_type_id, stay.inventory_room_id, today]);
+      .catch((cause) => { setRooms([]); setHeldRoom(null); setError((cause as Error).message); });
+  }, [needsList, heldRoomId, r.id, stay.check_in, stay.check_out, stay.guest_count, stay.room_type_id, stay.inventory_room_id, stay.room_status, today]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError('');
     try {
-      if (needsRoom) {
+      if (!heldRoom?.ready) {
         if (!roomId) throw new Error('Choose a ready room first.');
-        await api(`/reservations/${r.id}/room-assignment`, send('PATCH', { room_id: roomId, reason: 'Assigned at check-in' }));
+        await api(`/reservations/${r.id}/room-assignment`, send('PATCH', {
+          room_id: roomId,
+          reason: heldRoom ? `Reassigned because room ${heldRoom.number} was unavailable` : 'Assigned at check-in',
+        }));
       }
       await api(`/reservations/${r.id}/status`, send('PATCH', { status: 'checked_in' }));
       notify.success(`${r.contact_name} is checked in.`);
@@ -255,21 +283,19 @@ export function CheckInDialog({ reservation: r, today, onClose, onDone }: { rese
             {r.schedule ? ` · expected ${timeLabel(r.schedule.expected_check_in)}` : ''}
           </p>
         </GuestSummary>
-        {needsRoom ? (
-          rooms === null ? <Loading /> : rooms.length === 0 ? (
-            <p className="m-0 text-sm text-danger">No clean room in this category is free for these dates. Finish housekeeping on a room or open the full reservation to change the stay.</p>
-          ) : (
-            <label className="text-sm font-medium text-navy">Assign a room
-              <select className={fieldClass} value={roomId} onChange={(event) => setRoomId(event.target.value)} required>
-                {rooms.map((room) => <option key={room.id} value={room.id}>Room {room.room_number} · {label(room.housekeeping_status ?? '')}</option>)}
-              </select>
-            </label>
-          )
+        {rooms === null ? <Loading /> : heldRoom?.ready ? (
+          <p className="m-0 text-sm text-navy">Room <strong>{heldRoom.number}</strong> will be marked occupied.</p>
+        ) : rooms.length === 0 ? (
+          <p className="m-0 text-sm text-danger">No clean room in this category is free for these dates. Finish housekeeping on a room or open the full reservation to change the stay.</p>
         ) : (
-          <p className="m-0 text-sm text-navy">Room <strong>{stay.room_number}</strong> will be marked occupied.</p>
+          <label className="text-sm font-medium text-navy">{heldRoom ? `Room ${heldRoom.number} is ${heldRoom.blocked} — choose an equivalent room` : 'Assign a room'}
+            <select className={fieldClass} value={roomId} onChange={(event) => setRoomId(event.target.value)} required>
+              {rooms.map((room) => <option key={room.id} value={room.id}>Room {room.room_number} · {label(room.housekeeping_status ?? '')}</option>)}
+            </select>
+          </label>
         )}
         <p className="m-0 text-xs text-[#5a6578]">The guest is notified. Checking in before the property's check-in time is recorded as an early check-in.</p>
-        <Button disabled={busy || (needsRoom && !roomId)}>{busy ? 'Checking in…' : 'Check in'}</Button>
+        <Button disabled={busy || (!heldRoom?.ready && !roomId)}>{busy ? 'Checking in…' : 'Check in'}</Button>
       </form>
     </Modal>
   );
@@ -285,6 +311,7 @@ type Detail = {
 
 export function CheckOutDialog({ reservationId, onClose, onDone }: { reservationId: string; onClose: () => void; onDone: () => void }) {
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [settings, setSettings] = useState<HotelSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [method, setMethod] = useState('cash');
@@ -293,11 +320,27 @@ export function CheckOutDialog({ reservationId, onClose, onDone }: { reservation
   useEffect(() => {
     api<Detail>(`/reservations/${reservationId}`).then(setDetail).catch((cause) => setError((cause as Error).message));
   }, [reservationId, version]);
+  useEffect(() => {
+    api<{ settings: HotelSettings }>('/hotel/settings')
+      .then((value) => setSettings(value.settings))
+      .catch(() => setSettings(null));
+  }, []);
 
   if (!detail) return <Modal title="Check out" onClose={onClose}>{error ? <ErrorBox message={error} /> : <Loading />}</Modal>;
   const r = detail.reservation;
   const due = balanceDue(r);
   const overdueCharged = detail.history.some((entry) => entry.new_status === 'overdue_charge');
+  // The stay is late only after the property's checkout time (or an approved extension) has passed.
+  const checkoutDeadline = r.hotel && settings?.check_out_time
+    ? localMs(`${r.hotel.check_out}T${settings.check_out_time.slice(0, 5)}`)
+    : 0;
+  const approvedUntil = detail.late_checkout_requests
+    .filter((request) => request.status === 'approved')
+    .reduce((latest, request) => Math.max(latest, Date.parse(request.requested_until)), 0);
+  const deadline = Math.max(checkoutDeadline, approvedUntil);
+  const overdueHours = deadline > 0 && Date.now() > deadline ? Math.ceil((Date.now() - deadline) / 3_600_000) : 0;
+  const hourlyRate = Number(settings?.late_checkout_hourly_rate ?? 0);
+  const canApplyLateFee = overdueHours > 0 && hourlyRate > 0 && !overdueCharged;
 
   async function run(action: () => Promise<unknown>, success: string, finish = false) {
     setBusy(true);
@@ -312,7 +355,23 @@ export function CheckOutDialog({ reservationId, onClose, onDone }: { reservation
       setBusy(false);
     }
   }
-  const overdueNeeded = error.includes('overdue checkout charge') && !overdueCharged;
+
+  async function applyLateFee() {
+    setBusy(true);
+    setError('');
+    try {
+      const result = await api<{ charge: { hours: number; amount: number } }>(
+        `/reservations/${r.id}/overdue-charge`,
+        send('POST'),
+      );
+      notify.success(`Late fee applied: ${money(result.charge.amount)} for ${result.charge.hours} hour(s).`);
+      setVersion((value) => value + 1);
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <Modal title="Check out" onClose={() => { if (!busy) onClose(); }}>
@@ -325,10 +384,24 @@ export function CheckOutDialog({ reservationId, onClose, onDone }: { reservation
           <span className="text-muted">Outstanding balance</span>
           <strong className={`tabular-nums ${due > 0 ? 'text-danger' : 'text-success'}`}>{due > 0 ? money(due) : 'Paid in full'}</strong>
         </div>
-        {overdueNeeded && (
-          <Button type="button" variant="outline" disabled={busy} onClick={() => void run(() => api(`/reservations/${r.id}/overdue-charge`, send('POST')), 'Overdue checkout charge recorded.')}>
-            Record overdue checkout charge
-          </Button>
+        {settings && overdueHours > 0 && hourlyRate <= 0 && !overdueCharged && (
+          <p className="m-0 rounded-lg border border-border-soft bg-surface px-3.5 py-3 text-sm text-muted">
+            Checkout time passed {overdueHours} hour{overdueHours === 1 ? '' : 's'} ago. No late-checkout rate is configured, so no fee applies — check out as usual.
+          </p>
+        )}
+        {canApplyLateFee && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gold/40 bg-gold/10 px-3.5 py-3 text-sm text-navy">
+            <span className="min-w-0">
+              Past checkout by {overdueHours} hour{overdueHours === 1 ? '' : 's'}.
+              <span className="mt-0.5 block text-xs text-muted">The late fee is optional — check out without it and no charge is added.</span>
+            </span>
+            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void applyLateFee()}>
+              Apply late fee · {money(hourlyRate * overdueHours)}
+            </Button>
+          </div>
+        )}
+        {overdueCharged && (
+          <p className="m-0 text-xs text-muted">Late-checkout fee recorded. Collect the balance, then check out.</p>
         )}
         {due > 0 && (
           <form className="grid gap-3 rounded-lg border border-border-soft p-3.5" onSubmit={(event) => {

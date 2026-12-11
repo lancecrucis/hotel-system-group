@@ -3,7 +3,7 @@ import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { X, AlertCircle, CheckCircle2, Inbox } from 'lucide-react';
 import { label } from '../../utils/format';
-export function Badge({ status }: { status: string }) {
+export function Badge({ status, text }: { status: string; text?: string }) {
   // Green = active/done, amber = waiting, red = closed — matches staff status groups.
   const tone = ['confirmed', 'completed', 'checked_in', 'checked_out', 'seated', 'paid', 'arrived', 'occupied', 'applied'].includes(status)
     ? 'border-success/35 bg-success-bg text-success'
@@ -14,7 +14,7 @@ export function Badge({ status }: { status: string }) {
         : status === 'admin' || status === 'hotel_staff' || status === 'restaurant_staff' || status === 'customer'
           ? 'border-border bg-white text-navy'
           : 'border-border bg-cream text-navy';
-  return <span className={`inline-flex whitespace-nowrap rounded-md border px-2.5 py-[5px] text-[10px] font-semibold leading-[1.3] ${tone}`}>{label(status)}</span>;
+  return <span className={`inline-flex whitespace-nowrap rounded-md border px-2.5 py-[5px] text-[10px] font-semibold leading-[1.3] ${tone}`}>{text ?? label(status)}</span>;
 }
 export function ErrorBox({ message }: { message: string }) {
   return message ? (

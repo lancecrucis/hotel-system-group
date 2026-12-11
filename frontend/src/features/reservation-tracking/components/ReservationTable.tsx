@@ -2,23 +2,35 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import type { Reservation } from '../../../types/models';
 import { Badge, Empty } from '../../../components/ui/common';
-import { dateLabel, money } from '../../../utils/format';
+import { dateLabel, money, paymentState, paymentStateLabel } from '../../../utils/format';
 import { QuickStatusAction } from './QuickStatusAction';
 import { HoldCountdown, ReservationQuickPanel } from './FrontDeskActions';
+
+const paymentTone: Record<string, string> = {
+  paid: 'border-success/35 bg-success-bg text-success',
+  partial: 'border-gold/40 bg-gold/10 text-navy',
+  unpaid: 'border-gold/40 bg-gold/10 text-navy',
+  refunded: 'border-border bg-cream text-navy',
+};
+
 export function ReservationTable({
   reservations,
   onDone,
   alignOperations = false,
+  showPayment = false,
 }: {
   reservations: Reservation[];
   onDone?: () => void;
   alignOperations?: boolean;
+  /** Adds a payment-status column (staff ledgers). */
+  showPayment?: boolean;
 }) {
   const [detailsId, setDetailsId] = useState<string | null>(null);
   if (!reservations.length) return <Empty title="No reservations" />;
+  const headings = ['Reference / guest', 'Reservation', 'Schedule', 'Status', ...(showPayment ? ['Payment'] : []), 'Total'];
   return (
     <div className="w-full overflow-x-auto">
-      <table className={`${alignOperations ? 'min-w-[1060px] table-fixed' : 'min-w-[760px]'} w-full border-collapse bg-white text-left text-xs`}>
+      <table className={`${alignOperations ? 'min-w-[1060px] table-fixed' : showPayment ? 'min-w-[900px]' : 'min-w-[760px]'} w-full border-collapse bg-white text-left text-xs`}>
         {alignOperations && <colgroup>
           <col className="w-[18%]" />
           <col className="w-[16%]" />
@@ -29,7 +41,7 @@ export function ReservationTable({
         </colgroup>}
         <thead>
           <tr>
-            {['Reference / guest', 'Reservation', 'Schedule', 'Status', 'Total'].map((heading) => (
+            {headings.map((heading) => (
               <th key={heading} className="whitespace-nowrap border-b border-[#e8edf5] bg-[#faf9f7] px-5 py-4 text-xs font-semibold text-[#1e2d4a]">{heading}</th>
             ))}
             <th className="whitespace-nowrap border-b border-[#e8edf5] bg-[#faf9f7] px-5 py-4 text-xs font-semibold text-[#1e2d4a]">
@@ -62,6 +74,18 @@ export function ReservationTable({
                 <Badge status={r.status} />
                 {r.status === 'pending' && r.reservation_type === 'hotel' && r.hold_expires_at && <HoldCountdown expiresAt={r.hold_expires_at} onExpired={onDone} />}
               </td>
+              {showPayment && (
+                <td className="align-top px-5 py-4">
+                  <span className={`inline-flex whitespace-nowrap rounded-md border px-2.5 py-[5px] text-[10px] font-semibold leading-[1.3] ${paymentTone[paymentState(r)]}`}>
+                    {paymentStateLabel[paymentState(r)]}
+                  </span>
+                  {['partial', 'unpaid'].includes(paymentState(r)) && (
+                    <small className="mt-1 block text-xs text-[#5a6578]">
+                      {money(Math.max(0, Number(r.total_amount) - Number(r.paid_amount) + Number(r.refunded_amount)))} due
+                    </small>
+                  )}
+                </td>
+              )}
               <td className="align-top px-5 py-4 font-semibold text-[#1e2d4a]">{r.reservation_type === 'hotel' ? money(r.total_amount) : 'Dining'}</td>
               <td className="align-top px-5 py-4 text-right">
                 <span className={`flex items-center justify-end gap-2 ${alignOperations ? 'whitespace-nowrap' : 'flex-wrap'}`}>

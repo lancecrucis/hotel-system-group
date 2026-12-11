@@ -61,9 +61,9 @@ function StaffRefunds() {
     <ErrorBox message={query.error} />
     <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border-soft bg-white sm:grid-cols-3" aria-label="Refund summary">
       {[
-        ['Awaiting action', String(open.length)],
-        ['Amount awaiting action', money(open.reduce((sum,ticket)=>sum+Number(ticket.requested_amount),0))],
-        ['Completed', String(completed.length)],
+        ['Refund pending', String(open.length)],
+        ['Amount pending', money(open.reduce((sum,ticket)=>sum+Number(ticket.requested_amount),0))],
+        ['Refunded', String(completed.length)],
       ].map(([label,value])=><div key={label} className="border-b border-border-soft px-5 py-4 last:border-b-0 sm:border-b-0 sm:border-r sm:last:border-r-0"><span className="block text-xs font-medium text-muted">{label}</span><strong className="mt-2 block text-2xl font-semibold tabular-nums text-navy">{value}</strong></div>)}
     </div>
     <div className={PANEL}>
@@ -76,7 +76,7 @@ function StaffRefunds() {
             <td className="px-5 py-4"><Link className="font-semibold text-navy underline underline-offset-2" to={`/reservations/${ticket.reservation_id}`}>{ticket.reservation_reference}</Link><span className="mt-1 block text-xs text-muted">{ticket.reservation_type}</span></td>
             <td className="px-5 py-4 text-navy">{ticket.contact_name}</td>
             <td className="px-5 py-4 text-right font-semibold tabular-nums text-navy">{money(ticket.requested_amount)}</td>
-            <td className="px-5 py-4"><span className={`inline-flex rounded-md border px-2.5 py-1 text-xs font-medium ${ticket.status==='completed'?'border-success/35 bg-success-bg text-success':ticket.status==='declined'?'border-danger/30 bg-danger-bg text-danger':'border-gold/40 bg-gold/10 text-navy'}`}>{ticket.status==='requested'?'Requested':ticket.status==='processing'?'Processing':ticket.status==='completed'?'Completed':'Declined'}</span>{ticket.external_reference && <span className="mt-1 block max-w-[180px] truncate text-xs text-muted" title={ticket.external_reference}>{ticket.external_reference}</span>}</td>
+            <td className="px-5 py-4"><span className={`inline-flex rounded-md border px-2.5 py-1 text-xs font-medium ${ticket.status==='completed'?'border-success/35 bg-success-bg text-success':ticket.status==='declined'?'border-danger/30 bg-danger-bg text-danger':'border-gold/40 bg-gold/10 text-navy'}`}>{ticket.status==='requested'?'Refund pending':ticket.status==='processing'?'Refund processing':ticket.status==='completed'?'Refunded':'Declined'}</span>{ticket.external_reference && <span className="mt-1 block max-w-[180px] truncate text-xs text-muted" title={ticket.external_reference}>{ticket.external_reference}</span>}</td>
             <td className="px-5 py-4 text-right"><Button asChild size="sm" variant="outline"><Link to={`/reservations/${ticket.reservation_id}`}>{ticket.status==='requested'||ticket.status==='processing'?'Review refund':'View details'}</Link></Button></td>
           </tr>)}</tbody>
         </table></div>}

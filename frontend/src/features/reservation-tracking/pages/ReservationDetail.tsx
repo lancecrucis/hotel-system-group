@@ -43,7 +43,7 @@ export function ReservationDetail() {
     query = useQuery<Detail>(`/reservations/${id}`, 15000),
     invoiceQuery = useQuery<{ invoice: Invoice | null }>(`/reservations/${id}/invoice`, 30000),
     hotelSettingsQuery = useQuery<{ settings: HotelSettings }>('/hotel/settings', 30000),
-    roomsQuery = useQuery<{ rooms: Room[] }>('/hotel/rooms?include_unavailable=true', 30000),
+    roomsQuery = useQuery<{ rooms: Room[] }>(`/hotel/rooms?include_unavailable=true${id ? `&reservation_id=${id}` : ''}`, 30000),
     diningTablesQuery = useQuery<{tables:Array<{id:string;name:string;table_number:string;capacity:number;location_category:string;active:boolean}>}>(user?.role==='customer'?'/restaurant/settings':'/restaurant/tables',30000),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
@@ -126,6 +126,20 @@ export function ReservationDetail() {
   const effectiveCheckoutDeadline = checkoutDeadline ? Math.max(checkoutDeadline,approvedUntil) : null;
   const overdueHours = r.status==='checked_in' && effectiveCheckoutDeadline && Date.now()>effectiveCheckoutDeadline ? Math.ceil((Date.now()-effectiveCheckoutDeadline)/3_600_000) : 0;
   const overdueCharged = history.some(h=>h.new_status==='overdue_charge');
+  const lateFeeRate = Number(hotelSettingsQuery.data?.settings.late_checkout_hourly_rate ?? 0);
+  // A room the guest already booked is never re-asked for. Staff only pick a different room
+  // when nothing is attached or the attached room cannot take the stay.
+  // Bookings hold a specific room (inventory_room_id) before the desk confirms it, so that
+  // room counts as assigned: the control only appears when nothing is held or the held room
+  // is unusable.
+  const assignedRoomId = r.hotel ? (r.hotel.room_id ?? r.hotel.inventory_room_id ?? null) : null;
+  const assignedRoom = Boolean(assignedRoomId);
+  const assignedRoomStatus = r.hotel?.room_status;
+  // `occupied` on a stay that is not itself in-house means another guest has the room, which
+  // is exactly the case check-in would refuse — offer the move control instead.
+  const assignedRoomBlocked = assignedRoom && (['maintenance','inactive','needs_preparation'].includes(String(assignedRoomStatus))
+    || (assignedRoomStatus === 'occupied' && r.status !== 'checked_in'));
+  const showRoomControl = !assignedRoom || assignedRoomBlocked;
   const noShowDescription = noShowAvailableAt === null
     ? 'Waiting for the hotel grace-period setting.'
     : `Available after ${new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' }).format(noShowAvailableAt)}.`;
@@ -262,8 +276,8 @@ export function ReservationDetail() {
             reservationType={r.reservation_type}
             status={r.status}
             role={user!.role}
-            disabledStatuses={r.reservation_type === 'hotel' ? [...(!hotelNoShowReady?['no_show']:[]),...(!r.hotel?.room_id?['checked_in']:[]),...(overdueHours&&!overdueCharged?['checked_out']:[])] : r.reservation_type === 'restaurant' && (r.dining_check_status!=='paid' || balance>0) ? ['completed'] : []}
-            statusDescriptions={r.reservation_type === 'hotel' ? { no_show: noShowDescription, ...(!r.hotel?.room_id?{checked_in:'Assign a clean physical room before checking in.'}:{}),...(overdueHours&&!overdueCharged?{checked_out:'Record the overdue charge, then collect the outstanding payment.'}:{}) } : { completed:'Settle the dining check and record payment before completing the visit.' }}
+            disabledStatuses={r.reservation_type === 'hotel' ? [...(!hotelNoShowReady?['no_show']:[]),...(!r.hotel?.room_id?['checked_in']:[])] : r.reservation_type === 'restaurant' && (r.dining_check_status!=='paid' || balance>0) ? ['completed'] : []}
+            statusDescriptions={r.reservation_type === 'hotel' ? { no_show: noShowDescription, ...(!r.hotel?.room_id?{checked_in:'Assign a clean physical room before checking in.'}:{}),...(overdueHours&&!overdueCharged?{checked_out:'Past the checkout time — the late fee is optional. Check out now or apply the fee first.'}:{}) } : { completed:'Settle the dining check and record payment before completing the visit.' }}
             busy={busy}
             utilityActions={[
               ...(canReschedule
@@ -296,9 +310,9 @@ export function ReservationDetail() {
           />
         </div>
       )}
-      {staff && overdueHours>0 && r.hotel && <section className="print:hidden mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger-bg p-4">
-        <div><strong className="block text-sm text-navy">Overdue checkout · {overdueHours} hour{overdueHours===1?'':'s'}</strong><p className="mb-0 mt-1 text-xs text-muted">{overdueCharged ? 'Overdue charge recorded. Collect the outstanding balance, then confirm checkout.' : 'Confirm the overdue charge using the hotel’s configured hourly rate. The guest will see it in their timeline and balance.'}</p></div>
-        {!overdueCharged && <Button size="sm" disabled={busy} onClick={()=>setOverdueConfirm(true)}>Review overdue charge</Button>}
+      {staff && overdueHours>0 && r.hotel && <section className="print:hidden mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold/40 bg-gold/10 p-4">
+        <div><strong className="block text-sm text-navy">Overdue checkout · {overdueHours} hour{overdueHours===1?'':'s'}</strong><p className="mb-0 mt-1 text-xs text-muted">{overdueCharged ? 'Late fee recorded. Collect the outstanding balance, then check out.' : lateFeeRate > 0 ? `Checkout is not blocked. Apply the optional late fee of ${money(lateFeeRate)} per hour, or check out without it.` : 'No late-checkout rate is configured, so no fee applies. Check out as usual.'}</p></div>
+        {!overdueCharged && lateFeeRate > 0 && <Button size="sm" disabled={busy} onClick={()=>setOverdueConfirm(true)}>Apply late fee</Button>}
       </section>}
       {!staff && canReschedule && (
         <div className="print:hidden mb-5 flex justify-end">
@@ -312,30 +326,43 @@ export function ReservationDetail() {
           <Button variant="outline" onClick={() => setContactOpen(true)}><Phone size={15} aria-hidden="true" />Contact front desk</Button>
         </div>
       )}
-      {staff && r.hotel?.room_id && r.hotel.room_status === 'needs_preparation' && (
+      {staff && r.hotel && assignedRoomId && r.hotel.room_status === 'needs_preparation' && (
         <section className="print:hidden mb-5 flex flex-wrap items-center justify-between gap-3 border border-gold/40 bg-white p-4">
           <div><strong className="block text-sm text-navy">Room {r.hotel.room_number} · {label(r.hotel.housekeeping_status ?? 'unknown')}</strong><span className="text-xs text-muted">Move the room through cleaning, then inspect it before release.</span></div>
           {(['dirty', 'cleaning', 'clean'] as const).includes(r.hotel.housekeeping_status as 'dirty' | 'cleaning' | 'clean') && <Button disabled={busy} onClick={() => {
             const next = r.hotel!.housekeeping_status === 'dirty' ? 'cleaning' : r.hotel!.housekeeping_status === 'cleaning' ? 'clean' : 'inspected';
             const title = next === 'cleaning' ? 'Cleaning started.' : next === 'clean' ? 'Room marked clean.' : 'Room inspected and released.';
-            if (r.hotel!.room_id) void mutate(`/hotel/rooms/${r.hotel!.room_id}/housekeeping`, 'PATCH', { housekeeping_status: next }, title);
+            if (assignedRoomId) void mutate(`/hotel/rooms/${assignedRoomId}/housekeeping`, 'PATCH', { housekeeping_status: next }, title);
           }}>{r.hotel.housekeeping_status === 'dirty' ? 'Start cleaning' : r.hotel.housekeeping_status === 'cleaning' ? 'Mark cleaned' : 'Inspect & release'}</Button>}
         </section>
       )}
       {staff && r.hotel && ['confirmed','checked_in'].includes(r.status) && (
         <section className="print:hidden mb-5 flex flex-wrap items-end gap-3 border border-gold/40 bg-white p-4">
-          <div className="min-w-[220px] flex-1">
-            <label className="mb-1 block text-xs font-semibold text-navy" htmlFor="room-assignment">Physical room assignment</label>
-            <select id="room-assignment" className="h-10 w-full rounded-md border border-border bg-white px-3 text-sm" value={assignmentRoomId || r.hotel.room_id || ''} onChange={(e)=>setAssignmentRoomId(e.target.value)}>
-              <option value="">Choose a room…</option>
-              {roomsQuery.data?.rooms.filter((room)=>room.room_type_id===r.hotel!.room_type_id&&room.capacity>=r.hotel!.guest_count&&room.status==='available'&&['clean','inspected'].includes(room.housekeeping_status??'')).map((room)=><option key={room.id} value={room.id}>{room.room_number} · {room.room_type}</option>)}
-            </select>
-          </div>
-          <Button disabled={busy||!(assignmentRoomId||r.hotel.room_id)} onClick={()=>void mutate(`/reservations/${id}/room-assignment`,'PATCH',{room_id:assignmentRoomId||r.hotel!.room_id,reason:'Assigned or changed by front desk'},'Room assignment saved.')}>Assign room</Button>
-          {!r.hotel.room_id&&<span className="text-xs text-danger">Assign a room before check-in.</span>}
+          {showRoomControl ? (
+            <>
+              <div className="min-w-[220px] flex-1">
+                <label className="mb-1 block text-xs font-semibold text-navy" htmlFor="room-assignment">{assignedRoom ? 'Move to an equivalent room' : 'Physical room assignment'}</label>
+                <select id="room-assignment" className="h-10 w-full rounded-md border border-border bg-white px-3 text-sm" value={assignmentRoomId || (assignedRoomBlocked ? '' : assignedRoomId ?? '')} onChange={(e)=>setAssignmentRoomId(e.target.value)}>
+                  <option value="">{assignedRoom ? 'Choose another room…' : 'Choose a room…'}</option>
+                  {roomsQuery.data?.rooms.filter((room)=>room.room_type_id===r.hotel!.room_type_id&&room.capacity>=r.hotel!.guest_count&&room.status==='available'&&['clean','inspected'].includes(room.housekeeping_status??'')&&room.available!==false).map((room)=><option key={room.id} value={room.id}>{room.room_number} · {room.room_type}</option>)}
+                </select>
+              </div>
+              <Button disabled={busy||!assignmentRoomId} onClick={()=>void mutate(`/reservations/${id}/room-assignment`,'PATCH',{room_id:assignmentRoomId,reason:'Assigned or changed by front desk'},'Room assignment saved.')}>{assignedRoom ? 'Change room' : 'Assign room'}</Button>
+              {assignedRoom && <span className="text-xs text-muted">Room {r.hotel.room_number} is {label(String(assignedRoomStatus))} — move the guest to an equivalent room.</span>}
+              {!assignedRoom && <span className="text-xs text-danger">Assign a room before check-in.</span>}
+            </>
+          ) : (
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <span className="block text-xs font-semibold uppercase tracking-[0.08em] text-gold">Assigned room</span>
+                <strong className="mt-1 block text-sm text-navy">Room {r.hotel.room_number} · {r.hotel.room_type}</strong>
+                <span className="mt-0.5 block text-xs text-muted">{r.status === 'checked_in' ? 'Occupied by this guest — no re-assignment needed.' : r.hotel.room_id ? 'Booked by the guest and ready — no re-assignment needed.' : 'Held for this stay and ready — no re-assignment needed.'}</span>
+              </div>
+            </div>
+          )}
         </section>
       )}
-      {r.hotel && r.status==='checked_in' && hotelSettingsQuery.data && Number(hotelSettingsQuery.data.settings.max_late_checkout_hours)>0 && (
+      {r.hotel && r.status==='checked_in' && hotelSettingsQuery.data && Number(hotelSettingsQuery.data.settings.max_late_checkout_hours)>0 && (lateFeeRate>0 || Boolean(activeLateCheckout)) && (
         <section className="print:hidden mb-5 flex flex-wrap items-center justify-between gap-3 border border-border bg-white p-4">
           <div>
             <strong className="block text-sm text-navy">Late checkout</strong>
@@ -644,7 +671,7 @@ export function ReservationDetail() {
                   </div>
                 ))}
                 {query.data.refund_tickets.map((ticket) => <article key={ticket.id} className="rounded-lg border border-gold/30 bg-cream/50 p-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2"><div><strong className="block">Refund ticket {ticket.ticket_reference}</strong><small>Requested {timestamp(ticket.requested_at)} · {money(ticket.requested_amount)}</small></div><Badge status={ticket.status} /></div>
+                  <div className="flex flex-wrap items-start justify-between gap-2"><div><strong className="block">Refund ticket {ticket.ticket_reference}</strong><small>Requested {timestamp(ticket.requested_at)} · {money(ticket.requested_amount)}</small></div><Badge status={ticket.status} text={ticket.status==='requested'?'Refund pending':ticket.status==='processing'?'Refund processing':ticket.status==='completed'?'Refunded':undefined} /></div>
                   <p className="mb-1 mt-2 text-xs text-muted">{ticket.refund_reason}</p>
                   <p className="m-0 text-xs text-muted">Return through the original payment method: {ticket.allocations.map((allocation) => { const source = payments.find((payment) => payment.id === allocation.payment_id); return `${money(allocation.amount)} ${source ? label(source.payment_method) : 'payment'}`; }).join(' · ')}</p>
                   {ticket.status !== 'completed' && ticket.status !== 'declined' && <p className="m-0 text-xs text-muted">Reception will record the return reference when the money is sent. Bank credit times vary.</p>}
@@ -722,12 +749,12 @@ export function ReservationDetail() {
           <p className="text-muted">{refundForm.mode==='completed'?'Confirm that the funds have been sent through the original payment channel.':refundForm.mode==='request'?'This creates a ticket for staff to review.':'The guest will see the decision.'}</p>
           <ErrorBox message={error}/><Button disabled={busy}>Confirm {refundForm.mode==='request'?'request':refundForm.mode==='completed'?'return':'decision'}</Button>
         </form></Modal>}
-      {overdueConfirm && <Modal title="Confirm overdue checkout charge" onClose={()=>{if(!busy)setOverdueConfirm(false);}}>
+      {overdueConfirm && <Modal title="Apply late-checkout fee" onClose={()=>{if(!busy)setOverdueConfirm(false);}}>
         <div className="space-y-4 text-sm text-navy">
           <p className="m-0">{r.contact_name} · {r.reservation_reference}</p>
-          <p className="m-0 rounded-lg bg-surface p-3">{overdueHours} billable hour{overdueHours===1?'':'s'} at {money(hotelSettingsQuery.data?.settings.late_checkout_hourly_rate ?? 0)} per hour, plus applicable tax and service charge. The system calculates the final amount when you confirm.</p>
-          <p className="m-0 text-xs text-muted">The balance must be paid before checkout. The guest will be notified.</p>
-          <div className="flex justify-end gap-2"><Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>setOverdueConfirm(false)}>Back</Button><Button type="button" size="sm" disabled={busy} onClick={async()=>{await mutate(`/reservations/${id}/overdue-charge`,'POST',{},'Overdue charge recorded. Collect payment before checkout.');setOverdueConfirm(false);}}>Confirm charge</Button></div>
+          <p className="m-0 rounded-lg bg-surface p-3">{overdueHours} billable hour{overdueHours===1?'':'s'} at {money(lateFeeRate)} per hour, plus applicable tax and service charge. The system calculates the final amount when you confirm.</p>
+          <p className="m-0 text-xs text-muted">This fee is optional — close this dialog to check out without it. Any balance must be collected before checkout, and the guest will be notified.</p>
+          <div className="flex justify-end gap-2"><Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>setOverdueConfirm(false)}>Not now</Button><Button type="button" size="sm" disabled={busy} onClick={async()=>{await mutate(`/reservations/${id}/overdue-charge`,'POST',{},'Late-checkout fee applied to the bill.');setOverdueConfirm(false);}}>Apply fee</Button></div>
         </div>
       </Modal>}
       {action && (

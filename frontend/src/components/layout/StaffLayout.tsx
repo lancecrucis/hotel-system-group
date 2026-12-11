@@ -45,19 +45,17 @@ function navFor(role: string): NavSection[] {
         label: 'Front desk',
         items: [
           { to: '/overview', label: 'Dashboard', icon: LayoutDashboard, end: true },
-          { to: '/overview/all-rooms', label: 'All room operations', icon: Layers3 },
-          { to: '/overview/arrivals', label: 'Arrivals', icon: CalendarCheck2, count: 'arrivals' },
-          { to: '/overview/occupied', label: 'Occupied rooms', icon: Users },
-          { to: '/overview/departures', label: 'Departures', icon: Clock3, count: 'departures' },
-          { to: '/overview/needs-cleaning', label: 'Room cleanup', icon: Brush, count: 'needs_cleaning' },
+          { to: '/overview/all-reservations', label: 'All reservations', icon: ClipboardList, count: 'hotel_pending' },
+          { to: '/overview/all-rooms', label: 'Room operations', icon: Layers3 },
+          { to: '/overview/arrivals', label: 'Booked today', icon: CalendarCheck2, count: 'arrivals' },
+          { to: '/overview/occupied', label: 'Occupied', icon: Users },
+          { to: '/overview/departures', label: 'Departing today', icon: Clock3, count: 'departures' },
+          { to: '/overview/needs-cleaning', label: 'Cleaning', icon: Brush, count: 'needs_cleaning' },
         ],
       },
       {
         label: 'Reservations',
-        items: [
-          { to: '/reservations', label: 'All reservations', icon: ClipboardList, count: 'hotel_pending' },
-          { to: '/walk-in', label: 'New walk-in', icon: BedDouble },
-        ],
+        items: [{ to: '/walk-in', label: 'New walk-in', icon: BedDouble }],
       },
       {
         label: 'Desk records',

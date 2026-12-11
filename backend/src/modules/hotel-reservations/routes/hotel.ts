@@ -103,10 +103,10 @@ hotelRouter.get(
       ),
       pool.query(
         `SELECT rm.id,rm.room_number,rm.room_type,rm.housekeeping_status,
-                recent.contact_name,recent.reservation_reference,recent.checked_out_at
+                recent.reservation_id,recent.contact_name,recent.reservation_reference,recent.checked_out_at
          FROM rooms rm
          LEFT JOIN LATERAL (
-           SELECT r.contact_name,r.reservation_reference,h.checked_out_at
+           SELECT r.id AS reservation_id,r.contact_name,r.reservation_reference,h.checked_out_at
            FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id
            WHERE h.room_id=rm.id AND r.status='checked_out'
            ORDER BY h.checked_out_at DESC NULLS LAST,r.updated_at DESC LIMIT 1
@@ -135,6 +135,11 @@ hotelRouter.get(
         `${reservationSelect} JOIN hotel_reservations h ON h.reservation_id=r.id
          WHERE r.reservation_type='hotel' AND r.status='confirmed' AND h.room_id IS NULL
            AND h.check_in BETWEEN CURRENT_DATE AND CURRENT_DATE+7
+           -- Only stays whose held room cannot take them need a desk decision; a ready held
+           -- room is confirmed automatically at check-in.
+           AND (h.inventory_room_id IS NULL
+             OR NOT EXISTS (SELECT 1 FROM rooms rm WHERE rm.id=h.inventory_room_id
+               AND rm.status='available' AND rm.housekeeping_status IN ('clean','inspected')))
          ORDER BY h.check_in,r.created_at`,
       ),
       pool.query(`SELECT m.id,m.issue,m.status,m.opened_at,rm.id AS room_id,rm.room_number,rm.room_type
@@ -242,6 +247,9 @@ hotelRouter.get(
         guests: z.coerce.number().int().min(1).max(6).default(1),
         room_type: z.string().max(80).default(''),
         include_unavailable: z.coerce.boolean().default(false),
+        // Lets a stay's own hold drop out of the availability answer, so the desk can tell a
+        // free room from one another guest already occupies.
+        reservation_id: uuid.optional(),
         benefit_kind: z.enum(['senior']).optional(),
       })
       .parse(req.query);
@@ -291,15 +299,15 @@ hotelRouter.get(
               WHEN EXISTS (SELECT 1 FROM room_maintenance m WHERE m.room_id=rm.id AND m.status<>'resolved'
                 AND m.starts_on<=CURRENT_DATE AND (m.ends_on IS NULL OR m.ends_on>CURRENT_DATE)) THEN 'maintenance'
               WHEN rm.housekeeping_status NOT IN ('clean','inspected') THEN 'needs_preparation'
-             WHEN EXISTS (SELECT 1 FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id WHERE h.room_id=rm.id AND r.status='checked_in') THEN 'occupied'
-             WHEN EXISTS (SELECT 1 FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id WHERE coalesce(h.room_id,h.inventory_room_id)=rm.id AND h.check_in<=CURRENT_DATE AND h.check_out>CURRENT_DATE AND (r.status='confirmed' OR (r.status='pending' AND r.hold_expires_at>now()))) THEN 'reserved'
+             WHEN EXISTS (SELECT 1 FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id WHERE h.room_id=rm.id AND r.status='checked_in' AND ($5::uuid IS NULL OR r.id<>$5)) THEN 'occupied'
+             WHEN EXISTS (SELECT 1 FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id WHERE coalesce(h.room_id,h.inventory_room_id)=rm.id AND h.check_in<=CURRENT_DATE AND h.check_out>CURRENT_DATE AND (r.status='confirmed' OR (r.status='pending' AND r.hold_expires_at>now())) AND ($5::uuid IS NULL OR r.id<>$5)) THEN 'reserved'
              ELSE 'available' END AS front_desk_status,
         COALESCE((SELECT json_agg(i ORDER BY i.display_order) FROM room_images i WHERE i.room_id=rm.id),'[]') AS images,
         COALESCE((SELECT round(avg(rr.rating)::numeric,1) FROM room_ratings rr WHERE rr.room_id=rm.id),0)::float AS rating,
         (SELECT count(*)::int FROM room_ratings rr WHERE rr.room_id=rm.id) AS rating_count
     FROM rooms rm JOIN room_types rt ON rt.id=rm.room_type_id WHERE ($1::boolean OR $2::boolean OR rm.status='available') AND rm.capacity>=$3
     AND ($4::text='' OR room_type=$4) ORDER BY price_per_night,room_number`,
-      [isHotelDesk(req.user?.role), filter.include_unavailable, filter.guests, filter.room_type],
+      [isHotelDesk(req.user?.role), filter.include_unavailable, filter.guests, filter.room_type, filter.reservation_id ?? null],
     );
     const settings = filter.check_in ? (await pool.query('SELECT * FROM hotel_settings WHERE id=1')).rows[0] : null;
     const rooms = [];
@@ -308,7 +316,7 @@ hotelRouter.get(
         room.status === 'available' && ['clean', 'inspected'].includes(room.housekeeping_status) &&
         (!filter.check_in
           ? room.front_desk_status === 'available'
-          : await roomAvailable(pool, room.id, filter.check_in, filter.check_out!));
+          : await roomAvailable(pool, room.id, filter.check_in, filter.check_out!, filter.reservation_id));
       if (available || filter.include_unavailable) {
         rooms.push({
           ...room,

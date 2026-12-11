@@ -13,6 +13,7 @@ import { ErrorBox, Loading, Empty } from '../../../components/ui/common';
 import { notify } from '../../../lib/toast';
 import { ReservationTable } from '../components/ReservationTable';
 import { HoldCountdown, ReportMaintenanceDialog, ReservationQuickPanel, StayRows } from '../components/FrontDeskActions';
+import { RoomStatusBoard } from '../components/RoomStatusBoard';
 import { SECTION_LABEL, PANEL } from '../../../lib/ui';
 import { dateLabel } from '../../../utils/format';
 import { api, send } from '../../../services/client';
@@ -90,11 +91,11 @@ type HotelQueueView = HotelQueue | 'all';
 const queueLabels: Record<HotelQueue, string> = {
   assignment_queue: 'Upcoming room assignments',
   holds: 'Unpaid holds',
-  arrivals: 'Arrivals',
-  occupied: 'In-house guests',
-  departures: 'Departures',
-  needs_cleaning: 'Room cleanup',
-  maintenance:'Maintenance work',
+  arrivals: 'Booked Today',
+  occupied: 'Occupied',
+  departures: 'Departing Today',
+  needs_cleaning: 'Cleaning',
+  maintenance: 'Maintenance work',
 };
 
 function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: HotelQueueView }) {
@@ -242,17 +243,21 @@ function HotelOperationsSection({ onDone, queue }: { onDone: () => void; queue: 
           ))}
         </div>
       )}
-      <div className={queue === 'all' ? 'grid gap-5' : ''}>
-        {visibleQueues.map((key) => (
-          <section key={key} className={`${PANEL} min-w-0`} aria-label={queueLabels[key]}>
-            <header className="flex items-center justify-between gap-3 border-b border-border-soft px-4 py-3 sm:px-5">
-              <h2 className="m-0 text-base font-semibold text-navy">{queueLabels[key]}</h2>
-              <span className={queue === 'all' ? 'text-sm font-semibold tabular-nums text-muted' : 'rounded-full bg-cream px-2.5 py-1 text-xs font-semibold text-gold'} aria-label={`${queueCounts[key]} items`}>{queueCounts[key]}</span>
-            </header>
-            <div className="overflow-x-auto p-4 sm:p-5">{queueContent(key)}</div>
-          </section>
-        ))}
-      </div>
+      {queue === 'all' ? (
+        <RoomStatusBoard data={data} loading={operations.loading} onDone={refresh} />
+      ) : (
+        <div className="grid gap-5">
+          {visibleQueues.map((key) => (
+            <section key={key} className={`${PANEL} min-w-0`} aria-label={queueLabels[key]}>
+              <header className="flex items-center justify-between gap-3 border-b border-border-soft px-4 py-3 sm:px-5">
+                <h2 className="m-0 text-base font-semibold text-navy">{queueLabels[key]}</h2>
+                <span className="rounded-full bg-cream px-2.5 py-1 text-xs font-semibold text-gold" aria-label={`${queueCounts[key]} items`}>{queueCounts[key]}</span>
+              </header>
+              <div className="overflow-x-auto p-4 sm:p-5">{queueContent(key)}</div>
+            </section>
+          ))}
+        </div>
+      )}
       {data?.today && <p className="m-0 text-right text-xs text-muted">Today · {dateLabel(data.today)}</p>}
       {maintenanceRoom && <ReportMaintenanceDialog room={maintenanceRoom} onClose={() => setMaintenanceRoom(null)} onDone={() => { setMaintenanceRoom(null); refresh(); }} />}
       {detailsId && <ReservationQuickPanel reservationId={detailsId} onClose={() => setDetailsId(null)} onChanged={refresh} />}
@@ -278,6 +283,18 @@ export function Dashboard() {
     stats.reload();
     bookings.reload();
   };
+  // Check-in, checkout, cancellation, refunds and housekeeping ping the sidebar counts;
+  // refresh the summary cards with them so the dashboard never shows stale numbers.
+  const reloadStats = stats.reload;
+  const reloadBookings = bookings.reload;
+  useEffect(() => {
+    const refresh = () => {
+      reloadStats();
+      reloadBookings();
+    };
+    window.addEventListener('staff-counts-updated', refresh);
+    return () => window.removeEventListener('staff-counts-updated', refresh);
+  }, [reloadStats, reloadBookings]);
 
   const s = stats.data?.summary;
   const list = bookings.data?.reservations ?? [];
@@ -306,14 +323,14 @@ export function Dashboard() {
 
   if (isHotel && roomPage) {
     const pageQueue: HotelQueueView = board === 'all-rooms' ? 'all' : hotelQueue;
-    const title = pageQueue === 'all' ? 'All room operations' : queueLabels[pageQueue];
+    const title = pageQueue === 'all' ? 'Room operations' : queueLabels[pageQueue];
     return (
       <div className="space-y-5">
         <header>
           <p className={SECTION_LABEL}>Hotel front desk</p>
           <h1 className="mb-2 mt-2 text-[32px] font-semibold leading-tight tracking-tight text-navy max-[650px]:text-[26px]">{title}</h1>
           <p className="m-0 max-w-[560px] text-sm text-muted">
-            {pageQueue === 'all' ? 'See arrivals, in-house guests, departures, and rooms awaiting cleanup in one place.' : `Manage ${title.toLowerCase()} from this room operations page.`}
+            {pageQueue === 'all' ? 'Booked today, in-house guests, departures, and rooms awaiting cleanup in one board.' : `Manage ${title} from this room operations page.`}
           </p>
         </header>
         <HotelOperationsSection onDone={reload} queue={pageQueue} />
@@ -323,10 +340,10 @@ export function Dashboard() {
 
   if (role === 'hotel_staff') {
     const overview = [
-      { label: 'Arrivals today', value: s?.arrivals, to: '/overview/arrivals' },
-      { label: 'In-house guests', value: s?.in_house, to: '/overview/occupied' },
-      { label: 'Departures today', value: s?.departures, to: '/overview/departures' },
-      { label: 'Pending reservations', value: bookings.data ? pending.length : undefined, to: '/reservations' },
+      { label: 'Booked today', value: s?.arrivals, to: '/overview/arrivals' },
+      { label: 'Occupied', value: s?.in_house, to: '/overview/occupied' },
+      { label: 'Departing today', value: s?.departures, to: '/overview/departures' },
+      { label: 'Pending reservations', value: bookings.data ? pending.length : undefined, to: '/overview/all-reservations' },
     ];
 
     return (
@@ -350,14 +367,14 @@ export function Dashboard() {
           ))}
         </section>
 
-        <section aria-label="Today's arrivals">
+        <section aria-label="Booked today">
           <HotelOperationsSection onDone={reload} queue="arrivals" />
         </section>
 
         <Section
           eyebrow="Attention"
           title="Pending reservations"
-          action={<Button asChild size="sm" variant="outline"><Link to="/reservations">View all reservations</Link></Button>}
+          action={<Button asChild size="sm" variant="outline"><Link to="/overview/all-reservations">View all reservations</Link></Button>}
         >
           <div className={PANEL}>
             {bookings.loading && !bookings.data ? <Loading /> : pending.length === 0 ? (

@@ -92,6 +92,13 @@ trackingRouter.get(
   }),
 );
 
+/** One reservation's money state, shared by the list and count queries (aliases `r`). */
+const paymentStateSql = `CASE
+  WHEN (SELECT coalesce(sum(f.refund_amount),0) FROM refunds f JOIN payments p ON p.id=f.payment_id WHERE p.reservation_id=r.id) > 0 THEN 'refunded'
+  WHEN (SELECT coalesce(sum(p.amount),0) FROM payments p WHERE p.reservation_id=r.id) <= 0 THEN 'unpaid'
+  WHEN (SELECT coalesce(sum(p.amount),0) FROM payments p WHERE p.reservation_id=r.id) >= r.total_amount THEN 'paid'
+  ELSE 'partial' END`;
+
 trackingRouter.get(
   '/reservations',
   route(async (req, res) => {
@@ -99,10 +106,15 @@ trackingRouter.get(
     const filter = z
       .object({
         search: text(160).default(''),
+        guest: text(160).default(''),
+        reference: text(40).default(''),
+        date: z.string().refine((value) => value === '' || /^\d{4}-\d{2}-\d{2}$/.test(value), 'Use YYYY-MM-DD.').default(''),
+        room: text(20).default(''),
+        payment: z.enum(['all', 'unpaid', 'partial', 'paid', 'refunded']).default('all'),
         type: z.enum(['hotel', 'restaurant', 'all']).default('all'),
         status: text(40).default('all').refine((value) => value === 'all' || value.split(',').every((status) =>
           ['pending','confirmed','checked_in','checked_out','arrived','seated','completed','cancelled','expired','no_show'].includes(status))),
-        sort_status: z.enum(['default','expired','confirmed','checked_in','checked_out']).default('default'),
+        sort_status: z.enum(['default','expired','confirmed','checked_in','checked_out','arrival']).default('default'),
         page: z.coerce.number().int().min(1).default(1),
         page_size: z.coerce.number().int().min(1).max(200).default(100),
       })
@@ -115,12 +127,33 @@ trackingRouter.get(
           ? 'restaurant'
           : null;
     const type = deskType ?? filter.type;
-    const params = [req.user!.role === 'customer' ? req.user!.id : null, type, filter.status, filter.search];
-    const count = await pool.query(
-      `SELECT count(*)::int AS total FROM reservations r
-       WHERE ($1::uuid IS NULL OR r.user_id=$1) AND ($2='all' OR r.reservation_type=$2)
+    const params = [
+      req.user!.role === 'customer' ? req.user!.id : null,
+      type,
+      filter.status,
+      filter.search,
+      filter.guest,
+      filter.reference,
+      filter.date,
+      filter.room,
+      filter.payment,
+    ];
+    // Shared by the count and the page so the pager always matches the rows.
+    const scope = `($1::uuid IS NULL OR r.user_id=$1) AND ($2='all' OR r.reservation_type=$2)
        AND ($3='all' OR r.status=ANY(string_to_array($3,',')))
-       AND ($4='' OR r.reservation_reference ILIKE '%'||$4||'%' OR r.contact_name ILIKE '%'||$4||'%' OR r.contact_email ILIKE '%'||$4||'%' OR r.contact_phone ILIKE '%'||$4||'%')`,
+       AND ($4='' OR r.reservation_reference ILIKE '%'||$4||'%' OR r.contact_name ILIKE '%'||$4||'%' OR r.contact_email ILIKE '%'||$4||'%' OR r.contact_phone ILIKE '%'||$4||'%')
+       AND ($5='' OR r.contact_name ILIKE '%'||$5||'%' OR r.contact_email ILIKE '%'||$5||'%' OR r.contact_phone ILIKE '%'||$5||'%')
+       AND ($6='' OR r.reservation_reference ILIKE '%'||$6||'%')
+       AND ($7='' OR (r.reservation_type='hotel' AND EXISTS (
+             SELECT 1 FROM hotel_reservations h WHERE h.reservation_id=r.id AND h.check_in::text=$7))
+           OR (r.reservation_type='restaurant' AND EXISTS (
+             SELECT 1 FROM restaurant_reservations d WHERE d.reservation_id=r.id AND d.reservation_date::text=$7)))
+       AND ($8='' OR (r.reservation_type='hotel' AND EXISTS (
+             SELECT 1 FROM hotel_reservations h JOIN rooms rm ON rm.id=h.room_id
+             WHERE h.reservation_id=r.id AND rm.room_number ILIKE '%'||$8||'%')))
+       AND ($9='all' OR (${paymentStateSql}) = $9)`;
+    const count = await pool.query(
+      `SELECT count(*)::int AS total FROM reservations r WHERE ${scope}`,
       params,
     );
     const summary = await pool.query(
@@ -133,13 +166,13 @@ trackingRouter.get(
        FROM reservations WHERE ($1::uuid IS NULL OR user_id=$1) AND ($2='all' OR reservation_type=$2)`,
       [req.user!.role === 'customer' ? req.user!.id : null, type],
     );
+    const sort = req.user!.role === 'customer' ? 'default' : filter.sort_status;
     const result = await pool.query(
-      `${reservationSelect} WHERE ($1::uuid IS NULL OR r.user_id=$1)
-    AND ($2='all' OR r.reservation_type=$2) AND ($3='all' OR r.status=ANY(string_to_array($3,',')))
-    AND ($4='' OR r.reservation_reference ILIKE '%'||$4||'%' OR r.contact_name ILIKE '%'||$4||'%' OR r.contact_email ILIKE '%'||$4||'%' OR r.contact_phone ILIKE '%'||$4||'%')
-    ORDER BY CASE WHEN $7 <> 'default' AND r.status = $7 THEN 0 ELSE 1 END,
-      r.created_at DESC,r.id DESC LIMIT $5 OFFSET $6`,
-      [...params, filter.page_size, (filter.page - 1) * filter.page_size, req.user!.role === 'customer' ? 'default' : filter.sort_status],
+      `${reservationSelect} WHERE ${scope}
+    ORDER BY CASE WHEN $10 NOT IN ('default','arrival') AND r.status = $10 THEN 0 ELSE 1 END,
+      CASE WHEN $10='arrival' THEN (SELECT h.check_in FROM hotel_reservations h WHERE h.reservation_id=r.id) END ASC NULLS LAST,
+      r.created_at DESC,r.id DESC LIMIT $11 OFFSET $12`,
+      [...params, sort, filter.page_size, (filter.page - 1) * filter.page_size],
     );
     res.json({ reservations: result.rows, total: count.rows[0].total, page: filter.page, page_size: filter.page_size, summary: summary.rows[0] });
   }),
@@ -433,12 +466,9 @@ trackingRouter.patch(
       if (req.user!.role === 'customer' && visit.day < current.day)
         throw new HttpError(400, 'Please contact reception to change a past reservation.');
       if (data.status === 'checked_out') {
-        const overdue = await c.query(`SELECT timezone('Asia/Manila',now()) > greatest(h.check_out+s.check_out_time,coalesce((SELECT timezone('Asia/Manila',max(approved_until)) FROM late_checkout_requests WHERE reservation_id=h.reservation_id AND status='approved'),h.check_out+s.check_out_time)) AS overdue
-          FROM hotel_reservations h CROSS JOIN hotel_settings s WHERE h.reservation_id=$1`,[id]);
-        if (r.reservation_type === 'hotel' && overdue.rows[0]?.overdue) {
-          const charged = await c.query("SELECT 1 FROM reservation_status_history WHERE reservation_id=$1 AND new_status='overdue_charge' LIMIT 1",[id]);
-          if (!charged.rowCount) throw new HttpError(409,'Record the overdue checkout charge before checking out.');
-        }
+        // Being past the checkout time never blocks checkout. The overdue fee is optional:
+        // staff apply it themselves through POST /reservations/:id/overdue-charge, and only
+        // when the hotel has an hourly late-checkout rate configured.
         const balance = await c.query(
           `SELECT r.total_amount-coalesce((SELECT sum(amount) FROM payments WHERE reservation_id=r.id),0)+coalesce((SELECT sum(f.refund_amount) FROM refunds f JOIN payments p ON p.id=f.payment_id WHERE p.reservation_id=r.id),0) AS due FROM reservations r WHERE r.id=$1`,
           [id],
@@ -468,9 +498,24 @@ trackingRouter.patch(
         if(Number(captured.rows[0].paid)<Number(r.deposit_amount)) throw new HttpError(409,'A deposit or full payment is required before confirming the room.');
       }
       if (data.status === 'checked_in') {
-        const assigned = (await c.query('SELECT room_id,check_in::text AS check_in FROM hotel_reservations WHERE reservation_id=$1 FOR UPDATE', [id])).rows[0];
-        const roomId = assigned.room_id;
-        if (!roomId) throw new HttpError(409,'Assign a physical room before check-in.');
+        const assigned = (await c.query('SELECT room_id,inventory_room_id,check_in::text AS check_in FROM hotel_reservations WHERE reservation_id=$1 FOR UPDATE', [id])).rows[0];
+        let roomId = assigned.room_id as string | null;
+        if (!roomId && assigned.inventory_room_id) {
+          // Every booking already holds a specific room (inventory_room_id). Promote it to the
+          // assigned room when it can take the guest, so check-in never asks the desk to assign
+          // a room the booking owns. A held room that is dirty, in maintenance, or out of
+          // service stays unassigned and the desk picks an equivalent room instead.
+          const held = (await c.query('SELECT status,housekeeping_status FROM rooms WHERE id=$1 FOR UPDATE', [assigned.inventory_room_id])).rows[0];
+          if (held && held.status === 'available' && ['clean', 'inspected'].includes(held.housekeeping_status)) {
+            await c.query('UPDATE hotel_reservations SET room_id=$2 WHERE reservation_id=$1', [id, assigned.inventory_room_id]);
+            await c.query('INSERT INTO hotel_room_assignments(reservation_id,room_id,assigned_by,reason) VALUES($1,$2,$3,$4)',
+              [id, assigned.inventory_room_id, req.user!.id, 'Held room confirmed at check-in']);
+            roomId = assigned.inventory_room_id;
+          }
+        }
+        if (!roomId) throw new HttpError(409, assigned.inventory_room_id
+          ? 'The held room is not ready. Assign another clean room or finish housekeeping first.'
+          : 'Assign a physical room before check-in.');
         const room = (await c.query('SELECT status,housekeeping_status FROM rooms WHERE id=$1 FOR UPDATE',[roomId])).rows[0];
         if (room.status!=='available'||!['clean','inspected'].includes(room.housekeeping_status))
           throw new HttpError(409,'The assigned room is not ready. Assign another clean room or finish housekeeping first.');

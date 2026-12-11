@@ -6,7 +6,7 @@ import { api, send } from '../../../services/client';
 import type { Reservation } from '../../../types/models';
 import { ErrorBox, Modal } from '../../../components/ui/common';
 import { notify } from '../../../lib/toast';
-import { label } from '../../../utils/format';
+import { label, day, dateLabel } from '../../../utils/format';
 import { actionLabels, primaryAction } from '../lib/actions';
 
 export function QuickStatusAction({
@@ -25,6 +25,9 @@ export function QuickStatusAction({
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Check-in only opens on the arrival date; future bookings stay listed but can't be actioned early.
+  const beforeArrival = action === 'checked_in' && reservation.reservation_type === 'hotel'
+    && Boolean(reservation.hotel && reservation.hotel.check_in > day());
   if (!action) return null;
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -51,8 +54,8 @@ export function QuickStatusAction({
         type="button"
         size="sm"
         className={className}
-        disabled={busy || (action==='checked_in' && reservation.reservation_type==='hotel' && !reservation.hotel?.room_id) || (action==='completed' && (reservation.dining_check_status!=='paid' || Number(reservation.total_amount)>Number(reservation.paid_amount)-Number(reservation.refunded_amount)))}
-        title={action==='completed' && reservation.dining_check_status!=='paid' ? 'Settle the dining check before completing the visit.' : undefined}
+        disabled={busy || beforeArrival || (action==='checked_in' && reservation.reservation_type==='hotel' && !reservation.hotel?.room_id) || (action==='completed' && (reservation.dining_check_status!=='paid' || Number(reservation.total_amount)>Number(reservation.paid_amount)-Number(reservation.refunded_amount)))}
+        title={beforeArrival && reservation.hotel ? `Check-in opens on ${dateLabel(reservation.hotel.check_in)}.` : action==='completed' && reservation.dining_check_status!=='paid' ? 'Settle the dining check before completing the visit.' : undefined}
         onClick={() => {
           setError('');
           setOpen(true);
