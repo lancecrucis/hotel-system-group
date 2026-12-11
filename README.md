@@ -191,6 +191,7 @@ Use these only on your own machine with the demo data.
 **Payments**
 
 - Hotel booking deposits can be paid using the enabled Xendit payment channels. Staff can record cash, bank-transfer, or external-card collections against an outstanding balance.
+- At checkout, staff can also collect the outstanding balance (including any overdue fee) with a Xendit dynamic QR Ph code shown in the checkout modal. The payment is recorded only after the backend re-checks the payment request with Xendit; Xendit's Payments API webhooks (`payment.capture`, `payment.failure`, `payment_request.expiry`) go to the same `/api/payments/webhook` URL and callback token. Expired QR codes are cancelled at Xendit before a new one is issued. With a test key (`xnd_development_…`) the modal offers "Simulate payment".
 - Refunds are processed outside this app. A refund ticket reserves the amount against prior payments; staff must record the external return reference before it becomes a completed refund.
 - Printable booking statements, payment records, and refund records are internal supplementary records, not BIR tax invoices. The property must issue its authorized invoice separately.
 - Dining checks are non-itemized internal statements. Staff enter the subtotal; ordinary tax and service fees come from restaurant settings. This is not a menu, kitchen, or point-of-sale system.

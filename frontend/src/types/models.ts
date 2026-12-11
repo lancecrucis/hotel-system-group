@@ -123,6 +123,8 @@ export interface Reservation {
     room_status: string;
     housekeeping_status: 'clean' | 'inspected' | 'dirty' | 'cleaning' | 'out_of_order' | null;
     cancellation_cutoff?: string;
+    /** Expected check-in time (HH:MM, Manila) quoted for this stay. */
+    arrival_time?: string | null;
     check_in: string;
     check_out: string;
     guest_count: number;

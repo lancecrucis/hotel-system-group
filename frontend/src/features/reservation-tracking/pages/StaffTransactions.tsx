@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Undo2 } from 'lucide-react';
 import { useQuery } from '../../../hooks/useQuery';
@@ -41,18 +41,22 @@ interface RefundTicketRow {
 function StaffRefunds() {
   const query = useQuery<{ refund_tickets: RefundTicketRow[] }>('/refund-tickets');
   const [search, setSearch] = useState('');
+  // Admin desk links open one desk's refunds (?type=hotel|restaurant); staff are already scoped by the server.
+  const [searchParams] = useSearchParams();
+  const typeParam = searchParams.get('type');
+  const deskType = typeParam === 'hotel' || typeParam === 'restaurant' ? typeParam : null;
   const tickets = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    return (query.data?.refund_tickets ?? []).filter(ticket => !needle ||
+    return (query.data?.refund_tickets ?? []).filter(ticket => !deskType || ticket.reservation_type === deskType).filter(ticket => !needle ||
       [ticket.ticket_reference, ticket.reservation_reference, ticket.contact_name, ticket.status]
         .join(' ').toLowerCase().includes(needle));
-  }, [query.data, search]);
+  }, [query.data, search, deskType]);
   const open = tickets.filter(ticket => ticket.status === 'requested' || ticket.status === 'processing');
   const completed = tickets.filter(ticket => ticket.status === 'completed');
 
   return <div className="space-y-6">
     <header className="flex flex-wrap items-end justify-between gap-5">
-      <div><h1 className="mb-2 mt-0 text-[32px] font-semibold tracking-tight text-navy">Refunds</h1>
+      <div><h1 className="mb-2 mt-0 text-[32px] font-semibold tracking-tight text-navy">{deskType === 'hotel' ? 'Hotel refunds' : deskType === 'restaurant' ? 'Restaurant refunds' : 'Refunds'}</h1>
         <p className="m-0 max-w-[570px] text-sm text-muted">Cancellation refund requests appear here as soon as they are created. Send the money through the payment provider or bank, then record the return on the reservation.</p></div>
       <label className="flex w-full flex-col gap-1.5 text-sm font-medium text-muted sm:max-w-[300px]">Search refunds
         <input className="min-h-11 w-full rounded-lg border border-border bg-white px-3 text-sm text-navy focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15" placeholder="Ticket, reservation, or guest" value={search} onChange={e=>setSearch(e.target.value)} />

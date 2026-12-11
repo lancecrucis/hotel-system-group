@@ -5,6 +5,7 @@ import { requireUser, requireAdmin } from '../../../middleware/auth.js';
 import { route, HttpError } from '../../../shared/utils/http.js';
 import { transaction } from '../../../shared/utils/transaction.js';
 import { php, sendPdf } from '../../reports/pdf.js';
+import { expireHolds } from '../../reservation-tracking/repositories/reservations.js';
 
 export const adminRouter = Router();
 adminRouter.use(requireUser, requireAdmin);
@@ -58,6 +59,66 @@ adminRouter.patch('/complaints/:id', route(async (req, res) => {
   });
   res.json({ ticket });
 }));
+
+/**
+ * Desk snapshot for the admin dashboard, split into hotel front desk and restaurant desk.
+ * Each count uses the same filter as the staff page it links to (and the sidebar badges in
+ * /staff/nav-counts), so a number on the dashboard always matches the list behind it.
+ * Dates and times are Asia/Manila (the pool's session time zone).
+ */
+adminRouter.get(
+  '/desk-overview',
+  route(async (_req, res) => {
+    await expireHolds();
+    const result = await pool.query(`SELECT
+      (SELECT count(*) FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id
+        WHERE r.reservation_type='hotel' AND r.status='confirmed' AND h.check_in=CURRENT_DATE)::int AS booked_today,
+      (SELECT count(*) FROM reservations WHERE reservation_type='hotel' AND status='checked_in')::int AS occupied,
+      (SELECT count(*) FROM rooms WHERE status NOT IN ('inactive'))::int AS room_total,
+      (SELECT count(*) FROM hotel_reservations h JOIN reservations r ON r.id=h.reservation_id
+        WHERE r.reservation_type='hotel' AND r.status='checked_in' AND h.check_out<=CURRENT_DATE)::int AS departures,
+      (SELECT count(*) FROM rooms WHERE status='needs_preparation')::int AS needs_cleaning,
+      (SELECT count(*) FROM refund_tickets t JOIN reservations r ON r.id=t.reservation_id
+        WHERE r.reservation_type='hotel' AND t.status IN ('requested','processing'))::int AS hotel_refunds,
+      (SELECT count(*) FROM restaurant_reservations d JOIN reservations r ON r.id=d.reservation_id
+        WHERE r.reservation_type='restaurant' AND r.status='confirmed' AND d.reservation_date=CURRENT_DATE)::int AS expected_today,
+      (SELECT coalesce(sum(d.guest_count),0) FROM restaurant_reservations d JOIN reservations r ON r.id=d.reservation_id
+        WHERE r.reservation_type='restaurant' AND r.status='confirmed' AND d.reservation_date=CURRENT_DATE)::int AS expected_covers,
+      (SELECT count(*) FROM restaurant_reservations d JOIN reservations r ON r.id=d.reservation_id
+        WHERE r.reservation_type='restaurant' AND r.status='confirmed'
+          AND (d.reservation_date+d.start_time) >= timezone('Asia/Manila',now())
+          AND (d.reservation_date+d.start_time) <= timezone('Asia/Manila',now())+interval '1 hour')::int AS next_hour,
+      (SELECT count(*) FROM reservations WHERE reservation_type='restaurant' AND status='arrived')::int AS waiting,
+      (SELECT count(*) FROM reservations WHERE reservation_type='restaurant' AND status='seated')::int AS seated,
+      (SELECT count(*) FROM reservations r WHERE r.reservation_type='restaurant' AND r.status='seated'
+        AND coalesce((SELECT i.status FROM invoices i WHERE i.reservation_id=r.id),'none')<>'paid')::int AS payments_due,
+      (SELECT count(*) FROM refund_tickets t JOIN reservations r ON r.id=t.reservation_id
+        WHERE r.reservation_type='restaurant' AND t.status IN ('requested','processing'))::int AS restaurant_refunds,
+      CURRENT_DATE::text AS today`);
+    const row = result.rows[0];
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      today: row.today,
+      hotel: {
+        booked_today: row.booked_today,
+        occupied: row.occupied,
+        room_total: row.room_total,
+        departures: row.departures,
+        needs_cleaning: row.needs_cleaning,
+        refunds: row.hotel_refunds,
+      },
+      restaurant: {
+        expected_today: row.expected_today,
+        expected_covers: row.expected_covers,
+        next_hour: row.next_hour,
+        waiting: row.waiting,
+        seated: row.seated,
+        payments_due: row.payments_due,
+        refunds: row.restaurant_refunds,
+      },
+    });
+  }),
+);
 
 /** Business overview for the admin dashboard (not desk operations). */
 adminRouter.get(

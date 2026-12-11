@@ -46,6 +46,8 @@ export function NotificationBell() {
     socket.on('staff:counts-changed', staffCountsChanged);
     // Room availability calendars refetch on this.
     socket.on('hotel:availability-changed', () => window.dispatchEvent(new Event('hotel-availability-updated')));
+    // Checkout QR Ph status changed (staff only): the open checkout modal re-fetches its QR state.
+    socket.on('checkout-qr:updated', (detail: { reservation_id: string }) => window.dispatchEvent(new CustomEvent('checkout-qr-updated', { detail })));
     socket.on('notification:new', (notice: Notice) => {
       reload();
       if (seen.has(notice.id)) return;

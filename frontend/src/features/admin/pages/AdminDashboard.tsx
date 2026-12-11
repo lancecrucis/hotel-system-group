@@ -1,5 +1,6 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ConciergeBell, UtensilsCrossed } from 'lucide-react';
 import {
   CartesianGrid,
   Cell,
@@ -16,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { useQuery } from '../../../hooks/useQuery';
 import { Empty, ErrorBox, Loading } from '../../../components/ui/common';
 import { PANEL, SECTION_LABEL } from '../../../lib/ui';
-import { money } from '../../../utils/format';
+import { dateLabel, money } from '../../../utils/format';
 
 interface AdminStats {
   summary: Record<string, number | string>;
@@ -25,6 +26,47 @@ interface AdminStats {
   rooms: Array<{ status: string; count: number }>;
   tables: { total: number; active: number };
   staff: Array<{ role: string; count: number }>;
+}
+
+interface DeskOverview {
+  today: string;
+  hotel: { booked_today: number; occupied: number; room_total: number; departures: number; needs_cleaning: number; refunds: number };
+  restaurant: { expected_today: number; expected_covers: number; next_hour: number; waiting: number; seated: number; payments_due: number; refunds: number };
+}
+
+type DeskMetricItem = { label: string; value: number; to: string; detail?: string; attention?: boolean };
+
+/** One desk's live numbers; every tile opens the staff page that lists those records. */
+function DeskSection({ id, eyebrow, title, icon: Icon, to, action, items }: {
+  id: string;
+  eyebrow: string;
+  title: string;
+  icon: typeof ConciergeBell;
+  to: string;
+  action: string;
+  items: DeskMetricItem[];
+}) {
+  return <section className={PANEL} aria-labelledby={id}>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-soft px-5 py-4">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-cream text-gold"><Icon size={19} aria-hidden="true" /></span>
+        <div className="min-w-0">
+          <p className={SECTION_LABEL}>{eyebrow}</p>
+          <h2 id={id} className="text-lg font-semibold text-navy">{title}</h2>
+        </div>
+      </div>
+      <Button asChild size="sm" variant="outline"><Link to={to}>{action} <ArrowRight size={15} aria-hidden="true" /></Link></Button>
+    </div>
+    <ul className={`m-0 grid list-none grid-cols-2 gap-px overflow-hidden rounded-b-xl bg-border-soft p-0 ${items.length > 5 ? 'lg:grid-cols-3' : 'lg:grid-cols-5'}`}>
+      {items.map((item) => <li key={item.label} className="min-w-0 bg-white max-lg:odd:last:col-span-2">
+        <Link to={item.to} className="block h-full px-5 py-4 no-underline transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-navy">
+          <span className="block text-xs font-medium text-muted">{item.label}</span>
+          <strong className={`mt-2 block text-2xl font-semibold tabular-nums ${item.attention && item.value > 0 ? 'text-danger' : 'text-navy'}`}>{item.value}</strong>
+          {item.detail && <span className="mt-1 block text-xs text-muted">{item.detail}</span>}
+        </Link>
+      </li>)}
+    </ul>
+  </section>;
 }
 
 const compactMoney = (value: number) => `₱${new Intl.NumberFormat('en-PH', { notation: 'compact', maximumFractionDigits: 1 }).format(value)}`;
@@ -39,6 +81,15 @@ function Metric({ label, value, detail }: { label: string; value: string | numbe
 
 export function AdminDashboard() {
   const stats = useQuery<AdminStats>('/admin/stats', 30000);
+  const desks = useQuery<DeskOverview>('/admin/desk-overview', 30000);
+  // Desk changes (check-ins, seating, refunds, cleaning) ping staff sockets; refresh with them.
+  const reloadDesks = desks.reload;
+  useEffect(() => {
+    window.addEventListener('staff-counts-updated', reloadDesks);
+    return () => window.removeEventListener('staff-counts-updated', reloadDesks);
+  }, [reloadDesks]);
+  const hotel = desks.data?.hotel;
+  const restaurant = desks.data?.restaurant;
   const data = stats.data;
   const summary = data?.summary;
   const rooms = data?.rooms ?? [];
@@ -57,8 +108,32 @@ export function AdminDashboard() {
         <h1 className="mt-1 text-[32px] font-semibold tracking-tight text-navy max-[650px]:text-[26px]">Business dashboard</h1>
         <p className="mt-2 text-sm text-muted">A quick view of bookings, collections, and capacity.</p>
       </div>
-      <Button asChild variant="outline" size="sm"><Link to="/admin/reports">View reports <ArrowRight size={15} aria-hidden="true" /></Link></Button>
+      <nav className="flex flex-wrap gap-2" aria-label="Operations desks">
+        <Button asChild size="sm"><Link to="/overview?desk=hotel"><ConciergeBell size={15} aria-hidden="true" /> Hotel Front Desk</Link></Button>
+        <Button asChild size="sm"><Link to="/overview?desk=restaurant"><UtensilsCrossed size={15} aria-hidden="true" /> Restaurant Desk</Link></Button>
+        <Button asChild variant="outline" size="sm"><Link to="/admin/reports">View reports <ArrowRight size={15} aria-hidden="true" /></Link></Button>
+      </nav>
     </header>
+
+    <ErrorBox message={desks.error} />
+    {desks.loading && !desks.data && <Loading />}
+    {hotel && restaurant && <div className="space-y-4" aria-label={`Desk operations${desks.data?.today ? ` for ${dateLabel(desks.data.today)}` : ''}`}>
+      <DeskSection id="hotel-desk-title" eyebrow="Hotel" title="Front desk today" icon={ConciergeBell} to="/overview?desk=hotel" action="Open Hotel Front Desk" items={[
+        { label: 'Booked today', value: hotel.booked_today, to: '/overview/arrivals', detail: 'Confirmed arrivals' },
+        { label: 'Occupied rooms', value: hotel.occupied, to: '/overview/occupied', detail: `Guests checked in · ${hotel.room_total} rooms` },
+        { label: 'Departures today', value: hotel.departures, to: '/overview/departures', detail: 'Due or past checkout', attention: true },
+        { label: 'Rooms needing cleaning', value: hotel.needs_cleaning, to: '/overview/needs-cleaning', detail: 'Awaiting housekeeping', attention: true },
+        { label: 'Pending hotel refunds', value: hotel.refunds, to: '/staff/refunds?type=hotel', detail: 'Requested or processing', attention: true },
+      ]} />
+      <DeskSection id="restaurant-desk-title" eyebrow="Restaurant" title="Restaurant desk today" icon={UtensilsCrossed} to="/overview?desk=restaurant" action="Open Restaurant Desk" items={[
+        { label: 'Expected guests today', value: restaurant.expected_today, to: '/restaurant/arrivals?when=today', detail: `${restaurant.expected_covers} covers` },
+        { label: 'Arrivals in the next hour', value: restaurant.next_hour, to: '/restaurant/arrivals?when=next-hour', detail: 'Confirmed parties' },
+        { label: 'Guests waiting for tables', value: restaurant.waiting, to: '/restaurant/seating', detail: 'Arrived, not yet seated', attention: true },
+        { label: 'Currently seated', value: restaurant.seated, to: '/staff/tables', detail: 'Parties at tables' },
+        { label: 'Payments due', value: restaurant.payments_due, to: '/restaurant/checkout', detail: 'Seated parties with an unpaid check', attention: true },
+        { label: 'Pending restaurant refunds', value: restaurant.refunds, to: '/staff/refunds?type=restaurant', detail: 'Requested or processing', attention: true },
+      ]} />
+    </div>}
 
     <ErrorBox message={stats.error} />
     {stats.loading && !data && <Loading />}

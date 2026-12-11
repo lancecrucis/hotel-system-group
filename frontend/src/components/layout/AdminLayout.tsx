@@ -4,6 +4,7 @@ import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
 import {
   BarChart3,
   BedDouble,
+  ConciergeBell,
   History,
   LayoutDashboard,
   LogOut,
@@ -13,6 +14,7 @@ import {
   Settings,
   Users,
   UserRound,
+  UtensilsCrossed,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../app/providers/AuthContext';
@@ -33,6 +35,11 @@ const NAV: { label: string; items: NavItem[] }[] = [
     { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/admin/reports', label: 'Reports', icon: BarChart3 },
     { to: '/admin/monitor', label: 'Monitor', icon: Monitor },
+  ] },
+  // Opens the staff operations shell scoped to one desk (same pages and permissions as staff).
+  { label: 'Operations desks', items: [
+    { to: '/overview?desk=hotel', label: 'Hotel Front Desk', icon: ConciergeBell },
+    { to: '/overview?desk=restaurant', label: 'Restaurant Desk', icon: UtensilsCrossed },
   ] },
   { label: 'Management', items: [
     { to: '/admin/rooms', label: 'Rooms', icon: BedDouble },

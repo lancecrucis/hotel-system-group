@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { env } from '../../../config/env.js';
-import { requireUser } from '../../../middleware/auth.js';
-import { route, HttpError } from '../../../shared/utils/http.js';
+import { requireStaff, requireUser } from '../../../middleware/auth.js';
+import { route, uuid, HttpError } from '../../../shared/utils/http.js';
+import { cancelCheckoutQr, getCheckoutQrState, handleCheckoutQrWebhook, simulateCheckoutQr, startCheckoutQr } from '../services/checkout-qr.js';
 import { getPaymentStatusForReference } from '../services/fulfillment.js';
 import { checkReturnedPayment, recordPaymentAttempt, validCallbackToken, verifyAndApplyXenditSession } from '../services/verification.js';
 
@@ -44,6 +45,17 @@ paymentsRouter.post(
       throw new HttpError(401, 'Invalid webhook token.');
 
     const payload = webhookSchema.parse(req.body);
+    // Staff checkout QR Ph (Payments API payment requests). Not ours → booking-deposit flow below.
+    let qrOutcome;
+    try {
+      qrOutcome = await handleCheckoutQrWebhook(payload.event, payload.data);
+    } catch {
+      throw new HttpError(503, 'Payment verification is temporarily unavailable.');
+    }
+    if (qrOutcome !== null) {
+      res.json({ received: true, outcome: qrOutcome });
+      return;
+    }
     const lookup = { paymentSessionId: payload.data.payment_session_id ?? null, reference: payload.data.reference_id ?? null };
     if (!NOT_AN_ATTEMPT.has(payload.event)) {
       // When the attempt happened: Xendit's event time, or receipt time if absent/implausible.
@@ -117,5 +129,42 @@ paymentsRouter.get(
     }
     res.set('Cache-Control', 'no-store');
     res.json(publicStatus(row));
+  }),
+);
+
+// ---------- Staff checkout: Xendit dynamic QR Ph for the outstanding balance ----------
+// The secret key never leaves the server; the desk only receives the QR string to render.
+const reservationParam = (value: unknown) => uuid.parse(String(value ?? ''));
+
+paymentsRouter.get(
+  '/checkout-qr/:reservationId',
+  requireStaff,
+  route(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(await getCheckoutQrState(reservationParam(req.params.reservationId), req.user));
+  }),
+);
+
+paymentsRouter.post(
+  '/checkout-qr/:reservationId',
+  requireStaff,
+  route(async (req, res) => {
+    res.json(await startCheckoutQr(reservationParam(req.params.reservationId), req.user));
+  }),
+);
+
+paymentsRouter.post(
+  '/checkout-qr/:reservationId/cancel',
+  requireStaff,
+  route(async (req, res) => {
+    res.json(await cancelCheckoutQr(reservationParam(req.params.reservationId), req.user));
+  }),
+);
+
+paymentsRouter.post(
+  '/checkout-qr/:reservationId/simulate',
+  requireStaff,
+  route(async (req, res) => {
+    res.json(await simulateCheckoutQr(reservationParam(req.params.reservationId), req.user));
   }),
 );

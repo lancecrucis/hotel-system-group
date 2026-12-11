@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   Clock,
   UtensilsCrossed,
@@ -269,8 +269,16 @@ export function Dashboard() {
   const { user } = useAuth();
   const { board } = useParams<{ board?: string }>();
   const role = user?.role ?? 'customer';
-  const isHotel = role === 'hotel_staff' || role === 'admin';
-  const isRestaurant = role === 'restaurant_staff' || role === 'admin';
+  const [searchParams] = useSearchParams();
+  // Staff always see their own desk. Admins pick one with ?desk=hotel|restaurant (the admin
+  // "Hotel Front Desk" / "Restaurant Desk" shortcuts) or see both without it.
+  const deskParam = searchParams.get('desk');
+  const view: 'hotel' | 'restaurant' | 'all' =
+    role === 'hotel_staff' ? 'hotel'
+      : role === 'restaurant_staff' ? 'restaurant'
+        : deskParam === 'hotel' || deskParam === 'restaurant' ? deskParam : 'all';
+  const isHotel = (role === 'hotel_staff' || role === 'admin') && view !== 'restaurant';
+  const isRestaurant = (role === 'restaurant_staff' || role === 'admin') && view !== 'hotel';
   const hotelQueue: HotelQueue =
     board === 'occupied' || board === 'departures' || board === 'needs-cleaning'
       ? board === 'needs-cleaning' ? 'needs_cleaning' : board
@@ -300,7 +308,7 @@ export function Dashboard() {
   const list = bookings.data?.reservations ?? [];
   const today = s?.today ?? '';
 
-  const pending = list.filter((r) => r.status === 'pending' && (role === 'restaurant_staff' ? r.reservation_type === 'restaurant' : role === 'hotel_staff' ? r.reservation_type === 'hotel' : true));
+  const pending = list.filter((r) => r.status === 'pending' && (view === 'all' || r.reservation_type === view));
   const diningToday = list.filter(
     (r) => r.restaurant?.reservation_date === today && ['pending', 'confirmed', 'arrived', 'seated'].includes(r.status),
   );
@@ -338,7 +346,7 @@ export function Dashboard() {
     );
   }
 
-  if (role === 'hotel_staff') {
+  if (view === 'hotel') {
     const overview = [
       { label: 'Booked today', value: s?.arrivals, to: '/overview/arrivals' },
       { label: 'Occupied', value: s?.in_house, to: '/overview/occupied' },
@@ -390,19 +398,19 @@ export function Dashboard() {
     <div className="space-y-8">
       <header>
         <div>
-          <p className={SECTION_LABEL}>{role === 'restaurant_staff' ? 'Restaurant desk' : 'Operations'}</p>
+          <p className={SECTION_LABEL}>{view === 'restaurant' ? 'Restaurant desk' : 'Operations'}</p>
           <h1 className="mb-2 mt-2 text-[32px] font-semibold leading-tight tracking-tight text-navy max-[650px]:text-[26px]">
-            {role === 'restaurant_staff' ? 'Restaurant dashboard' : 'Staff dashboard'}
+            {view === 'restaurant' ? 'Restaurant dashboard' : 'Staff dashboard'}
           </h1>
           <p className="m-0 max-w-[520px] text-sm text-muted">
-            {role === 'restaurant_staff' ? 'Move guests from arrival through seating and payment.' : 'Track today’s arrivals, departures, and reservations.'}
+            {view === 'restaurant' ? 'Move guests from arrival through seating and payment.' : 'Track today’s arrivals, departures, and reservations.'}
             {s?.today ? ` · ${dateLabel(s.today)}` : ''}
           </p>
         </div>
       </header>
 
       <ErrorBox message={stats.error || bookings.error} />
-      {role === 'restaurant_staff' && <nav className="flex flex-wrap gap-2" aria-label="Restaurant service queues">
+      {view === 'restaurant' && <nav className="flex flex-wrap gap-2" aria-label="Restaurant service queues">
         {[['/restaurant/arrivals','Expected guests'],['/restaurant/seating','Ready to seat'],['/restaurant/checkout','Checkout & payment'],['/restaurant/completed','Completed visits']].map(([to,title])=><Button key={to} asChild size="sm" variant="outline"><Link to={to}>{title}</Link></Button>)}
       </nav>}
 

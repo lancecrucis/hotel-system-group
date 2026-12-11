@@ -23,6 +23,7 @@ import { createTerminalRefundTicket } from '../services/refunds.js';
 import { hashPassword } from '../../account-management/services/password.js';
 import { enqueueEmail, passwordResetEmail } from '../../account-management/services/email.js';
 import { loadTransactions } from '../../reports/data.js';
+import { assertNoOpenCheckoutQr } from '../../payments/services/checkout-qr.js';
 
 export const trackingRouter = Router();
 trackingRouter.use(
@@ -109,6 +110,9 @@ trackingRouter.get(
         guest: text(160).default(''),
         reference: text(40).default(''),
         date: z.string().refine((value) => value === '' || /^\d{4}-\d{2}-\d{2}$/.test(value), 'Use YYYY-MM-DD.').default(''),
+        // Arrival date range (hotel check-in / restaurant reservation date), inclusive.
+        date_from: z.string().refine((value) => value === '' || /^\d{4}-\d{2}-\d{2}$/.test(value), 'Use YYYY-MM-DD.').default(''),
+        date_to: z.string().refine((value) => value === '' || /^\d{4}-\d{2}-\d{2}$/.test(value), 'Use YYYY-MM-DD.').default(''),
         room: text(20).default(''),
         payment: z.enum(['all', 'unpaid', 'partial', 'paid', 'refunded']).default('all'),
         type: z.enum(['hotel', 'restaurant', 'all']).default('all'),
@@ -137,6 +141,8 @@ trackingRouter.get(
       filter.date,
       filter.room,
       filter.payment,
+      filter.date_from,
+      filter.date_to,
     ];
     // Shared by the count and the page so the pager always matches the rows.
     const scope = `($1::uuid IS NULL OR r.user_id=$1) AND ($2='all' OR r.reservation_type=$2)
@@ -150,8 +156,17 @@ trackingRouter.get(
              SELECT 1 FROM restaurant_reservations d WHERE d.reservation_id=r.id AND d.reservation_date::text=$7)))
        AND ($8='' OR (r.reservation_type='hotel' AND EXISTS (
              SELECT 1 FROM hotel_reservations h JOIN rooms rm ON rm.id=h.room_id
-             WHERE h.reservation_id=r.id AND rm.room_number ILIKE '%'||$8||'%')))
-       AND ($9='all' OR (${paymentStateSql}) = $9)`;
+             WHERE h.reservation_id=r.id AND rm.room_number ILIKE '%'||$8||'%'))
+           OR (r.reservation_type='restaurant' AND EXISTS (
+             SELECT 1 FROM restaurant_reservations d JOIN dining_tables t ON t.id=d.table_id
+             WHERE d.reservation_id=r.id AND (t.name ILIKE '%'||$8||'%' OR t.table_number::text ILIKE '%'||$8||'%'))))
+       AND ($9='all' OR (${paymentStateSql}) = $9)
+       AND ($10::text='' AND $11::text='' OR EXISTS (
+             SELECT 1 FROM hotel_reservations h WHERE h.reservation_id=r.id
+               AND ($10::text='' OR h.check_in>=$10::text::date) AND ($11::text='' OR h.check_in<=$11::text::date))
+           OR EXISTS (
+             SELECT 1 FROM restaurant_reservations d WHERE d.reservation_id=r.id
+               AND ($10::text='' OR d.reservation_date>=$10::text::date) AND ($11::text='' OR d.reservation_date<=$11::text::date)))`;
     const count = await pool.query(
       `SELECT count(*)::int AS total FROM reservations r WHERE ${scope}`,
       params,
@@ -169,9 +184,12 @@ trackingRouter.get(
     const sort = req.user!.role === 'customer' ? 'default' : filter.sort_status;
     const result = await pool.query(
       `${reservationSelect} WHERE ${scope}
-    ORDER BY CASE WHEN $10 NOT IN ('default','arrival') AND r.status = $10 THEN 0 ELSE 1 END,
-      CASE WHEN $10='arrival' THEN (SELECT h.check_in FROM hotel_reservations h WHERE h.reservation_id=r.id) END ASC NULLS LAST,
-      r.created_at DESC,r.id DESC LIMIT $11 OFFSET $12`,
+    ORDER BY CASE WHEN $12 NOT IN ('default','arrival') AND r.status = $12 THEN 0 ELSE 1 END,
+      CASE WHEN $12='arrival' THEN coalesce(
+        (SELECT h.check_in FROM hotel_reservations h WHERE h.reservation_id=r.id),
+        (SELECT d.reservation_date FROM restaurant_reservations d WHERE d.reservation_id=r.id)) END ASC NULLS LAST,
+      CASE WHEN $12='arrival' THEN (SELECT d.start_time FROM restaurant_reservations d WHERE d.reservation_id=r.id) END ASC NULLS LAST,
+      r.created_at DESC,r.id DESC LIMIT $13 OFFSET $14`,
       [...params, sort, filter.page_size, (filter.page - 1) * filter.page_size],
     );
     res.json({ reservations: result.rows, total: count.rows[0].total, page: filter.page, page_size: filter.page_size, summary: summary.rows[0] });
@@ -983,6 +1001,8 @@ trackingRouter.post(
         throw new HttpError(409, 'Create a dining check before recording a payment.');
       if (Math.round(data.amount * 100) > Math.round((Number(r.total_amount) - paidNet) * 100))
         throw new HttpError(409, 'Payment exceeds the outstanding balance.');
+      // A guest could otherwise pay the open QR Ph code and the desk collect the same balance.
+      await assertNoOpenCheckoutQr(c, id);
       await c.query(
         'INSERT INTO payments(reservation_id,amount,payment_method,transaction_reference) VALUES($1,$2,$3,$4)',
         [id, data.amount, data.payment_method, data.transaction_reference],

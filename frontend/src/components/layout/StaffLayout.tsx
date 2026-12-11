@@ -14,6 +14,7 @@ import {
   LayoutGrid,
   LogOut,
   Menu,
+  Shield,
   Users,
   UserRound,
   Undo2,
@@ -33,19 +34,32 @@ type NavItem = {
   end?: boolean;
   /** Which actionable count to show beside this link. */
   count?: StaffNavCountKey;
+  /** Query values that must also match for the link to show as active (admin desk links). */
+  match?: Record<string, string>;
 };
 
 type NavSection = { label: string; items: NavItem[] };
 
 function navFor(role: string): NavSection[] {
   const sections: NavSection[] = [];
-  if (role === 'hotel_staff' || role === 'admin') {
+  const admin = role === 'admin';
+  if (admin) {
+    sections.push({
+      label: 'Administration',
+      items: [{ to: '/admin', label: 'Admin dashboard', icon: Shield, end: true }],
+    });
+  }
+  if (role === 'hotel_staff' || admin) {
     sections.push(
       {
         label: 'Front desk',
         items: [
-          { to: '/overview', label: 'Dashboard', icon: LayoutDashboard, end: true },
-          { to: '/overview/all-reservations', label: 'All reservations', icon: ClipboardList, count: 'hotel_pending' },
+          admin
+            ? { to: '/overview?desk=hotel', label: 'Dashboard', icon: LayoutDashboard, end: true, match: { desk: 'hotel' } }
+            : { to: '/overview', label: 'Dashboard', icon: LayoutDashboard, end: true },
+          admin
+            ? { to: '/overview/all-reservations?type=hotel', label: 'All reservations', icon: ClipboardList, count: 'hotel_pending', match: { type: 'hotel' } }
+            : { to: '/overview/all-reservations', label: 'All reservations', icon: ClipboardList, count: 'hotel_pending' },
           { to: '/overview/all-rooms', label: 'Room operations', icon: Layers3 },
           { to: '/overview/arrivals', label: 'Booked today', icon: CalendarCheck2, count: 'arrivals' },
           { to: '/overview/occupied', label: 'Occupied', icon: Users },
@@ -61,19 +75,25 @@ function navFor(role: string): NavSection[] {
         label: 'Desk records',
         items: [
           { to: '/staff/transactions', label: 'Payments', icon: CreditCard },
-          { to: '/staff/refunds', label: 'Refunds', icon: Undo2, count: 'hotel_refunds' },
+          admin
+            ? { to: '/staff/refunds?type=hotel', label: 'Refunds', icon: Undo2, count: 'hotel_refunds', match: { type: 'hotel' } }
+            : { to: '/staff/refunds', label: 'Refunds', icon: Undo2, count: 'hotel_refunds' },
           { to: '/staff/activity', label: 'Activity log', icon: History },
         ],
       },
     );
   }
-  if (role === 'restaurant_staff' || role === 'admin') {
+  if (role === 'restaurant_staff' || admin) {
     sections.push(
       {
         label: 'Restaurant desk',
         items: [
-          { to: '/overview', label: 'Dashboard', icon: LayoutDashboard, end: true },
-          { to: '/reservations', label: 'Reservations', icon: ClipboardList, count: 'restaurant_pending' },
+          admin
+            ? { to: '/overview?desk=restaurant', label: 'Dashboard', icon: LayoutDashboard, end: true, match: { desk: 'restaurant' } }
+            : { to: '/overview', label: 'Dashboard', icon: LayoutDashboard, end: true },
+          admin
+            ? { to: '/overview/all-reservations?type=restaurant', label: 'Reservations', icon: ClipboardList, count: 'restaurant_pending', match: { type: 'restaurant' } }
+            : { to: '/reservations', label: 'Reservations', icon: ClipboardList, count: 'restaurant_pending' },
           { to: '/restaurant/arrivals', label: 'Expected guests', icon: CalendarCheck2, count: 'restaurant_arrivals' },
           { to: '/restaurant/seating', label: 'Ready to seat', icon: Users, count: 'restaurant_seating' },
           { to: '/restaurant/checkout', label: 'Checkout & payment', icon: CreditCard, count: 'restaurant_checkout' },
@@ -86,7 +106,9 @@ function navFor(role: string): NavSection[] {
         label: 'Desk records',
         items: [
           { to: '/staff/transactions', label: 'Payments', icon: CreditCard },
-          { to: '/staff/refunds', label: 'Refunds', icon: Undo2, count: 'restaurant_refunds' },
+          admin
+            ? { to: '/staff/refunds?type=restaurant', label: 'Refunds', icon: Undo2, count: 'restaurant_refunds', match: { type: 'restaurant' } }
+            : { to: '/staff/refunds', label: 'Refunds', icon: Undo2, count: 'restaurant_refunds' },
           { to: '/staff/activity', label: 'Activity log', icon: History },
         ],
       },
@@ -115,6 +137,9 @@ export function StaffLayout() {
   useEffect(() => {
     setOpen(false);
   }, [location.pathname]);
+  const query = new URLSearchParams(location.search);
+  const matchesQuery = (match?: Record<string, string>) =>
+    !match || Object.entries(match).every(([key, value]) => query.get(key) === value);
 
   if (!user) return null;
 
@@ -148,7 +173,7 @@ export function StaffLayout() {
                       className={({ isActive }) =>
                         cn(
                           'flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2.5 text-sm no-underline transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-soft',
-                          isActive
+                          isActive && matchesQuery(item.match)
                             ? 'border-white/20 bg-white/10 font-semibold text-white'
                             : 'border-transparent font-medium text-cream/80 hover:bg-white/5 hover:text-white',
                         )

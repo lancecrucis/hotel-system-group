@@ -114,3 +114,105 @@ export class XenditSessionClient {
     return createXenditSession(input);
   }
 }
+
+/* ---------- Payments API v3: dynamic QR Ph (staff checkout balance) ---------- */
+
+const PAYMENTS_API_VERSION = { 'api-version': '2024-11-11' };
+
+/**
+ * Payments API call with a clear error for the desk: network failures and timeouts become
+ * readable 504s instead of a generic 500, and an empty reply is never treated as success.
+ */
+async function paymentsApiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let body: T;
+  try {
+    body = await xenditFetch<T>(path, { ...init, signal: AbortSignal.timeout(20_000) });
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    const cause = (error as { cause?: { code?: string } }).cause?.code;
+    const reason = (error as Error)?.name === 'TimeoutError' ? 'the request timed out' : cause ?? (error as Error)?.message ?? 'network error';
+    console.error('Xendit Payments API request failed:', path, error);
+    throw new HttpError(504, `Could not reach Xendit (${reason}). Check the server's internet connection and try again.`);
+  }
+  if (!body || typeof body !== 'object') throw new HttpError(502, 'Xendit returned an empty response. Try again.');
+  return body;
+}
+
+export type XenditPaymentRequestStatus =
+  | 'ACCEPTING_PAYMENTS'
+  | 'REQUIRES_ACTION'
+  | 'AUTHORIZED'
+  | 'CANCELED'
+  | 'EXPIRED'
+  | 'SUCCEEDED'
+  | 'FAILED';
+
+export type XenditPaymentRequest = {
+  payment_request_id: string;
+  reference_id?: string;
+  status: XenditPaymentRequestStatus;
+  request_amount?: number;
+  currency?: string;
+  channel_code?: string;
+  latest_payment_id?: string | null;
+  failure_code?: string | null;
+  channel_properties?: { expires_at?: string } | null;
+  actions?: { type?: string; descriptor?: string; value?: string }[];
+};
+
+/** True for Xendit test-mode keys; only then may the desk simulate a QR payment. */
+export function xenditTestMode() {
+  return Boolean(env.XENDIT_SECRET_KEY?.startsWith('xnd_development_'));
+}
+
+/** The QR Ph string to render, from the payment request's PRESENT_TO_CUSTOMER action. */
+export function qrStringOf(request: XenditPaymentRequest) {
+  return request.actions?.find((action) => action.descriptor === 'QR_STRING')?.value ?? '';
+}
+
+export async function createQrPhPaymentRequest(input: {
+  reference: string;
+  amount: number;
+  description: string;
+  metadata: Record<string, string>;
+}): Promise<XenditPaymentRequest> {
+  return paymentsApiFetch<XenditPaymentRequest>('/v3/payment_requests', {
+    method: 'POST',
+    // Same reference on a retried call = same payment request at Xendit, never a second QR.
+    headers: { ...PAYMENTS_API_VERSION, 'idempotency-key': input.reference },
+    body: JSON.stringify({
+      reference_id: input.reference,
+      type: 'PAY',
+      country: 'PH',
+      currency: 'PHP',
+      request_amount: input.amount,
+      capture_method: 'AUTOMATIC',
+      channel_code: 'QRPH',
+      // QR Ph does not support a custom expiry; the desk enforces its own and cancels the old QR.
+      channel_properties: {},
+      description: input.description.slice(0, 1000),
+      metadata: input.metadata,
+    }),
+  });
+}
+
+export async function getPaymentRequest(paymentRequestId: string): Promise<XenditPaymentRequest> {
+  return paymentsApiFetch<XenditPaymentRequest>(`/v3/payment_requests/${encodeURIComponent(paymentRequestId)}`, {
+    headers: PAYMENTS_API_VERSION,
+  });
+}
+
+export async function cancelPaymentRequest(paymentRequestId: string): Promise<XenditPaymentRequest> {
+  return paymentsApiFetch<XenditPaymentRequest>(`/v3/payment_requests/${encodeURIComponent(paymentRequestId)}/cancel`, {
+    method: 'POST',
+    headers: PAYMENTS_API_VERSION,
+  });
+}
+
+/** Test mode only: Xendit then sends the normal payment webhook, which is verified as usual. */
+export async function simulatePaymentRequest(paymentRequestId: string, amount: number) {
+  return paymentsApiFetch<{ status: string; message?: string }>(
+    `/v3/payment_requests/${encodeURIComponent(paymentRequestId)}/simulate`,
+    { method: 'POST', headers: PAYMENTS_API_VERSION, body: JSON.stringify({ amount }) },
+  );
+}

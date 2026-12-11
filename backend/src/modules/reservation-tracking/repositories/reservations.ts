@@ -22,7 +22,7 @@ export const reservationSelect = `SELECT r.*,
   (SELECT ps.grace_until FROM payment_sessions ps WHERE ps.reservation_id=r.id) AS payment_grace_until,
   (SELECT ps.payment_link_url FROM payment_sessions ps WHERE ps.reservation_id=r.id AND ps.status='pending'
      AND r.status='pending' AND ps.payment_deadline_at>now()) AS online_payment_link,
-  (SELECT row_to_json(h) FROM (SELECT h.*,((h.check_in+coalesce(h.quoted_check_in_time,hs.check_in_time)-make_interval(hours=>coalesce(h.quoted_notice_hours,hs.cancellation_notice_hours))) AT TIME ZONE 'Asia/Manila') AS cancellation_cutoff,rm.room_number,coalesce(rm.room_type,rt.name) AS room_type,coalesce(nullif(rt.image_url,''),nullif(rm.image_url,''),'') AS image_url,rm.housekeeping_status,
+  (SELECT row_to_json(h) FROM (SELECT h.*,((h.check_in+coalesce(h.quoted_check_in_time,hs.check_in_time)-make_interval(hours=>coalesce(h.quoted_notice_hours,hs.cancellation_notice_hours))) AT TIME ZONE 'Asia/Manila') AS cancellation_cutoff,left(coalesce(h.quoted_check_in_time,hs.check_in_time)::text,5) AS arrival_time,rm.room_number,coalesce(rm.room_type,rt.name) AS room_type,coalesce(nullif(rt.image_url,''),nullif(rm.image_url,''),'') AS image_url,rm.housekeeping_status,
     CASE WHEN rm.status <> 'available' THEN rm.status
       -- Another guest is checked in to this room right now: check-in would be refused, so the
       -- desk needs the reassignment control (the guest's own stay never matches this).

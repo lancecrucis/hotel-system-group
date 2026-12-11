@@ -52,18 +52,42 @@ function PasswordStrength({ password }: { password: string }) {
   );
 }
 
+/**
+ * "Remember me" saves the email address in this browser so the login form is filled in next
+ * time, including after signing out. Passwords are never stored by the app: the password field
+ * uses autocomplete="current-password", so the browser's password manager can offer to save it.
+ */
+const REMEMBERED_EMAIL_KEY = 'la-illustrada:remembered-email';
+/** The saved email; '' after the guest unticked "Remember me"; null if never chosen. */
+function rememberedEmail(): string | null {
+  try {
+    return localStorage.getItem(REMEMBERED_EMAIL_KEY);
+  } catch {
+    return null;
+  }
+}
+function saveRememberedEmail(remember: boolean, email: string) {
+  try {
+    // Unticking stores '' so the box stays unticked next time and the email is forgotten.
+    localStorage.setItem(REMEMBERED_EMAIL_KEY, remember ? email : '');
+  } catch {
+    /* storage blocked: nothing to remember */
+  }
+}
+
 export function AuthPage({ register = false }: { register?: boolean }) {
   const [error, setError] = useState(''),
     [success, setSuccess] = useState(''),
     [verificationLink, setVerificationLink] = useState(''),
     [busy, setBusy] = useState(false),
-    [email, setEmail] = useState(''),
+    [email, setEmail] = useState(() => (register ? '' : rememberedEmail() ?? '')),
     [password, setPassword] = useState(''),
     [confirm, setConfirm] = useState(''),
     [showPassword, setShowPassword] = useState(false),
     [showConfirm, setShowConfirm] = useState(false),
     [nameHint, setNameHint] = useState(''),
-    [remember, setRemember] = useState(true),
+    // Ticked by default and when an email is remembered; stays unticked after the guest unticked it.
+    [remember, setRemember] = useState(() => rememberedEmail() !== ''),
     [demoOpen, setDemoOpen] = useState(false),
     [consentChecked, setConsentChecked] = useState(false),
     [agreementOpen, setAgreementOpen] = useState(false),
@@ -165,6 +189,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
         notify.dismiss('auth');
         // Full reload: drop any prior session state before the new role's UI mounts.
         localStorage.removeItem('booking-return');
+        saveRememberedEmail(remember, submittedEmail.trim().toLowerCase());
         resetSessionTo(result.user.role === 'admin' ? '/admin' : result.user.role === 'customer' ? '/rooms' : '/overview');
       }
     } catch (e) {

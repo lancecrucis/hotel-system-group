@@ -52,6 +52,14 @@ export function startLiveNotifications(server: HttpServer | HttpsServer) {
     }, 300);
   }
 
+  // Only the reservation id is forwarded; clients read the verified status from the API.
+  function checkoutQrChanged(payload?: string) {
+    try {
+      const { reservation_id: reservationId } = JSON.parse(payload ?? '{}') as { reservation_id?: string };
+      if (reservationId) io.to('staff').emit('checkout-qr:updated', { reservation_id: reservationId });
+    } catch { /* malformed payload: ignore */ }
+  }
+
   let listener: PoolClient | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
@@ -63,6 +71,8 @@ export function startLiveNotifications(server: HttpServer | HttpsServer) {
       client.on('notification', (event) => {
         if (event.channel === 'staff_nav_counts') return staffCountsChanged();
         if (event.channel === 'hotel_availability') return hotelAvailabilityChanged();
+        // Checkout QR Ph status changed: staff checkout modals re-fetch the QR state.
+        if (event.channel === 'checkout_qr') return checkoutQrChanged(event.payload);
         if (event.channel !== 'reservation_notifications' || !event.payload) return;
         void publish(event.payload).catch(error => console.error('Notification delivery failed:', error));
       });
@@ -75,6 +85,7 @@ export function startLiveNotifications(server: HttpServer | HttpsServer) {
       await client.query('LISTEN reservation_notifications');
       await client.query('LISTEN staff_nav_counts');
       await client.query('LISTEN hotel_availability');
+      await client.query('LISTEN checkout_qr');
     } catch (error) {
       listener?.release(true);
       listener = undefined;

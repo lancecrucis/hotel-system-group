@@ -6,6 +6,7 @@ import { processEmailOutboxBatch } from './modules/account-management/services/e
 import { enqueueDueReservationReminders } from './modules/reservation-tracking/services/reminders.js';
 import { startLiveNotifications } from './modules/reservation-tracking/services/live-notifications.js';
 import { reconcileOnlinePayments } from './modules/payments/services/verification.js';
+import { reconcileCheckoutQrPayments } from './modules/payments/services/checkout-qr.js';
 import { applyDueRoomChanges } from './modules/hotel-reservations/services/room-schedule.js';
 
 const expiryTimer = setInterval(() => {
@@ -29,6 +30,8 @@ const paymentTimer = setInterval(() => {
   if (reconcilingPayments) return;
   reconcilingPayments = true;
   void reconcileOnlinePayments().catch((error) => console.error('Payment reconciliation failed:', error.message))
+    // Checkout QR Ph: settle missed webhooks and close expired QR codes at Xendit.
+    .then(() => reconcileCheckoutQrPayments()).catch((error) => console.error('QR payment reconciliation failed:', error.message))
     .finally(() => { reconcilingPayments = false; });
 }, 30000); // Every 30 s: unpaid 20-minute holds are released promptly once Xendit confirms nonpayment.
 paymentTimer.unref();

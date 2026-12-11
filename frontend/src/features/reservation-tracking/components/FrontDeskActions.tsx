@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Badge, ErrorBox, Loading, Modal } from '../../../components/ui/common';
+import { Badge, ErrorBox, Loading, Modal, Success } from '../../../components/ui/common';
+import { CheckoutQrPayment } from './CheckoutQrPayment';
 import { api, send } from '../../../services/client';
 import { notify } from '../../../lib/toast';
 import { dateLabel, label, money } from '../../../utils/format';
@@ -317,9 +318,21 @@ export function CheckOutDialog({ reservationId, onClose, onDone }: { reservation
   const [method, setMethod] = useState('cash');
   const [reference, setReference] = useState('');
   const [version, setVersion] = useState(0);
+  const [qrPaid, setQrPaid] = useState('');
   useEffect(() => {
     api<Detail>(`/reservations/${reservationId}`).then(setDetail).catch((cause) => setError((cause as Error).message));
   }, [reservationId, version]);
+  // Reopening the modal while a QR Ph code is open goes straight back to it.
+  useEffect(() => {
+    api<{ qr: { status: string } | null }>(`/payments/checkout-qr/${reservationId}`)
+      .then((value) => { if (value.qr && ['creating', 'pending', 'needs_review'].includes(value.qr.status)) setMethod('qr_ph'); })
+      .catch(() => undefined);
+  }, [reservationId]);
+  // Stable so the QR panel's listeners are not re-created on every render.
+  const handleQrPaid = useCallback((amount: number, paymentReference: string | null) => {
+    setQrPaid(`QR Ph payment of ${money(amount)} received${paymentReference ? ` (${paymentReference})` : ''}.`);
+    setVersion((value) => value + 1);
+  }, []);
   useEffect(() => {
     api<{ settings: HotelSettings }>('/hotel/settings')
       .then((value) => setSettings(value.settings))
@@ -376,6 +389,7 @@ export function CheckOutDialog({ reservationId, onClose, onDone }: { reservation
   return (
     <Modal title="Check out" onClose={() => { if (!busy) onClose(); }}>
       <ErrorBox message={error} />
+      <Success message={qrPaid} />
       <div className="flex flex-col gap-4">
         <GuestSummary r={r}>
           <p className="mb-0 mt-2 leading-relaxed">{r.hotel?.room_number ? `Room ${r.hotel.room_number}` : 'No room'} · checkout {r.hotel ? dateLabel(r.hotel.check_out) : ''}</p>
@@ -406,6 +420,7 @@ export function CheckOutDialog({ reservationId, onClose, onDone }: { reservation
         {due > 0 && (
           <form className="grid gap-3 rounded-lg border border-border-soft p-3.5" onSubmit={(event) => {
             event.preventDefault();
+            if (method === 'qr_ph') return;
             void run(() => api(`/reservations/${r.id}/payments`, send('POST', { amount: due, payment_method: method, transaction_reference: reference })), `${money(due)} recorded.`);
           }}>
             <p className="m-0 text-sm font-semibold text-navy">Collect {money(due)} before checkout</p>
@@ -415,13 +430,18 @@ export function CheckOutDialog({ reservationId, onClose, onDone }: { reservation
                   <option value="cash">Cash</option>
                   <option value="external_card">Card (terminal)</option>
                   <option value="bank_transfer">Bank transfer</option>
+                  <option value="qr_ph">QR Ph (scan to pay)</option>
                 </select>
               </label>
-              <label className="text-xs font-medium text-navy">Receipt or reference
-                <input className={fieldClass} value={reference} onChange={(event) => setReference(event.target.value)} minLength={3} maxLength={100} required placeholder="e.g. OR-1024" />
-              </label>
+              {method !== 'qr_ph' && (
+                <label className="text-xs font-medium text-navy">Receipt or reference
+                  <input className={fieldClass} value={reference} onChange={(event) => setReference(event.target.value)} minLength={3} maxLength={100} required placeholder="e.g. OR-1024" />
+                </label>
+              )}
             </div>
-            <Button variant="outline" disabled={busy}>Record payment</Button>
+            {method === 'qr_ph'
+              ? <CheckoutQrPayment reservationId={r.id} onPaid={handleQrPaid} />
+              : <Button variant="outline" disabled={busy}>Record payment</Button>}
           </form>
         )}
         <p className="m-0 text-xs text-[#5a6578]">The room moves to cleaning and the guest is notified.</p>
